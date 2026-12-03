@@ -3,7 +3,7 @@ title: 'Everyone can sign in to a running Songthrush'
 type: feature
 ticket: '1'
 created: '2026-12-03'
-status: built
+status: done
 baseline_revision: 'b28ca3bf070c7418d8bb290f06536f8f943b9c21'
 route: 'full'
 route_source: 'auto'
