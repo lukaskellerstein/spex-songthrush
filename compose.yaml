@@ -44,6 +44,9 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+    environment:
+      # A proxy in front whose X-Forwarded-For names the client (one network, CIDR).
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/32}
     healthcheck:
       <<: *web-health
       # Through to web: healthy only once the gateway resolves the services behind it.
@@ -112,6 +115,33 @@ services:
     depends_on:
       messages-db: { condition: service_healthy }
       nats: { condition: service_started }
+
+  # Nightly dumps of the four databases into data/backups, kept 30 days (see README).
+  backup:
+    build: { context: ., dockerfile: ops/backup/Dockerfile, target: runtime }
+    restart: unless-stopped
+    environment:
+      IDENTITY_DATABASE_URL: postgresql://identity:${IDENTITY_DB_PASSWORD:-identity-dev}@identity-db:5432/identity
+      SCHOOL_DATABASE_URL: postgresql://school:${SCHOOL_DB_PASSWORD:-school-dev}@school-db:5432/school
+      BILLING_DATABASE_URL: postgresql://billing:${BILLING_DB_PASSWORD:-billing-dev}@billing-db:5432/billing
+      MESSAGES_DATABASE_URL: postgresql://messages:${MESSAGES_DB_PASSWORD:-messages-dev}@messages-db:5432/messages
+      BACKUP_AT: ${BACKUP_AT:-01:30}
+      BACKUP_DIR: /backups
+    volumes:
+      - ./data/backups:/backups
+    healthcheck:
+      # As `app`, so a directory that user cannot write is noticed.
+      test: ["CMD", "setpriv", "--reuid=app", "--regid=app", "--init-groups", "python", "/srv/backup.py", "health"]
+      interval: 10s
+      timeout: 10s
+      retries: 3
+      start_period: 2m
+      start_interval: 1s
+    depends_on:
+      identity-db: { condition: service_healthy }
+      school-db: { condition: service_healthy }
+      billing-db: { condition: service_healthy }
+      messages-db: { condition: service_healthy }
 
   identity-db:
     <<: *db

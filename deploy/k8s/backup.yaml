@@ -1,0 +1,51 @@
+# A backup every night into the `backups` volume, checked and kept 30 days. A failed Job
+# is how a failed backup shows. Copy the volume somewhere else yourself.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup
+spec:
+  schedule: "30 1 * * *"
+  timeZone: Europe/Prague
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 43200
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 7
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      template:
+        metadata:
+          labels: { app: backup }
+        spec:
+          restartPolicy: Never
+          enableServiceLinks: false
+          automountServiceAccountToken: false
+          securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001 }
+          containers:
+            - name: backup
+              image: songthrush-backup
+              command: [python, /srv/backup.py, run]
+              env:
+                - name: IDENTITY_DB_PASSWORD
+                  valueFrom: { secretKeyRef: { name: songthrush, key: IDENTITY_DB_PASSWORD } }
+                - name: IDENTITY_DATABASE_URL
+                  value: "postgresql://identity:$(IDENTITY_DB_PASSWORD)@identity-db:5432/identity"
+                - name: SCHOOL_DB_PASSWORD
+                  valueFrom: { secretKeyRef: { name: songthrush, key: SCHOOL_DB_PASSWORD } }
+                - name: SCHOOL_DATABASE_URL
+                  value: "postgresql://school:$(SCHOOL_DB_PASSWORD)@school-db:5432/school"
+                - name: BILLING_DB_PASSWORD
+                  valueFrom: { secretKeyRef: { name: songthrush, key: BILLING_DB_PASSWORD } }
+                - name: BILLING_DATABASE_URL
+                  value: "postgresql://billing:$(BILLING_DB_PASSWORD)@billing-db:5432/billing"
+                - name: MESSAGES_DB_PASSWORD
+                  valueFrom: { secretKeyRef: { name: songthrush, key: MESSAGES_DB_PASSWORD } }
+                - name: MESSAGES_DATABASE_URL
+                  value: "postgresql://messages:$(MESSAGES_DB_PASSWORD)@messages-db:5432/messages"
+                - { name: BACKUP_AT, value: "01:30" }
+                - { name: BACKUP_DIR, value: /backups }
+              volumeMounts: [{ name: backups, mountPath: /backups }]
+          volumes:
+            - name: backups
+              persistentVolumeClaim: { claimName: backups }

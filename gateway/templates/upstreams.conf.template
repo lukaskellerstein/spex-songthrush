@@ -1,0 +1,5 @@
+upstream identity { zone identity 64k; server identity${UPSTREAM_SUFFIX}:8000 resolve; }
+upstream school   { zone school 64k;   server school${UPSTREAM_SUFFIX}:8000 resolve; }
+upstream billing  { zone billing 64k;  server billing${UPSTREAM_SUFFIX}:8000 resolve; }
+upstream messages { zone messages 64k; server messages${UPSTREAM_SUFFIX}:8000 resolve; }
+upstream web      { zone web 64k;      server web${UPSTREAM_SUFFIX}:8080 resolve; }

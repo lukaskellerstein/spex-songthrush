@@ -8,6 +8,7 @@ the numbers stay as they were; `families.erased_at` marks them. Erasure runs und
 
 import logging
 import uuid
+from collections.abc import Iterable
 from datetime import timedelta
 
 from sqlalchemy import delete, or_, select, update
@@ -173,6 +174,26 @@ def erase(session: Session, family: Family) -> None:
     session.flush()
     outbox.forget_family(session, family.id, keep=("school.family_erased",))
     outbox.publish(session, "school.family_erased", {"family_id": family.id})
+
+
+def erase_listed(session: Session, family_ids: Iterable[uuid.UUID]) -> int:
+    """After a restore: erase again the families that had been erased since the backup,
+    whatever status the restored row has. Unknown and already erased ones are skipped.
+    Returns how many were erased."""
+    from . import office_api  # the one way a family leaves; not at import time
+
+    timetable.lock(session)
+    count = 0
+    for family_id in sorted(set(family_ids), key=str):
+        family = session.get(Family, family_id, with_for_update=True)
+        if family is None or family.erased_at is not None:
+            continue
+        # A backup from before the family left: its places and lessons ahead go first.
+        if family.status != "left":
+            office_api.mark_left(family.id, session)
+        erase(session, family)
+        count += 1
+    return count
 
 
 def erase_families(session: Session) -> None:

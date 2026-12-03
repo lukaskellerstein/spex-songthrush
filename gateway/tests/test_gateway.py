@@ -6,12 +6,14 @@ import time
 import unittest
 
 GATEWAY = ("test-gateway-nginx", 8080)
+# The same gateway with UPSTREAM_SUFFIX and TRUSTED_PROXIES set.
+PROXIED = ("test-gateway-proxied", 8080)
 SERVICES = ("identity", "school", "billing", "messages")
 
 
-def call(path, method="GET", headers=None, body=None):
+def call(path, method="GET", headers=None, body=None, gateway=GATEWAY):
     """The path is sent exactly as written. Returns status, headers and parsed body."""
-    connection = http.client.HTTPConnection(*GATEWAY, timeout=15)
+    connection = http.client.HTTPConnection(*gateway, timeout=15)
     try:
         connection.request(method, path, body=body, headers=headers or {})
         response = connection.getresponse()
@@ -27,7 +29,11 @@ class GatewayTest(unittest.TestCase):
         end = time.monotonic() + 30
         while True:
             try:
-                if call("/")[0] == 200 and call("/api/identity/ready")[0] == 200:
+                if all(
+                    call(path, gateway=gateway)[0] == 200
+                    for gateway in (GATEWAY, PROXIED)
+                    for path in ("/", "/api/identity/ready")
+                ):
                     return
             except (OSError, ValueError, http.client.HTTPException):
                 pass
@@ -57,6 +63,23 @@ class GatewayTest(unittest.TestCase):
         received = call("/api/school/me", headers=headers)[2]["headers"]
         self.assertEqual(received["x-internal-token"], "token-for-abc")
         self.assertNotEqual(received["x-real-ip"], "6.6.6.6")
+
+    def test_without_a_trusted_proxy_the_client_headers_are_ignored(self):
+        plain = call("/api/school/me")[2]["headers"]["x-real-ip"]
+        headers = {"X-Forwarded-For": "203.0.113.7", "X-Real-IP": "203.0.113.8"}
+        for path in ("/api/school/me", "/api/identity/me"):
+            received = call(path, headers=headers)[2]["headers"]
+            self.assertEqual(received["x-real-ip"], plain, path)
+
+    def test_behind_a_trusted_proxy_the_client_address_is_the_forwarded_one(self):
+        headers = {"X-Forwarded-For": "203.0.113.7", "X-Real-IP": "6.6.6.6"}
+        for service in SERVICES:
+            status, _, body = call(f"/api/{service}/me", headers=headers, gateway=PROXIED)
+            self.assertEqual(status, 200, service)
+            self.assertEqual(body["headers"]["x-real-ip"], "203.0.113.7", service)
+        # Without the header it is the address of whoever connected.
+        received = call("/api/school/me", gateway=PROXIED)[2]["headers"]
+        self.assertNotEqual(received["x-real-ip"], "203.0.113.7")
 
     def test_internal_paths_are_not_routed(self):
         paths = [f"/api/{service}/internal/auth" for service in SERVICES]

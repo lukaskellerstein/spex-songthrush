@@ -13,7 +13,7 @@ import nats
 from nats.js.errors import NotFoundError
 from sqlalchemy import select, text
 
-from app import privacy, privacy_api, rules
+from app import cli, privacy, privacy_api, rules
 from app.handlers import SUBSCRIPTIONS
 from app.jobs import JOBS, jobs
 from app.models import Family
@@ -385,3 +385,71 @@ def test_who_may_download(town):
     for role in ("teacher", "office", "director"):
         refused(town.call(role, "GET", "/family/export"), 403, "forbidden")
     refused(download(town, uuid.uuid4()), 404, "family_not_found")
+
+
+# --- erasing again after a restore -------------------------------------------------------
+
+
+def erase_listed(town, *family_ids) -> int:
+    with town.db.session() as session:
+        return privacy.erase_listed(session, [uuid.UUID(i) for i in family_ids])
+
+
+def test_listed_families_are_erased_again_whatever_their_status(town):
+    """A restored row may be of a family that had left, or of one from before it left."""
+    one, two = two_families(town)
+    three = town.enrol(3, start="18:00", start_date="2026-09-14")
+    leave(town, one)
+    before = others(town, three)
+    unknown = str(uuid.uuid4())
+    # One is marked left, two is still active with lessons ahead.
+    assert erase_listed(town, one["family"], two["family"], unknown, two["family"]) == 2
+    dump = everything(town.db, tables_of(town.db))
+    for secret in (*SECRETS, "family2@home.test", "Dítě 2", "Rodič 2"):
+        assert secret not in dump, secret
+    assert others(town, three) == before
+    for who in (one, two):
+        row = family_row(town, who)
+        assert row.erased_at is not None and row.status == "left"
+    # The one that was active holds no place and no lesson ahead any more.
+    ahead = town.lessons(**{"from": "2026-09-14"})
+    assert {s["student_id"] for lesson in ahead for s in lesson["students"]} == {three["student"]}
+    erased = [e["family_id"] for e in town.events("school.family_erased")]
+    assert sorted(erased) == sorted([one["family"], two["family"]])
+    # Again changes nothing and says nothing.
+    published = len(testing.published(town.db))
+    assert erase_listed(town, one["family"], two["family"]) == 0
+    assert len(testing.published(town.db)) == published
+
+
+def test_the_commands_of_a_restore(town, monkeypatch, capsys):
+    one, _ = two_families(town)
+    leave(town, one)
+    settings = town.app.state.settings.model_copy(update={"nats_url": os.environ["TEST_NATS_URL"]})
+    monkeypatch.setattr("sys.stdin", io.StringIO(f"{one['family']}\n"))
+    assert cli.main(["erase-listed"], settings) == 0
+    assert "erased again: 1 of 1" in capsys.readouterr().out
+    monkeypatch.setattr("sys.stdin", io.StringIO("not an id\n"))
+    assert cli.main(["erase-listed"], settings) == 1
+
+    async def stream(create: bool) -> bool:
+        connection = await nats.connect(os.environ["TEST_NATS_URL"])
+        try:
+            js = connection.jetstream()
+            if create:
+                await events.ensure_stream(js)
+            try:
+                await js.stream_info(events.STREAM)
+            except NotFoundError:
+                return False
+            return True
+        finally:
+            await connection.close()
+
+    assert asyncio.run(stream(create=True))
+    assert cli.main(["delete-stream"], settings) == 0
+    assert not asyncio.run(stream(create=False))
+    assert cli.main(["delete-stream"], settings) == 0  # nothing to delete is fine
+    capsys.readouterr()
+    unreachable = settings.model_copy(update={"nats_url": testing.UNREACHABLE_NATS})
+    assert cli.main(["delete-stream"], unreachable) == 1

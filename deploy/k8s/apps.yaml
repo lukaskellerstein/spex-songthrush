@@ -1,0 +1,225 @@
+# The four services, one replica each (their jobs run inside them).
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity
+spec:
+  selector: { app: identity }
+  ports: [{ port: 8000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: identity }
+  template:
+    metadata:
+      labels: { app: identity, role: service }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 10001 }
+      containers:
+        - name: identity
+          image: songthrush-identity
+          env:
+            - { name: NATS_URL, value: "nats://nats:4222" }
+            - name: INTERNAL_TOKEN_SECRET
+              valueFrom: { secretKeyRef: { name: songthrush, key: INTERNAL_TOKEN_SECRET } }
+            - name: PUBLIC_URL
+              valueFrom: { configMapKeyRef: { name: songthrush, key: PUBLIC_URL } }
+            - name: COOKIE_SECURE
+              valueFrom: { configMapKeyRef: { name: songthrush, key: COOKIE_SECURE } }
+            # Before DATABASE_URL, which uses it.
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: songthrush, key: IDENTITY_DB_PASSWORD } }
+            - { name: DATABASE_URL, value: "postgresql+psycopg://identity:$(DB_PASSWORD)@identity-db:5432/identity" }
+          ports: [{ containerPort: 8000 }]
+          startupProbe:
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 2
+            failureThreshold: 90
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: school
+spec:
+  selector: { app: school }
+  ports: [{ port: 8000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: school
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: school }
+  template:
+    metadata:
+      labels: { app: school, role: service }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 10001 }
+      containers:
+        - name: school
+          image: songthrush-school
+          env:
+            - { name: NATS_URL, value: "nats://nats:4222" }
+            - name: INTERNAL_TOKEN_SECRET
+              valueFrom: { secretKeyRef: { name: songthrush, key: INTERNAL_TOKEN_SECRET } }
+            - name: PUBLIC_URL
+              valueFrom: { configMapKeyRef: { name: songthrush, key: PUBLIC_URL } }
+            - name: COOKIE_SECURE
+              valueFrom: { configMapKeyRef: { name: songthrush, key: COOKIE_SECURE } }
+            # Before DATABASE_URL, which uses it.
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: songthrush, key: SCHOOL_DB_PASSWORD } }
+            - { name: DATABASE_URL, value: "postgresql+psycopg://school:$(DB_PASSWORD)@school-db:5432/school" }
+            - { name: IDENTITY_URL, value: "http://identity:8000" }
+            - { name: BILLING_URL, value: "http://billing:8000" }
+            - { name: MESSAGES_URL, value: "http://messages:8000" }
+          ports: [{ containerPort: 8000 }]
+          startupProbe:
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 2
+            failureThreshold: 90
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: billing
+spec:
+  selector: { app: billing }
+  ports: [{ port: 8000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: billing
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: billing }
+  template:
+    metadata:
+      labels: { app: billing, role: service }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 10001 }
+      containers:
+        - name: billing
+          image: songthrush-billing
+          env:
+            - { name: NATS_URL, value: "nats://nats:4222" }
+            - name: INTERNAL_TOKEN_SECRET
+              valueFrom: { secretKeyRef: { name: songthrush, key: INTERNAL_TOKEN_SECRET } }
+            - name: PUBLIC_URL
+              valueFrom: { configMapKeyRef: { name: songthrush, key: PUBLIC_URL } }
+            - name: COOKIE_SECURE
+              valueFrom: { configMapKeyRef: { name: songthrush, key: COOKIE_SECURE } }
+            # Before DATABASE_URL, which uses it.
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: songthrush, key: BILLING_DB_PASSWORD } }
+            - { name: DATABASE_URL, value: "postgresql+psycopg://billing:$(DB_PASSWORD)@billing-db:5432/billing" }
+            - name: SCHOOL_ACCOUNT_NAME
+              valueFrom: { configMapKeyRef: { name: songthrush, key: SCHOOL_ACCOUNT_NAME } }
+            - name: SCHOOL_ACCOUNT_NUMBER
+              valueFrom: { configMapKeyRef: { name: songthrush, key: SCHOOL_ACCOUNT_NUMBER } }
+            - { name: CARD_PROVIDER, value: fake }
+            - name: CARD_CALLBACK_SECRET
+              valueFrom: { secretKeyRef: { name: songthrush, key: CARD_CALLBACK_SECRET } }
+            - { name: CARD_CALLBACK_URL, value: "http://127.0.0.1:8000/card/callback" }
+            - { name: SCHOOL_URL, value: "http://school:8000" }
+          ports: [{ containerPort: 8000 }]
+          startupProbe:
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 2
+            failureThreshold: 90
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: messages
+spec:
+  selector: { app: messages }
+  ports: [{ port: 8000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: messages
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: messages }
+  template:
+    metadata:
+      labels: { app: messages, role: service }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001 }
+      containers:
+        - name: messages
+          image: songthrush-messages
+          # The image's entrypoint starts as root (to own a bind mount); fsGroup does that here.
+          command: [uvicorn, "app.main:build_app", --factory, --host, 0.0.0.0, --port, "8000", --no-server-header]
+          env:
+            - { name: NATS_URL, value: "nats://nats:4222" }
+            - name: INTERNAL_TOKEN_SECRET
+              valueFrom: { secretKeyRef: { name: songthrush, key: INTERNAL_TOKEN_SECRET } }
+            - name: PUBLIC_URL
+              valueFrom: { configMapKeyRef: { name: songthrush, key: PUBLIC_URL } }
+            - name: COOKIE_SECURE
+              valueFrom: { configMapKeyRef: { name: songthrush, key: COOKIE_SECURE } }
+            # Before DATABASE_URL, which uses it.
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: songthrush, key: MESSAGES_DB_PASSWORD } }
+            - { name: DATABASE_URL, value: "postgresql+psycopg://messages:$(DB_PASSWORD)@messages-db:5432/messages" }
+            - { name: EMAIL_SENDER, value: file }
+            - { name: SMS_SENDER, value: file }
+            - { name: OUTBOX_DIR, value: /outbox }
+          ports: [{ containerPort: 8000 }]
+          startupProbe:
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 2
+            failureThreshold: 90
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 20
+          volumeMounts: [{ name: outbox, mountPath: /outbox }]
+      volumes:
+        - name: outbox
+          persistentVolumeClaim: { claimName: outbox }

@@ -61,6 +61,11 @@ services:
     <<: *test
     build: { context: ., dockerfile: services/messages/Dockerfile, target: test }
 
+  # The backup tool, with real dumps and restores on test-postgres.
+  test-backup:
+    <<: *test
+    build: { context: ., dockerfile: ops/backup/Dockerfile, target: test }
+
   test-web:
     networks: [test]
     build: { context: ., dockerfile: web/Dockerfile, target: test }
@@ -69,7 +74,7 @@ services:
   test-gateway:
     networks: [test]
     build: { context: ., dockerfile: gateway/tests/Dockerfile }
-    depends_on: [test-gateway-nginx]
+    depends_on: [test-gateway-nginx, test-gateway-proxied]
 
   test-gateway-nginx:
     build: { context: ., dockerfile: gateway/Dockerfile }
@@ -78,12 +83,148 @@ services:
     networks: [test]
     depends_on: [test-gateway-stub]
 
+  # The same image set as in Kubernetes: full names, and a trusted proxy in front.
+  test-gateway-proxied:
+    build: { context: ., dockerfile: gateway/Dockerfile }
+    environment:
+      UPSTREAM_SUFFIX: .cluster.test
+      TRUSTED_PROXIES: 0.0.0.0/0
+    networks: [test]
+    depends_on: [test-gateway-stub]
+
   test-gateway-stub:
     build: { context: ., dockerfile: gateway/tests/Dockerfile }
     command: ["python", "stub.py"]
     networks:
       test:
-        aliases: [identity, school, billing, messages, web]
+        aliases:
+          [
+            identity, school, billing, messages, web,
+            identity.cluster.test, school.cluster.test, billing.cluster.test,
+            messages.cluster.test, web.cluster.test,
+          ]
+
+  # --- the end-to-end suite (scripts/test.sh e2e) ------------------------------------------
+  # The app's own services (extended from compose.yaml, so they cannot drift) on a network
+  # of their own, under the app's service names, with storage that is thrown away.
+  test-e2e-gateway:
+    extends: { file: compose.yaml, service: gateway }
+    restart: "no"
+    ports: !reset []
+    networks:
+      test-e2e: { aliases: [gateway] }
+    depends_on: !override
+      test-e2e-web: { condition: service_healthy }
+      test-e2e-identity: { condition: service_healthy }
+      test-e2e-school: { condition: service_healthy }
+      test-e2e-billing: { condition: service_healthy }
+      test-e2e-messages: { condition: service_healthy }
+
+  test-e2e-web:
+    extends: { file: compose.yaml, service: web }
+    restart: "no"
+    networks:
+      test-e2e: { aliases: [web] }
+
+  test-e2e-identity:
+    extends: { file: compose.yaml, service: identity }
+    restart: "no"
+    networks:
+      test-e2e: { aliases: [identity] }
+    depends_on: !override
+      test-e2e-identity-db: { condition: service_healthy }
+      test-e2e-nats: { condition: service_healthy }
+    environment:
+      PUBLIC_URL: http://gateway:8080
+      COOKIE_SECURE: "false"
+
+  test-e2e-school:
+    extends: { file: compose.yaml, service: school }
+    restart: "no"
+    networks:
+      test-e2e: { aliases: [school] }
+    depends_on: !override
+      test-e2e-school-db: { condition: service_healthy }
+      test-e2e-nats: { condition: service_healthy }
+    environment:
+      PUBLIC_URL: http://gateway:8080
+      COOKIE_SECURE: "false"
+
+  test-e2e-billing:
+    extends: { file: compose.yaml, service: billing }
+    restart: "no"
+    networks:
+      test-e2e: { aliases: [billing] }
+    depends_on: !override
+      test-e2e-billing-db: { condition: service_healthy }
+      test-e2e-nats: { condition: service_healthy }
+    environment:
+      PUBLIC_URL: http://gateway:8080
+      COOKIE_SECURE: "false"
+
+  test-e2e-messages:
+    extends: { file: compose.yaml, service: messages }
+    restart: "no"
+    networks:
+      test-e2e: { aliases: [messages] }
+    depends_on: !override
+      test-e2e-messages-db: { condition: service_healthy }
+      test-e2e-nats: { condition: service_healthy }
+    environment:
+      PUBLIC_URL: http://gateway:8080
+      COOKIE_SECURE: "false"
+    # A volume that goes with the container; the runner reads it.
+    volumes: !override ["/outbox"]
+
+  test-e2e-identity-db:
+    extends: { file: compose.yaml, service: identity-db }
+    restart: "no"
+    networks:
+      test-e2e: { aliases: [identity-db] }
+    volumes: !override []
+    tmpfs: ["/var/lib/postgresql/data"]
+
+  test-e2e-school-db:
+    extends: { file: compose.yaml, service: school-db }
+    restart: "no"
+    networks:
+      test-e2e: { aliases: [school-db] }
+    volumes: !override []
+    tmpfs: ["/var/lib/postgresql/data"]
+
+  test-e2e-billing-db:
+    extends: { file: compose.yaml, service: billing-db }
+    restart: "no"
+    networks:
+      test-e2e: { aliases: [billing-db] }
+    volumes: !override []
+    tmpfs: ["/var/lib/postgresql/data"]
+
+  test-e2e-messages-db:
+    extends: { file: compose.yaml, service: messages-db }
+    restart: "no"
+    networks:
+      test-e2e: { aliases: [messages-db] }
+    volumes: !override []
+    tmpfs: ["/var/lib/postgresql/data"]
+
+  test-e2e-nats:
+    extends: { file: compose.yaml, service: nats }
+    restart: "no"
+    networks:
+      test-e2e: { aliases: [nats] }
+    volumes: !override []
+    tmpfs: ["/data:mode=1777"]
+
+  test-e2e-runner:
+    build: { context: ., dockerfile: ops/e2e/Dockerfile }
+    networks: [test-e2e]
+    environment:
+      E2E_PASSWORD: ${E2E_PASSWORD:-}
+    volumes_from: ["test-e2e-messages:ro"]
+    depends_on:
+      test-e2e-gateway: { condition: service_healthy }
 
 networks:
   test:
+  test-e2e:

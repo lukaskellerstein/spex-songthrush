@@ -1,0 +1,43 @@
+# Songthrush on Kubernetes. See README.md in this directory before applying.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: songthrush
+
+resources:
+  - namespace.yaml
+  - secret.yaml
+  - storage.yaml
+  - databases.yaml
+  - nats.yaml
+  - apps.yaml
+  - web.yaml
+  - backup.yaml
+  - network-policies.yaml
+
+# Set your registry and tag here, once.
+images:
+  - name: songthrush-gateway
+    newName: registry.example.com/songthrush/gateway
+    newTag: "1"
+  - name: songthrush-web
+    newName: registry.example.com/songthrush/web
+    newTag: "1"
+  - name: songthrush-identity
+    newName: registry.example.com/songthrush/identity
+    newTag: "1"
+  - name: songthrush-school
+    newName: registry.example.com/songthrush/school
+    newTag: "1"
+  - name: songthrush-billing
+    newName: registry.example.com/songthrush/billing
+    newTag: "1"
+  - name: songthrush-messages
+    newName: registry.example.com/songthrush/messages
+    newTag: "1"
+  - name: songthrush-nats
+    newName: registry.example.com/songthrush/nats
+    newTag: "1"
+  - name: songthrush-backup
+    newName: registry.example.com/songthrush/backup
+    newTag: "1"

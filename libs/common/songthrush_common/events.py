@@ -82,6 +82,26 @@ async def delete_messages(js: JetStreamContext, goes: Callable[[Envelope], bool]
     return deleted
 
 
+def delete_stream(nats_url: str) -> bool:
+    """Remove the stream with everything in it and its consumers; False if there is none.
+
+    For a restore, with the services stopped: they make both again when they start.
+    """
+
+    async def run() -> bool:
+        connection = await nats.connect(
+            nats_url, allow_reconnect=False, max_reconnect_attempts=1, connect_timeout=2
+        )
+        try:
+            return await connection.jetstream(timeout=10).delete_stream(STREAM)
+        except NotFoundError:
+            return False
+        finally:
+            await connection.close()
+
+    return asyncio.run(run())
+
+
 def clear_stream(nats_url: str, goes: Callable[[Envelope], bool]) -> int:
     """`delete_messages` over a connection of its own, for a job (no event loop there)."""
 

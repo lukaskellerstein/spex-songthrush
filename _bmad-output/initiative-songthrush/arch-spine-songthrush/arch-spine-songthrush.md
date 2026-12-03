@@ -20,10 +20,11 @@ services/{identity,school,billing,messages}/   # app/, migrations/, tests/, Dock
 gateway/                # nginx.conf, Dockerfile
 web/                    # React app, Dockerfile (static nginx)
 ops/backup/             # backup + restore container
-ops/seed/               # sample data command
+ops/seed/               # sample data, fed into the running containers
+ops/e2e/                # end-to-end test runner
 ops/nats/               # NATS server image and configuration
 deploy/k8s/             # kustomize base
-scripts/                # test.sh and helpers
+scripts/                # test.sh, backup.sh, restore.sh, sample-data.sh
 compose.test.yaml       # throwaway test containers (AD-13)
 constraints.txt         # pinned Python versions for every image
 data/{outbox,backups}/  # bind-mounted, git-ignored
@@ -45,7 +46,7 @@ Docker build context is the repository root so services can install `libs/common
 - **AD-10 Jobs.** Each service runs its own daily/periodic jobs in an in-process scheduler thread guarded by a Postgres advisory lock; every job is idempotent and also runnable by CLI (`python -m app.cli <job>`). Services run one replica.
 - **AD-11 Web.** One SPA. Route areas by role: public (`/apply`, `/signin`), `/family`, `/teacher`, `/office`, `/director`. A typed fetch client adds the CSRF header. i18n via one dictionary per language; staff areas Czech only, parent and public areas cs/en with a switch. Usable on a phone. Forms show server errors in plain words; destructive actions ask first.
 - **AD-12 Ops.** Containers run non-root where the image allows, have healthchecks and `restart: unless-stopped`; databases on named volumes. Secrets from env with development defaults so a clean checkout starts. `docker compose up` never loads sample data. Migrations run at service start.
-- **AD-13 Tests.** `scripts/test.sh [identity|school|billing|messages|common|web|gateway|e2e]` runs tests in containers against throwaway Postgres; no argument runs all unit/integration suites. Domain rules are pure functions with direct tests; API tests cover role and ownership checks.
+- **AD-13 Tests.** `scripts/test.sh [identity|school|billing|messages|common|web|gateway|backup|e2e]` runs tests in containers against throwaway Postgres; no argument runs all unit/integration suites (also `backup`), not `e2e`. Domain rules are pure functions with direct tests; API tests cover role and ownership checks.
 
 ## Contract Index: events (publisher → consumers)
 
@@ -101,9 +102,9 @@ identity: accounts, sessions, sign-in links. school: school years, terms, breaks
 - `clock.now()` (UTC) and `clock.today()` (Prague) are the only "now"; no `datetime.now()` or SQL `now()`.
 - `testing`: `fresh_database`, `clean_tables`, `headers(role, ...)`, `published`, `envelope`, `deliver`.
 
-**Gateway.** `X-Internal-Token` and `X-Real-IP` are set by the gateway on every API request; rate limits use `X-Real-IP`. Its DNS resolver comes from the container's `/etc/resolv.conf`. Request bodies are limited to 5 MB, and an upstream may take `GATEWAY_READ_TIMEOUT` (default 60s) to answer. A new service needs an upstream and a location in `gateway/nginx.conf`.
+**Gateway.** `X-Internal-Token` and `X-Real-IP` are set by the gateway on every API request; rate limits use `X-Real-IP`. Its DNS resolver comes from the container's `/etc/resolv.conf`. Request bodies are limited to 5 MB, and an upstream may take `GATEWAY_READ_TIMEOUT` (default 60s) to answer. A new service needs an upstream in `gateway/templates/upstreams.conf.template` and a location in `gateway/nginx.conf`.
 
-**Runtime.** `GET /health` (public, database only) is every service's healthcheck; a service starts and stays healthy without NATS. NATS runs from `ops/nats/` with JetStream on a volume, synced on every write; stream `SONGTHRUSH` has no limits. The only bind mount is `data/outbox` → `/outbox` in messages, which starts as root to own it and then drops to `app` (so use `docker compose exec -u app messages ...` for commands that write there).
+**Runtime.** `GET /health` (public, database only) is every service's healthcheck; a service starts and stays healthy without NATS. NATS runs from `ops/nats/` with JetStream on a volume, synced on every write; stream `SONGTHRUSH` has no limits. The bind mounts are `data/backups` → `/backups` in backup (see Operations) and `data/outbox` → `/outbox` in messages, which starts as root to own it and then drops to `app` (so use `docker compose exec -u app messages ...` for commands that write there).
 
 **Identity.** Cookie sessions last 12 h (staff) and 30 days (parent), without extension. Rate limits count failed password attempts and accepted link requests in a sliding 15 minutes (a refused 429 request is not counted). The cleanup job also deletes sent `identity.signin_link_requested` outbox rows once their link has expired. Link `{PUBLIC_URL}/signin/link#token=...`; the page signs in on a button press. A link request for an address shared by several parent accounts sends one link per family. Roles manage: director → office, teacher; office → teacher.
 
@@ -340,3 +341,26 @@ Backups age out within 30 days (A20, story 9). Teachers and staff are not erased
 | `GET /concerts/options`; `POST /concerts/preview` `{date,start,minutes,room_id,items[{student_id,piece,teacher_id}]}` -> `{lessons, makeup_times}`; `POST /concerts` (the same and `title`, `cancel_lesson_ids`); `POST /concerts/{id}/cancel` | office |
 
 **Codes:** `concert_not_found` (404); `concert_changed`, `concert_cancelled`, `lesson_started`, `family_left`, `room_busy`, `teacher_busy` (409); `room_not_suitable` (not a hall), `date_in_past`, `outside_hours` (past midnight), `teacher_not_suitable` (422).
+
+## Operations (set by story 9)
+
+**Backup** (`ops/backup/backup.py`, service `backup`; the one component allowed to read every database, and only to copy and restore it). Commands `serve` (the container), `run [--before-restore]`, `list`, `verify <name>`, `health`, `recover`, `restore-databases <name> [--saved <backup>]`, `restore-finished`, `erased-ids`, `erased-list`.
+
+- A backup is `data/backups/YYYY-MM-DD_HH-MM-SS[-before-restore]/` (Prague): four `pg_dump -Fc` files and `manifest.json` (moment, kind, number of families, size and SHA-256 of each file). It is written as `.partial` and renamed only after every dump was read back completely. `.lock` keeps runs apart; leftovers are removed by the next run.
+- Nightly at `BACKUP_AT` (default 01:30 Europe/Prague), at start if one was missed, every minute after a failure. Kept 30 days; the newest good one, and the newest one that is not `-before-restore`, are never removed. Unhealthy: last run failed, newest older than 26 h, or directory not writable.
+- A new service database must be added to the tool, the restore and `deploy/k8s`.
+
+**Restore** (`scripts/restore.sh <name> [--yes] [--without-saving]`): verify; stop everything but databases and NATS; save the current state; load each dump into `<db>_restore` and swap all four in by rename (swapped back if one fails); delete the stream; erase again the families erased since; start. Rules a change must keep:
+
+- From before the first swap until the families are erased again, `data/backups/.unfinished-restore` records the restore: no failure starts the services, and a second try keeps an existing `<db>_old` under a time-suffixed name.
+- Before the swap every `outbox` row is marked unpublished, so the stream is rebuilt from the restored state; consumers skip what their restored `inbox` holds. A handler must therefore stay idempotent by inbox, and a table of processed events must not be pruned independently of the outbox rows that fill it.
+- identity forgets sessions, sign-in links and unpublished link events.
+- `data/backups/erased-families.txt` (ids only) is the union of what the four databases know as erased; it is never aged out. `python -m app.cli erase-listed` (school, ids on stdin) erases them again whatever their restored status; `delete-stream` drops the stream and its consumers.
+
+**Sample data** (`scripts/sample-data.sh`): `ops/seed/*.py` run inside the identity, school and billing containers through the services' own functions; school under a clock frozen in August 2026. No image holds it and nothing runs it by itself. It refuses a system with families, school setup, teachers or instruments of its own.
+
+**Gateway.** `UPSTREAM_SUFFIX` (appended to service names; Kubernetes full names) and `TRUSTED_PROXIES` (one CIDR whose `X-Forwarded-For` gives the client address, hence `X-Real-IP`; default trusts nobody).
+
+**End to end.** `compose.test.yaml` services `test-e2e-*` extend those of `compose.yaml` (own network under the app's names, throwaway storage); a new app service or variable needs nothing there unless it publishes a port or stores data, and a new service needs a `test-e2e-` twin. `ops/e2e/test_e2e.py` talks only to the gateway and reads the outbox files.
+
+**Kubernetes** (`deploy/k8s`): rendered only, never applied. A variable added to a service in `compose.yaml` is added to its Deployment too; a new edge between services needs a NetworkPolicy.

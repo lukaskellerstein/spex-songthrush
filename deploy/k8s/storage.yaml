@@ -1,0 +1,20 @@
+# Message files and backups. The databases and NATS claim their own volumes.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: outbox
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: backups
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 10Gi

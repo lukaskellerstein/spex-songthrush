@@ -1,0 +1,208 @@
+# One Postgres per service (AD-1).
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity-db
+spec:
+  selector: { app: identity-db }
+  ports: [{ port: 5432 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: identity-db
+spec:
+  serviceName: identity-db
+  replicas: 1
+  selector:
+    matchLabels: { app: identity-db }
+  template:
+    metadata:
+      labels: { app: identity-db, role: database }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 70, runAsGroup: 70, fsGroup: 70 }
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          env:
+            - { name: POSTGRES_DB, value: identity }
+            - { name: POSTGRES_USER, value: identity }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: songthrush, key: IDENTITY_DB_PASSWORD } }
+            # A directory of its own: a new volume may hold a lost+found.
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          ports: [{ containerPort: 5432 }]
+          readinessProbe:
+            exec: { command: [pg_isready, -h, 127.0.0.1, -U, identity, -d, identity] }
+            periodSeconds: 5
+          livenessProbe:
+            exec: { command: [pg_isready, -h, 127.0.0.1, -U, identity, -d, identity] }
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: school-db
+spec:
+  selector: { app: school-db }
+  ports: [{ port: 5432 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: school-db
+spec:
+  serviceName: school-db
+  replicas: 1
+  selector:
+    matchLabels: { app: school-db }
+  template:
+    metadata:
+      labels: { app: school-db, role: database }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 70, runAsGroup: 70, fsGroup: 70 }
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          env:
+            - { name: POSTGRES_DB, value: school }
+            - { name: POSTGRES_USER, value: school }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: songthrush, key: SCHOOL_DB_PASSWORD } }
+            # A directory of its own: a new volume may hold a lost+found.
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          ports: [{ containerPort: 5432 }]
+          readinessProbe:
+            exec: { command: [pg_isready, -h, 127.0.0.1, -U, school, -d, school] }
+            periodSeconds: 5
+          livenessProbe:
+            exec: { command: [pg_isready, -h, 127.0.0.1, -U, school, -d, school] }
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: billing-db
+spec:
+  selector: { app: billing-db }
+  ports: [{ port: 5432 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: billing-db
+spec:
+  serviceName: billing-db
+  replicas: 1
+  selector:
+    matchLabels: { app: billing-db }
+  template:
+    metadata:
+      labels: { app: billing-db, role: database }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 70, runAsGroup: 70, fsGroup: 70 }
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          env:
+            - { name: POSTGRES_DB, value: billing }
+            - { name: POSTGRES_USER, value: billing }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: songthrush, key: BILLING_DB_PASSWORD } }
+            # A directory of its own: a new volume may hold a lost+found.
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          ports: [{ containerPort: 5432 }]
+          readinessProbe:
+            exec: { command: [pg_isready, -h, 127.0.0.1, -U, billing, -d, billing] }
+            periodSeconds: 5
+          livenessProbe:
+            exec: { command: [pg_isready, -h, 127.0.0.1, -U, billing, -d, billing] }
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: messages-db
+spec:
+  selector: { app: messages-db }
+  ports: [{ port: 5432 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: messages-db
+spec:
+  serviceName: messages-db
+  replicas: 1
+  selector:
+    matchLabels: { app: messages-db }
+  template:
+    metadata:
+      labels: { app: messages-db, role: database }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 70, runAsGroup: 70, fsGroup: 70 }
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          env:
+            - { name: POSTGRES_DB, value: messages }
+            - { name: POSTGRES_USER, value: messages }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: songthrush, key: MESSAGES_DB_PASSWORD } }
+            # A directory of its own: a new volume may hold a lost+found.
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          ports: [{ containerPort: 5432 }]
+          readinessProbe:
+            exec: { command: [pg_isready, -h, 127.0.0.1, -U, messages, -d, messages] }
+            periodSeconds: 5
+          livenessProbe:
+            exec: { command: [pg_isready, -h, 127.0.0.1, -U, messages, -d, messages] }
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 5Gi
