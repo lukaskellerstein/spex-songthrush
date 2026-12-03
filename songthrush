@@ -1,0 +1,57 @@
+#!/bin/sh
+# Operator commands; see specs/001-songthrush-system/contracts/commands.md.
+set -eu
+cd "$(dirname "$0")"
+
+compose() { docker compose "$@"; }
+usage() {
+  cat >&2 <<'USAGE'
+usage: ./songthrush <command>
+  create-director <email>   create the first director, or reset the director's password
+  sample-data               load made-up data for trying the system out
+  backup                    take a backup now
+  backups                   list backups
+  restore <backup>          restore all four databases from one backup
+  clock <time> | reset      move the test clock (test clock must be enabled)
+  test [unit|all]           run the checks
+USAGE
+  exit 2
+}
+
+# The tests use their own throw-away PostgreSQL and NATS, under a project name of their own.
+test_stack() { docker compose -p "${COMPOSE_PROJECT_NAME:-songthrush}-test" -f compose.test.yaml "$@"; }
+
+run_tests() {
+  scope="${1:-all}"
+  select=""
+  if [ "$scope" = unit ]; then select="not integration"; else test_stack up -d --wait; fi
+  uv run ruff check .
+  uv run pytest -q -m "$select"
+  for s in identity school billing messages; do
+    # Exit status 5: the service has no test of the selected kind.
+    (cd "services/$s" && uv run mypy app && { uv run pytest -q -m "$select" || [ $? -eq 5 ]; })
+  done
+  uv run mypy libs/common/common
+  (cd web && npm run --silent typecheck && npm run --silent test)
+  if [ "$scope" = all ]; then sh e2e/run.sh all; fi
+}
+
+[ $# -ge 1 ] || usage
+command="$1"
+shift
+case "$command" in
+  create-director)
+    [ $# -eq 1 ] || usage
+    compose exec identity python -m app.cli.director "$1" ;;
+  sample-data) sh ops/sample-data.sh ;;
+  backup) compose exec backup sh /ops/backup.sh now ;;
+  backups) compose exec backup sh /ops/backup.sh list ;;
+  restore)
+    [ $# -eq 1 ] || usage
+    sh ops/backup/restore.sh "$1" ;;
+  clock)
+    [ $# -eq 1 ] || usage
+    compose exec identity python -m common.clock_cli "$1" ;;
+  test) run_tests "$@" ;;
+  *) usage ;;
+esac

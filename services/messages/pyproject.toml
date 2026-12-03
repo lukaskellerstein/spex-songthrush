@@ -1,0 +1,17 @@
+[project]
+name = "songthrush-messages"
+version = "0.1.0"
+requires-python = ">=3.13,<3.14"
+dependencies = ["songthrush-common"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+songthrush-common = { workspace = true }
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+filterwarnings = ["ignore:Using .httpx. with"]
+markers = ["unit: no database or network", "integration: needs PostgreSQL and NATS"]

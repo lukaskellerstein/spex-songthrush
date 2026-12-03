@@ -1,0 +1,22 @@
+# Throw-away PostgreSQL and NATS for the integration tests. Data lives in memory.
+name: ${COMPOSE_PROJECT_NAME:-songthrush}-test
+services:
+  postgres:
+    image: docker.io/library/postgres:18-alpine
+    environment:
+      POSTGRES_PASSWORD: test
+    tmpfs: [/var/lib/postgresql]
+    ports: ["127.0.0.1:${TEST_PG_PORT:-56432}:5432"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      retries: 30
+  nats:
+    image: docker.io/library/nats:2-alpine
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    tmpfs: [/data]
+    ports: ["127.0.0.1:${TEST_NATS_PORT:-56222}:4222"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8222/healthz"]
+      interval: 2s
+      retries: 30

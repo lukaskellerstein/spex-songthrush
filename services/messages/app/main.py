@@ -1,0 +1,23 @@
+from fastapi import FastAPI
+
+from app.adapters.email import FileEmailSender
+from app.db.models import shared
+from app.domain.send import deliver_pending, writers
+from app.events import families, signin
+from common.app import Job, create_app
+from common.config import Settings, load_settings
+from common.db import Database
+from common.events import Bus
+
+
+def build(settings: Settings, db: Database, *, start_bus: bool = True, public_key=None) -> FastAPI:
+    bus = Bus(settings.service, db, shared, settings.nats_url)
+    email = FileEmailSender(settings.outbox_dir)
+    bus.on("identity.signin_link_requested")(signin.handler(email))
+    bus.on("school.family_changed")(families.family_changed)
+    jobs = [Job("deliver", lambda: deliver_pending(db, writers(email)), 1)]
+    return create_app(settings, db, bus, [], jobs=jobs, start_bus=start_bus, public_key=public_key)
+
+
+_settings = load_settings("messages")
+app = build(_settings, Database(_settings.database_url))

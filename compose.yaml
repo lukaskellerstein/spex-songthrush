@@ -1,0 +1,111 @@
+# The whole system on one computer: docker compose up -d
+# The passwords below are for this local set-up only; override them when hosting.
+name: ${COMPOSE_PROJECT_NAME:-songthrush}
+
+x-service: &service
+  restart: unless-stopped
+  depends_on:
+    postgres: { condition: service_healthy }
+    nats: { condition: service_healthy }
+    keys: { condition: service_completed_successfully }
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health')"]
+    interval: 5s
+    timeout: 5s
+    retries: 40
+
+x-env: &env
+  NATS_URL: nats://nats:4222
+  PUBLIC_URL: http://localhost:${SONGTHRUSH_PORT:-8080}
+  KEYS_DIR: /keys
+  JOURNAL_DIR: /journal
+  OUTBOX_DIR: /outbox
+  SONGTHRUSH_TEST_CLOCK: ${SONGTHRUSH_TEST_CLOCK:-0}
+  SONGTHRUSH_CLOCK_FILE: /clock/offset
+  TZ: Europe/Prague
+
+services:
+  postgres:
+    image: docker.io/library/postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-songthrush-local}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:-identity-local}
+      SCHOOL_DB_PASSWORD: ${SCHOOL_DB_PASSWORD:-school-local}
+      BILLING_DB_PASSWORD: ${BILLING_DB_PASSWORD:-billing-local}
+      MESSAGES_DB_PASSWORD: ${MESSAGES_DB_PASSWORD:-messages-local}
+      BACKUP_DB_PASSWORD: ${BACKUP_DB_PASSWORD:-backup-local}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./ops/postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      # Over TCP: the temporary server used while initialising listens on a socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 3s
+      retries: 40
+
+  nats:
+    image: docker.io/library/nats:2-alpine
+    restart: unless-stopped
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    volumes: [natsdata:/data]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8222/healthz"]
+      interval: 3s
+      retries: 40
+
+  keys:
+    build: { context: ., dockerfile: services/identity/Dockerfile }
+    command: ["python", "-m", "app.cli.keys"]
+    environment: { KEYS_DIR: /keys, PRIVATE_KEYS_DIR: /keys-private }
+    volumes: [keys:/keys, keys-private:/keys-private]
+
+  identity:
+    <<: *service
+    build: { context: ., dockerfile: services/identity/Dockerfile }
+    environment:
+      <<: *env
+      DATABASE_URL: postgresql+psycopg://identity:${IDENTITY_DB_PASSWORD:-identity-local}@postgres/identity
+    volumes: [keys:/keys:ro, keys-private:/keys-private:ro, clock:/clock]
+
+  school:
+    <<: *service
+    build: { context: ., dockerfile: services/school/Dockerfile }
+    environment:
+      <<: *env
+      DATABASE_URL: postgresql+psycopg://school:${SCHOOL_DB_PASSWORD:-school-local}@postgres/school
+    volumes: [keys:/keys:ro, clock:/clock, "${SONGTHRUSH_BACKUPS:-./backups}/journal:/journal"]
+
+  billing:
+    <<: *service
+    build: { context: ., dockerfile: services/billing/Dockerfile }
+    environment:
+      <<: *env
+      DATABASE_URL: postgresql+psycopg://billing:${BILLING_DB_PASSWORD:-billing-local}@postgres/billing
+    volumes: [keys:/keys:ro, clock:/clock, "${SONGTHRUSH_BACKUPS:-./backups}/journal:/journal"]
+
+  messages:
+    <<: *service
+    build: { context: ., dockerfile: services/messages/Dockerfile }
+    environment:
+      <<: *env
+      DATABASE_URL: postgresql+psycopg://messages:${MESSAGES_DB_PASSWORD:-messages-local}@postgres/messages
+      BACKUP_STATUS_FILE: /backup-status/status.json
+    volumes: [keys:/keys:ro, clock:/clock, "${SONGTHRUSH_OUTBOX:-./outbox}:/outbox", "${SONGTHRUSH_BACKUPS:-./backups}/status:/backup-status:ro"]
+
+  gateway:
+    build: { context: ., dockerfile: gateway/Dockerfile }
+    restart: unless-stopped
+    ports: ["127.0.0.1:${SONGTHRUSH_PORT:-8080}:8080"]
+    depends_on:
+      identity: { condition: service_healthy }
+      school: { condition: service_healthy }
+      billing: { condition: service_healthy }
+      messages: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  natsdata:
+  keys:
+  keys-private:
+  clock:

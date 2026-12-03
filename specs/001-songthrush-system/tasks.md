@@ -34,12 +34,12 @@ school rules, including their boundaries.
 
 ## Phase 1: Setup
 
-- [ ] T001 Create the directory layout of plan.md "Source Code" with `README.md` stub; add `outbox/`, `backups/`, `web/node_modules/` and `*.tsbuildinfo` to `.gitignore`
-- [ ] T002 Create the uv workspace in `pyproject.toml` (Python 3.13) with members `libs/common` and `services/{identity,school,billing,messages}`, dependencies as in research.md R1, and commit `uv.lock`
-- [ ] T003 Configure ruff, mypy and pytest (markers `unit`, `integration`) in `pyproject.toml`
-- [ ] T004 [P] Scaffold the web app in `web/` (`package.json`, `tsconfig.json`, `vite.config.ts`): React 19.3, React Router 8.5, TanStack Query 5, i18next, Vite 8.4, Vitest 5, TypeScript pinned to 5.9, openapi-typescript 7.13; commit the lockfile
-- [ ] T005 [P] Create `compose.test.yaml` with PostgreSQL 18 and NATS 2 with JetStream for integration tests
-- [ ] T006 [P] Create the Playwright project in `e2e/package.json` and `e2e/playwright.config.ts` (base URL `http://localhost:8080`, desktop and phone-width projects)
+- [X] T001 Create the directory layout of plan.md "Source Code" with `README.md` stub; add `outbox/`, `backups/`, `web/node_modules/` and `*.tsbuildinfo` to `.gitignore`
+- [X] T002 Create the uv workspace in `pyproject.toml` (Python 3.13) with members `libs/common` and `services/{identity,school,billing,messages}`, dependencies as in research.md R1, and commit `uv.lock`
+- [X] T003 Configure ruff, mypy and pytest (markers `unit`, `integration`) in `pyproject.toml`
+- [X] T004 [P] Scaffold the web app in `web/` (`package.json`, `tsconfig.json`, `vite.config.ts`): React 19.3, React Router 8.5, TanStack Query 5, i18next, Vite 8.4, Vitest 5, TypeScript pinned to 5.9, openapi-typescript 7.13; commit the lockfile
+- [X] T005 [P] Create `compose.test.yaml` with PostgreSQL 18 and NATS 2 with JetStream for integration tests
+- [X] T006 [P] Create the Playwright project in `e2e/package.json` and `e2e/playwright.config.ts` (base URL `http://localhost:8080`, desktop and phone-width projects)
 
 ---
 
@@ -47,33 +47,33 @@ school rules, including their boundaries.
 
 ### Shared library
 
-- [ ] T007 [P] Implement the clock in `libs/common/common/clock.py` with `Europe/Prague` helpers and a movable test clock read from a file, active only when `SONGTHRUSH_TEST_CLOCK=1` (R7), with DST unit tests in `libs/common/tests/test_clock.py`
-- [ ] T008 [P] Implement settings, database engine and transaction helpers in `libs/common/common/db.py` and `libs/common/common/config.py`
-- [ ] T009 [P] Implement signed internal identity tokens (Ed25519, 60 s, account, role, family_id, teacher_id) and role dependencies in `libs/common/common/auth.py`, with expiry and tampering tests in `libs/common/tests/test_auth.py` (R3)
-- [ ] T010 [P] Implement error responses `{ "code", "details" }` with 400, 401, 403, 404, 409, 423, 503, the `X-Requested-With` check on writes and log redaction in `libs/common/common/web.py`
-- [ ] T011 Implement shared tables `outbox_event`, `processed_event`, `audit_entry` (who, when, what, before, after; FR-046; ids, amounts and marks only, never names, contacts or notes) in `libs/common/common/models.py`
-- [ ] T012 Implement the outbox relay, durable JetStream consumers, envelope `id`, `name`, `occurred_at`, `data`, per-object `version` (older ignored), and request-reply in `libs/common/common/events.py` per contracts/events.md; streams are file-stored with max age 30 days, a separate 1-hour stream for sign-in links; delete sent outbox rows after 7 days; report a consumer more than a day behind (R18)
-- [ ] T013 Implement the app factory in `libs/common/common/app.py`: `/health`, `/internal/pause`, `/internal/resume`, `/internal/pending`, writes answer 503 while paused, and a catch-up job scheduler
-- [ ] T014 Integration tests in `libs/common/tests/test_events.py`: an event published while the consumer is down arrives later; a redelivered event has one effect; a rolled-back transaction publishes nothing
+- [X] T007 [P] Implement the clock in `libs/common/common/clock.py` with `Europe/Prague` helpers and a movable test clock read from a file, active only when `SONGTHRUSH_TEST_CLOCK=1` (R7), with DST unit tests in `libs/common/tests/test_clock.py`
+- [X] T008 [P] Implement settings, database engine and transaction helpers in `libs/common/common/db.py` and `libs/common/common/config.py`
+- [X] T009 [P] Implement signed internal identity tokens (Ed25519, 60 s, account, role, family_id, teacher_id) and role dependencies in `libs/common/common/auth.py`, with expiry and tampering tests in `libs/common/tests/test_auth.py` (R3)
+- [X] T010 [P] Implement error responses `{ "code", "details" }` with 400, 401, 403, 404, 409, 423, 503, the `X-Requested-With` check on writes and log redaction in `libs/common/common/web.py`
+- [X] T011 Implement shared tables `outbox_event`, `processed_event`, `audit_entry` (who, when, what, before, after; FR-046; ids, amounts and marks only, never names, contacts or notes) in `libs/common/common/models.py`
+- [X] T012 Implement the outbox relay, durable JetStream consumers, envelope `id`, `name`, `occurred_at`, `data`, per-object `version` (older ignored), and request-reply in `libs/common/common/events.py` per contracts/events.md; streams are file-stored with max age 30 days, a separate 1-hour stream for sign-in links; delete sent outbox rows after 7 days; report a consumer more than a day behind (R18)
+- [X] T013 Implement the app factory in `libs/common/common/app.py`: `/health`, `/internal/pause`, `/internal/resume`, `/internal/pending`, writes answer 503 while paused, and a catch-up job scheduler
+- [X] T014 Integration tests in `libs/common/tests/test_events.py`: an event published while the consumer is down arrives later; a redelivered event has one effect; a rolled-back transaction publishes nothing
 
 ### Containers, services, gateway
 
-- [ ] T015 [P] Create the identity skeleton: `services/identity/Dockerfile`, `app/main.py`, `migrations/env.py`
-- [ ] T016 [P] Create the school skeleton: `services/school/Dockerfile`, `app/main.py`, `migrations/env.py` (enable `btree_gist`)
-- [ ] T017 [P] Create the billing skeleton: `services/billing/Dockerfile`, `app/main.py`, `migrations/env.py`
-- [ ] T018 [P] Create the messages skeleton: `services/messages/Dockerfile`, `app/main.py`, `migrations/env.py`
-- [ ] T019 Create `ops/postgres/init.sh`: four databases, one user each that cannot connect to the others, and a read-only backup user (R11, R12)
-- [ ] T020 Create `gateway/nginx.conf` and `gateway/Dockerfile` (builds and serves `web/`): route `/api/<service>/`, `auth_request` to identity, strip client-sent identity headers, block `/internal/` from outside, rate limit public and sign-in paths
-- [ ] T021 Create `compose.yaml`: postgres, nats, four services, gateway on port 8080, a one-shot that generates the signing key into a volume, migrations on start, health checks, the journal folder in `backups/` mounted into school and billing; `docker compose up -d` must need no manual setup (FR-047)
-- [ ] T022 Create the `songthrush` operator script with subcommand dispatch and `test` (ruff, mypy, pytest, Vitest, Playwright) per contracts/commands.md
+- [X] T015 [P] Create the identity skeleton: `services/identity/Dockerfile`, `app/main.py`, `migrations/env.py`
+- [X] T016 [P] Create the school skeleton: `services/school/Dockerfile`, `app/main.py`, `migrations/env.py` (enable `btree_gist`)
+- [X] T017 [P] Create the billing skeleton: `services/billing/Dockerfile`, `app/main.py`, `migrations/env.py`
+- [X] T018 [P] Create the messages skeleton: `services/messages/Dockerfile`, `app/main.py`, `migrations/env.py`
+- [X] T019 Create `ops/postgres/init.sh`: four databases, one user each that cannot connect to the others, and a read-only backup user (R11, R12)
+- [X] T020 Create `gateway/nginx.conf` and `gateway/Dockerfile` (builds and serves `web/`): route `/api/<service>/`, `auth_request` to identity, strip client-sent identity headers, block `/internal/` from outside, rate limit public and sign-in paths
+- [X] T021 Create `compose.yaml`: postgres, nats, four services, gateway on port 8080, a one-shot that generates the signing key into a volume, migrations on start, health checks, the journal folder in `backups/` mounted into school and billing; `docker compose up -d` must need no manual setup (FR-047)
+- [X] T022 Create the `songthrush` operator script with subcommand dispatch and `test` (ruff, mypy, pytest, Vitest, Playwright) per contracts/commands.md
 
 ### Sign-in message path and web shell
 
-- [ ] T023 Implement `EmailSender.send(key, to, subject, text, html)` and the file sender (`outbox/email/<date>_<key>.eml`, temporary file then rename, not written if any file with that key exists, whatever its date) in `services/messages/app/adapters/email.py` per contracts/adapters.md (FR-041), with tests in `services/messages/tests/unit/test_email.py`
-- [ ] T024 Create the `message` table (key unique, channel, family?, topic, language, recipient, subject, body, state pending/written/skipped/failed, error) in `services/messages/migrations/versions/messages_core.py` and the send pipeline with cs/en templates in `services/messages/app/domain/send.py`
-- [ ] T025 [P] Create the web shell: routing, role-based layouts, API client with error code translation and `X-Requested-With` in `web/src/app/` and `web/src/api/`
-- [ ] T026 [P] Create i18n setup with `web/src/i18n/cs.json` and `web/src/i18n/en.json`, and a Vitest test in `web/tests/i18n.test.ts` that both have the same keys (FR-045)
-- [ ] T027 [P] Create `web/scripts/gen-api.sh` generating types from each service's OpenAPI into `web/src/api/types/`
+- [X] T023 Implement `EmailSender.send(key, to, subject, text, html)` and the file sender (`outbox/email/<date>_<key>.eml`, temporary file then rename, not written if any file with that key exists, whatever its date) in `services/messages/app/adapters/email.py` per contracts/adapters.md (FR-041), with tests in `services/messages/tests/unit/test_email.py`
+- [X] T024 Create the `message` table (key unique, channel, family?, topic, language, recipient, subject, body, state pending/written/skipped/failed, error) in `services/messages/migrations/versions/messages_core.py` and the send pipeline with cs/en templates in `services/messages/app/domain/send.py`
+- [X] T025 [P] Create the web shell: routing, role-based layouts, API client with error code translation and `X-Requested-With` in `web/src/app/` and `web/src/api/`
+- [X] T026 [P] Create i18n setup with `web/src/i18n/cs.json` and `web/src/i18n/en.json`, and a Vitest test in `web/tests/i18n.test.ts` that both have the same keys (FR-045)
+- [X] T027 [P] Create `web/scripts/gen-api.sh` generating types from each service's OpenAPI into `web/src/api/types/`
 
 **Checkpoint**: `docker compose up -d` is healthy; a test event crosses two services. Commit.
 
@@ -87,28 +87,28 @@ school rules, including their boundaries.
 
 ### Tests for User Story 1 (write first, see them fail)
 
-- [ ] T028 [P] [US1] Integration tests in `services/identity/tests/integration/test_sign_in.py`: link works once, expires after 15 minutes, unknown email also answers 202, repeated wrong passwords are delayed, disabled account loses its session at once
-- [ ] T029 [P] [US1] Integration tests in `services/identity/tests/integration/test_accounts.py`: director creates only office accounts, office only teacher accounts, creator can reset and disable; same email may exist once as parent and once as staff
-- [ ] T030 [P] [US1] Unit tests in `services/school/tests/unit/test_calendar.py`: lesson dates for a weekday in a term skip holidays and breaks, both term ends included
-- [ ] T031 [P] [US1] Playwright journey in `e2e/tests/us1-setup.spec.ts`
+- [X] T028 [P] [US1] Integration tests in `services/identity/tests/integration/test_sign_in.py`: link works once, expires after 15 minutes, unknown email also answers 202, repeated wrong passwords are delayed, disabled account loses its session at once
+- [X] T029 [P] [US1] Integration tests in `services/identity/tests/integration/test_accounts.py`: director creates only office accounts, office only teacher accounts, creator can reset and disable; same email may exist once as parent and once as staff
+- [X] T030 [P] [US1] Unit tests in `services/school/tests/unit/test_calendar.py`: lesson dates for a weekday in a term skip holidays and breaks, both term ends included
+- [X] T031 [P] [US1] Playwright journey in `e2e/tests/us1-setup.spec.ts`
 
 ### Implementation for User Story 1
 
-- [ ] T032 [US1] Create `account` (kind parent/staff, email, role parent/teacher/office/director, name, language, password_hash?, family_id?, teacher_id?, disabled; unique (kind, lower email); parents have no password; FR-001), `session`, `sign_in_link` (token_hash, 15 minutes, single use), `failed_attempt` in `services/identity/migrations/versions/identity_core.py` and `app/db/models.py`
-- [ ] T033 [US1] Implement password sign-in (argon2id, at least 10 characters, growing delay), sessions (HttpOnly, SameSite=Lax; parents 30 days, staff 12 hours), link request and use (POST only uses it), `/me`, `/internal/authorize` in `services/identity/app/api/auth.py` (FR-002, FR-003, R3)
-- [ ] T034 [US1] Implement `/accounts` create, list, reset password, disable in `services/identity/app/api/accounts.py` (FR-004)
-- [ ] T035 [US1] Implement `create-director <email>` (creates or resets; refuses an email of another role; prompts for password) in `services/identity/app/cli/director.py` and wire it into `songthrush`
-- [ ] T036 [US1] Consume `family_changed` and `teacher_changed` to maintain parent accounts and teacher links, and publish `signin_link_requested`, deleting the link from the outbox row after publishing, in `services/identity/app/events/`
-- [ ] T037 [US1] Handle `signin_link_requested` with the cs/en sign-in email, not keeping the link in `message.body`, in `services/messages/app/events/signin.py`
-- [ ] T038 [US1] Create `contact_copy` in `services/messages/migrations/versions/messages_contacts.py` and consume `family_changed` in `services/messages/app/events/families.py`
-- [ ] T039 [US1] Create school tables `building`, `opening_hours`, `room` (capacity, has_piano, has_grand, is_drum_room, is_hall), `school_year`, `term` (two per year, no overlap, confirm_by?), `closed_day` (holiday/break; `name_cs` and `name_en` required), `course` (individual/group; `name_cs` and `name_en` required; individual minutes 30, 45, 60), `teacher`, `availability` (per building and weekday), `family`, `contact` (1 or 2 emails; an email belongs to one family), `student` (birth_date, photo_consent default no, plays) in `services/school/migrations/versions/school_setup.py` and `app/db/models.py`
-- [ ] T040 [US1] Implement lesson-date calculation in `services/school/app/domain/calendar.py` (FR-017)
-- [ ] T041 [US1] Implement office endpoints for buildings, opening hours, rooms, years, terms, closed days, courses (FR-008 list), teachers and availability (FR-007, FR-010) in `services/school/app/api/setup.py`, publishing `teacher_changed`, `course_changed` and `term_changed`
-- [ ] T042 [US1] Implement families, contacts and students endpoints (parent reads and edits own contacts) publishing `family_changed` in `services/school/app/api/families.py` (FR-005, FR-006)
-- [ ] T043 [US1] Create `price` (per school year and course), `pay_rate` (teacher, individual/group, per_hour, valid_from), `school_details`, `teacher_copy`, `term_copy`, course copy tables in `services/billing/migrations/versions/billing_setup.py`; consume `course_changed`, `term_changed` and `teacher_changed` in `services/billing/app/events/catalog.py`; endpoints in `services/billing/app/api/prices.py`: director writes, office reads (FR-009)
-- [ ] T044 [P] [US1] Build sign-in screens (link and password) and account management in `web/src/features/auth/`
-- [ ] T045 [P] [US1] Build school set-up screens (buildings, rooms, year and breaks, courses, teachers, availability, families) in `web/src/features/office/setup/`
-- [ ] T046 [P] [US1] Build price, pay rate and school details screens in `web/src/features/director/prices/`
+- [X] T032 [US1] Create `account` (kind parent/staff, email, role parent/teacher/office/director, name, language, password_hash?, family_id?, teacher_id?, disabled; unique (kind, lower email); parents have no password; FR-001), `session`, `sign_in_link` (token_hash, 15 minutes, single use), `failed_attempt` in `services/identity/migrations/versions/identity_core.py` and `app/db/models.py`
+- [X] T033 [US1] Implement password sign-in (argon2id, at least 10 characters, growing delay), sessions (HttpOnly, SameSite=Lax; parents 30 days, staff 12 hours), link request and use (POST only uses it), `/me`, `/internal/authorize` in `services/identity/app/api/auth.py` (FR-002, FR-003, R3)
+- [X] T034 [US1] Implement `/accounts` create, list, reset password, disable in `services/identity/app/api/accounts.py` (FR-004)
+- [X] T035 [US1] Implement `create-director <email>` (creates or resets; refuses an email of another role; prompts for password) in `services/identity/app/cli/director.py` and wire it into `songthrush`
+- [X] T036 [US1] Consume `family_changed` and `teacher_changed` to maintain parent accounts and teacher links, and publish `signin_link_requested`, deleting the link from the outbox row after publishing, in `services/identity/app/events/`
+- [X] T037 [US1] Handle `signin_link_requested` with the cs/en sign-in email, not keeping the link in `message.body`, in `services/messages/app/events/signin.py`
+- [X] T038 [US1] Create `contact_copy` in `services/messages/migrations/versions/messages_contacts.py` and consume `family_changed` in `services/messages/app/events/families.py`
+- [X] T039 [US1] Create school tables `building`, `opening_hours`, `room` (capacity, has_piano, has_grand, is_drum_room, is_hall), `school_year`, `term` (two per year, no overlap, confirm_by?), `closed_day` (holiday/break; `name_cs` and `name_en` required), `course` (individual/group; `name_cs` and `name_en` required; individual minutes 30, 45, 60), `teacher`, `availability` (per building and weekday), `family`, `contact` (1 or 2 emails; an email belongs to one family), `student` (birth_date, photo_consent default no, plays) in `services/school/migrations/versions/school_setup.py` and `app/db/models.py`
+- [X] T040 [US1] Implement lesson-date calculation in `services/school/app/domain/calendar.py` (FR-017)
+- [X] T041 [US1] Implement office endpoints for buildings, opening hours, rooms, years, terms, closed days, courses (FR-008 list), teachers and availability (FR-007, FR-010) in `services/school/app/api/setup.py`, publishing `teacher_changed`, `course_changed` and `term_changed`
+- [X] T042 [US1] Implement families, contacts and students endpoints (parent reads and edits own contacts) publishing `family_changed` in `services/school/app/api/families.py` (FR-005, FR-006)
+- [X] T043 [US1] Create `price` (per school year and course), `pay_rate` (teacher, individual/group, per_hour, valid_from), `school_details`, `teacher_copy`, `term_copy`, course copy tables in `services/billing/migrations/versions/billing_setup.py`; consume `course_changed`, `term_changed` and `teacher_changed` in `services/billing/app/events/catalog.py`; endpoints in `services/billing/app/api/prices.py`: director writes, office reads (FR-009)
+- [X] T044 [P] [US1] Build sign-in screens (link and password) and account management in `web/src/features/auth/`
+- [X] T045 [P] [US1] Build school set-up screens (buildings, rooms, year and breaks, courses, teachers, availability, families) in `web/src/features/office/setup/`
+- [X] T046 [P] [US1] Build price, pay rate and school details screens in `web/src/features/director/prices/`
 
 **Checkpoint**: run `./songthrush test`, check the independent test, commit.
 
