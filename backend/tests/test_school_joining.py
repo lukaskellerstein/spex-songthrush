@@ -142,3 +142,10 @@ def test_a_break_entered_late_removes_those_lessons(school):
     assert len(w.parts(e)) == 19 and e.total_lessons == 19
     calendar.remove_day_off(w.s, off.id)
     assert len(w.parts(e)) == 20 and e.total_lessons == 20
+
+
+def test_a_student_who_stops_is_billable_only_up_to_the_last_day(school):
+    w = World(school)
+    e = w.enrol()
+    joining.end(w.s, e.id, D(2026, 9, 15))
+    assert (e.billable_lessons, w.events("enrolment.saved")[-1]["billable_lessons"]) == (3, 3)

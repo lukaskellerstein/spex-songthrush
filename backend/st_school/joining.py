@@ -329,6 +329,8 @@ def end(s, enrolment_id: str, last_day: date) -> None:
     e.ends = last_day
     e.status = "ended" if previous == "active" else "declined"
     _leave(s, e, last_day + timedelta(1))
+    dates = calendar.teaching_dates(s, s.get(Term, e.term_id), s.get(Slot, e.slot_id).weekday)
+    e.billable_lessons = len([d for d in dates if e.starts <= d <= last_day])
     if previous == "active":
         publish_enrolment(s, e)
     else:

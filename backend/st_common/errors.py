@@ -1,7 +1,7 @@
 class ApiError(Exception):
     """Refusal the web UI can translate: a code plus values for the text."""
 
-    def __init__(self, code: str, status: int = 400, **params):
+    def __init__(self, code: str, status: int = 400, /, **params):
         super().__init__(code)
         self.code, self.status, self.params = code, status, params
 
