@@ -3,7 +3,11 @@ import type { ReactNode } from 'react'
 import type { Me, Role } from './api'
 import type { Key } from './i18n'
 import { Accounts } from './pages/Accounts'
+import { Buildings } from './pages/Buildings'
+import { Courses } from './pages/Courses'
 import { Home } from './pages/Home'
+import { Prices } from './pages/Prices'
+import { SchoolYears } from './pages/SchoolYears'
 
 export interface Screen {
   path: string
@@ -31,6 +35,10 @@ export const SCREENS: Screen[] = [
     roles: ['office'],
     render: () => <Accounts key="teacher" role="teacher" title="nav.teacherAccounts" />,
   },
+  { path: '/buildings', label: 'nav.buildings', roles: ['office'], render: () => <Buildings /> },
+  { path: '/years', label: 'nav.years', roles: ['office'], render: () => <SchoolYears /> },
+  { path: '/courses', label: 'nav.courses', roles: ['office'], render: () => <Courses /> },
+  { path: '/prices', label: 'nav.prices', roles: ['director'], render: () => <Prices /> },
 ]
 
 // The director also sees all office screens.

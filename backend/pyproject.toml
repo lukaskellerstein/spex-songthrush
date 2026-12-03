@@ -52,3 +52,4 @@ dev = [
 
 [project.scripts]
 songthrush-director = "songthrush.identity.cli:main"
+songthrush-sample = "songthrush.sample:main"

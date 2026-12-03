@@ -44,8 +44,11 @@ afterEach(() => {
 
 describe('A8 each role sees only its own screens', () => {
   const menus: [Role, string[]][] = [
-    ['director', ['Přehled', 'Účty kanceláře', 'Účty učitelů']],
-    ['office', ['Přehled', 'Účty učitelů']],
+    [
+      'director',
+      ['Přehled', 'Účty kanceláře', 'Účty učitelů', 'Budovy a učebny', 'Školní roky', 'Kurzy', 'Ceník'],
+    ],
+    ['office', ['Přehled', 'Účty učitelů', 'Budovy a učebny', 'Školní roky', 'Kurzy']],
     ['teacher', ['Přehled']],
     ['parent', ['Přehled']],
   ]

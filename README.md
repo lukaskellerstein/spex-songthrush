@@ -34,6 +34,26 @@ the director's password.
   once, for 15 minutes. Parent accounts will come from the applications; there is no
   screen to make one yet.
 
+## School setup
+
+- The **office** keeps the buildings (opening hours) and rooms, the school years (two
+  terms and the breaks; Czech public holidays are filled in) and the courses.
+- The **director** sets the term prices for each school year, under "Ceník", after the
+  office has entered that year.
+- Buildings, rooms and courses can be changed, not deleted.
+
+## Sample data
+
+To try the system with made-up data, with the system running:
+
+```bash
+scripts/load-sample-data.sh
+```
+
+It loads the two buildings and 11 rooms, the instruments and group courses, the school
+year 2026/27 and its prices. It adds only what is missing, so it is safe to run again.
+Nothing loads it by itself.
+
 ## Email
 
 No real email is sent. Each message is a file in `outbox/email/`.
