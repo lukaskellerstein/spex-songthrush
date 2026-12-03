@@ -11,7 +11,10 @@ def listed(school) -> list[dict]:
 
 
 def test_school_listens_to_accounts():
-    assert [s.event_type for s in SUBSCRIPTIONS] == ["identity.account_changed"]
+    assert [s.event_type for s in SUBSCRIPTIONS] == [
+        "identity.account_changed",
+        "billing.family_block_changed",
+    ]
 
 
 def test_a_teacher_account_becomes_a_profile(school):

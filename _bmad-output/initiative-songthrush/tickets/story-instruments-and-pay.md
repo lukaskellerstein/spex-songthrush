@@ -56,3 +56,4 @@ The office keeps the instrument stock, rentals, deposits and returns, with rent 
 ## Notes
 
 - Decision: 2026-12-03 the web screens for these criteria are part of this story, with automated tests of the domain rules and of access control.
+- From story 4: close a month through school POST /internal/months/{YYYY-MM}/close (service JWT; 409 month_unmarked with params.lessons, month_not_ended); the response lists every lesson with teacher_id, teacher_name, kind, minutes, status held/cancelled; school locks the month and the call repeats safely. error.month_unmarked and error.month_not_ended texts exist in web i18n.

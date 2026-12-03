@@ -71,3 +71,4 @@ The office issues the term invoices with discount, part terms and money back; pa
 ## Notes
 
 - Decision: 2026-12-03 the web screens for these criteria are part of this story, with automated tests of the domain rules and of access control.
+- From story 4 (spine 'Lessons'): invoice from school.enrolment_changed (version, term_price null while unset, lessons_total vs lessons_billable, status ended); money back arrives as school.refund_due (once per lesson, refund_id); billing must publish billing.family_block_changed {family_id, blocked, version}, which school already consumes.

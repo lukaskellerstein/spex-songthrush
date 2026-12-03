@@ -203,7 +203,8 @@ describe("apply page", () => {
 });
 
 describe("family area", () => {
-  const routes = { "GET /school/family": { body: detail } };
+  const none = { "GET /school/family/reenrolments": { body: [] } };
+  const routes = { ...none, "GET /school/family": { body: detail } };
 
   it("shows the trial and the offer, and accepts", async () => {
     let current = detail;
@@ -214,6 +215,7 @@ describe("family area", () => {
       enrolment: { ...weekly, status: "active" },
     };
     const calls = fakeApi(me("parent", "cs"), {
+      ...none,
       "GET /school/family": () => ({ body: current }),
       "POST /school/family/offers/o1/accept": () => {
         current = { ...detail, applications: [accepted] };
@@ -249,6 +251,7 @@ describe("family area", () => {
 
   it("edits contacts and a child, in the family's language", async () => {
     const calls = fakeApi(me("parent", "en"), {
+      ...none,
       "GET /school/family": { body: { ...detail, family: { ...family, language: "en" } } },
       "PUT /school/family": error(409, "family_email_taken"),
       "PUT /school/family/students/s1": { body: student },

@@ -14,3 +14,19 @@ export function formatMomentDate(moment: string, language: "cs" | "en"): string 
   // en-CA writes YYYY-MM-DD.
   return formatDate(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Prague" }).format(new Date(moment)), language);
 }
+
+/** Today on the school's wall clock, as "YYYY-MM-DD". */
+export function today(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Prague" }).format(new Date());
+}
+
+/** "YYYY-MM-DD" moved by whole days. */
+export function addDays(iso: string, days: number): string {
+  const day = new Date(`${iso}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
+}
+
+export function mondayOf(iso: string): string {
+  return addDays(iso, -((new Date(`${iso}T00:00:00Z`).getUTCDay() + 6) % 7));
+}

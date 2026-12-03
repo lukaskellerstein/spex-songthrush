@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from songthrush_common.consumer import Subscription
 from songthrush_common.events import Envelope
 
-from .models import Teacher
+from .models import FamilyBlock, Teacher
 
 
 def account_changed(session: Session, envelope: Envelope) -> None:
@@ -33,4 +33,22 @@ def account_changed(session: Session, envelope: Envelope) -> None:
     teacher.version = version
 
 
-SUBSCRIPTIONS = [Subscription("identity.account_changed", account_changed)]
+def family_block_changed(session: Session, envelope: Envelope) -> None:
+    """`billing.family_block_changed`: whether the family may book make-ups. Newer wins."""
+    data = envelope.data
+    family_id = uuid.UUID(data["family_id"])
+    version = int(data["version"])
+    block = session.get(FamilyBlock, family_id, with_for_update=True)
+    if block is None:
+        block = FamilyBlock(family_id=family_id)
+        session.add(block)
+    elif version <= block.version:
+        return
+    block.blocked = bool(data["blocked"])
+    block.version = version
+
+
+SUBSCRIPTIONS = [
+    Subscription("identity.account_changed", account_changed),
+    Subscription("billing.family_block_changed", family_block_changed),
+]

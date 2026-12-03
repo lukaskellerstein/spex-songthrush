@@ -13,12 +13,13 @@ from songthrush_common import clock, outbox
 from songthrush_common.db import SessionDep
 from songthrush_common.errors import ApiError
 
-from . import joining, rules, timetable
+from . import joining, lessons, reenrolment, rules, timetable
 from .api import Office, Weekday, WallClock, _found
 from .forms import BirthDate, ChildBody, Contacts, PersonName, Wishes
 from .models import (
     Application,
     ClassGroup,
+    Confirmation,
     Course,
     Enrolment,
     Family,
@@ -143,7 +144,7 @@ def invite_to_trial(application_id: uuid.UUID, body: TrialBody, session: Session
         minutes=body.minutes,
         dates=[body.date],
         course_id=application.course_id,
-        student_id=application.student_id,
+        student_ids=[application.student_id],
         trial=True,
         replaces_trials_of=application.id,
     )
@@ -249,7 +250,7 @@ def offer_place(application_id: uuid.UUID, body: OfferBody, session: SessionDep)
         minutes=minutes,
         dates=dates,
         course_id=course.id,
-        student_id=student.id,
+        student_ids=[student.id],
         group_id=group.id if group else None,
     )
     offer = Offer(
@@ -380,12 +381,20 @@ def create_group(body: GroupSlotBody, session: SessionDep):
 
 @router.delete("/groups/{group_id}", status_code=204, dependencies=Office)
 def delete_group(group_id: uuid.UUID, session: SessionDep):
-    """Only a slot that no offer or enrolment ever referred to."""
+    """Only a slot that no offer or enrolment ever referred to, and none is held in."""
     timetable.lock(session)
     group = _found(session, ClassGroup, group_id, "group_not_found")
+    in_use = ApiError(409, "group_in_use", "The group has offers or enrolments")
     for model in (Offer, Enrolment):
         if session.scalar(select(model.id).where(model.group_id == group.id).limit(1)):
-            raise ApiError(409, "group_in_use", "The group has offers or enrolments")
+            raise in_use
+    for confirmation in session.scalars(
+        select(Confirmation).where(Confirmation.group_id == group.id)
+    ):
+        if reenrolment.status_of(session, confirmation) == "pending":
+            raise in_use
+        confirmation.group_id = None
+    session.flush()
     session.delete(group)
 
 
@@ -470,8 +479,10 @@ def add_family(body: FamilyBody, session: SessionDep):
 
 @router.put("/families/{family_id}", dependencies=Office)
 def change_family(family_id: uuid.UUID, body: FamilyChange, session: SessionDep):
+    timetable.lock(session)
     family = _family(session, family_id, lock=True)
     joining.change_family(session, family, body.model_dump())
+    lessons.sync_family(session, family.id)
     return joining.family_detail(session, family)
 
 
@@ -487,10 +498,12 @@ def add_child(family_id: uuid.UUID, body: NewChild, session: SessionDep):
 
 @router.put("/students/{student_id}", dependencies=Office)
 def change_student(student_id: uuid.UUID, body: ChildBody, session: SessionDep):
+    timetable.lock(session)  # before the row: lesson events carry the name
     student = _found(session, Student, student_id, "student_not_found", lock=True)
     for field, value in body.model_dump().items():
         setattr(student, field, value)
     session.flush()
+    lessons.sync_family(session, student.family_id)
     return joining.student_row(student)
 
 
@@ -507,7 +520,11 @@ def add_application(family_id: uuid.UUID, body: NewApplication, session: Session
 
 @router.post("/families/{family_id}/left", dependencies=Office)
 def mark_left(family_id: uuid.UUID, session: SessionDep):
-    """Withdraws open offers, closes open applications, ends enrolments, cancels trials."""
+    """Withdraws open offers, closes open applications, ends enrolments, cancels trials.
+
+    Unmarked lessons still ahead go with the enrolments, make-up bookings are cancelled
+    and pending re-enrolments declined (`lessons.sync`).
+    """
     timetable.lock(session)
     family = _family(session, family_id, lock=True)
     if family.status != "left":
@@ -523,6 +540,7 @@ def mark_left(family_id: uuid.UUID, session: SessionDep):
                 )
             ):
                 enrolment.status = "ended"
+        lessons.sync_family(session, family.id)
         joining.change_family(session, family, {"status": "left", "left_at": clock.now()})
     return joining.family_detail(session, family)
 

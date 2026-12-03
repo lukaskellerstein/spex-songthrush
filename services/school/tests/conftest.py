@@ -304,8 +304,78 @@ class Town(School):
             current["family"]["id"], "POST", f"/family/offers/{current['offer']['id']}/{answer}"
         )
 
+    def enrol(self, number=1, **offer) -> dict:
+        """A new family with an accepted place (by default Mondays 15:00 with Petr)."""
+        application = self.applicant(number)
+        created(self.offer(application, **offer))
+        created(self.answer(application, "accept"), 200)
+        return self.enrolled(application)
+
+    def member(self, number, group, start_date="2026-09-08") -> dict:
+        """A new family with an accepted place in a group."""
+        application = self.songbird(number)
+        created(self.group_offer(application, group, start_date))
+        created(self.answer(application, "accept"), 200)
+        return self.enrolled(application)
+
+    def enrolled(self, application) -> dict:
+        current = self.application(application["id"])
+        return {
+            "application": current["id"],
+            "family": current["family"]["id"],
+            "student": current["student"]["id"],
+            "enrolment": current["enrolment"]["id"],
+        }
+
+    def lessons(self, role="office", user_id=None, **params) -> list[dict]:
+        params = {"from": "2026-09-01", "to": "2027-06-30", **params}
+        return created(self.get("/lessons", role=role, user_id=user_id, params=params), 200)
+
+    def lesson(self, day, **params) -> dict:
+        """The one lesson of a date."""
+        found = self.lessons(**{"from": day, "to": day, **params})
+        assert len(found) == 1, found
+        return found[0]
+
+    def family_lessons(self, family) -> dict:
+        return created(self.as_parent(family, "GET", "/family/lessons"), 200)
+
+    def mark(self, lesson, mark="attended", role="office", user_id=None, **extra):
+        students = [{"student_id": s["student_id"], "mark": mark, **extra}
+                    for s in lesson["students"]]
+        return self.call(role, "PUT", f"/lessons/{lesson['id']}/marks", user_id,
+                         json={"students": students})
+
+    def cancel(self, lesson, by="teacher", role="office", user_id=None, **extra):
+        return self.call(role, "POST", f"/lessons/{lesson['id']}/cancel", user_id,
+                         json={"by": by, **extra})
+
+    def excuse(self, who, lesson):
+        return self.as_parent(who["family"], "POST", f"/family/lessons/{lesson['id']}/excuse",
+                              {"student_id": who["student"]})
+
+    def makeup_time(self, day, start="17:00", minutes=45, **changes) -> dict:
+        body = {"date": day, "start": start, "minutes": minutes, "teacher_id": self.petr,
+                "room_id": self.plain_room, **changes}
+        return created(self.post("/makeup-times", body))
+
+    def book(self, who, lesson_id, offered):
+        return self.as_parent(who["family"], "POST", "/family/makeups",
+                              {"lesson_id": lesson_id, "makeup_time_id": offered["id"]})
+
+    def prices(self, individual=7810, groups=None) -> None:
+        body = {"individual": {"30": individual, "45": individual, "60": individual},
+                "groups": groups or {}}
+        created(self.put(f"/years/{self.year_id}/prices", body, role="director"), 200)
+
     def events(self, event_type) -> list[dict]:
         return [e.data for e in testing.published(self.db, event_type)]
+
+
+def at(day: str, clock_time: str = "12:00"):
+    """Move the frozen clock to a Prague wall-clock moment."""
+    moment = datetime.fromisoformat(f"{day}T{clock_time}").replace(tzinfo=clock.PRAGUE)
+    clock.set_now(moment)
 
 
 def created(response, status=201) -> dict:

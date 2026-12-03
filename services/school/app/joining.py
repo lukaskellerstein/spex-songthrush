@@ -18,10 +18,12 @@ from .models import (
     Application,
     Building,
     ClassGroup,
+    Confirmation,
     Course,
     Enrolment,
     Family,
     Offer,
+    ReenrolmentRound,
     Room,
     Student,
     Teacher,
@@ -349,15 +351,27 @@ def family_detail(session: Session, family: Family) -> dict:
     }
 
 
-def seats_taken(session: Session, group_id: uuid.UUID) -> int:
-    """Open offers and active enrolments of a class group."""
+def seats_taken(
+    session: Session, group_id: uuid.UUID, ignore_confirmation: uuid.UUID | None = None
+) -> int:
+    """Open offers, active enrolments and places held for re-enrolment of a class group."""
     offers = session.scalars(
         select(Offer.id).where(Offer.group_id == group_id, Offer.status == "open")
     ).all()
     enrolments = session.scalars(
         select(Enrolment.id).where(Enrolment.group_id == group_id, Enrolment.status == "active")
     ).all()
-    return len(offers) + len(enrolments)
+    pending = session.scalars(
+        select(Confirmation.id)
+        .join(ReenrolmentRound, ReenrolmentRound.term_id == Confirmation.term_id)
+        .where(
+            Confirmation.group_id == group_id,
+            Confirmation.status == "pending",
+            ReenrolmentRound.deadline >= clock.today(),
+        )
+    ).all()
+    held = [one for one in pending if one != ignore_confirmation]
+    return len(offers) + len(enrolments) + len(held)
 
 
 def group_row(session: Session, group: ClassGroup, years: dict[uuid.UUID, str]) -> dict:

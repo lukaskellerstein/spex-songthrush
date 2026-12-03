@@ -9,6 +9,7 @@ import { Welcome } from "../../components/Welcome";
 import { useI18n } from "../../i18n";
 import { Details } from "../joining/details";
 import { Check, ContactFields, TextField, useCourseName } from "../joining/fields";
+import { Reenrolments } from "./Reenrolments";
 
 /** A parent's own family: applications and offers, contacts, children. */
 export function FamilyPage() {
@@ -21,6 +22,7 @@ export function FamilyPage() {
       {data === null && !error && <p>{t("app.loading")}</p>}
       {data && (
         <>
+          <Reenrolments onChanged={reload} />
           <h2>{t("family.applications")}</h2>
           {data.applications.length === 0 && <p className="muted">{t("family.noApplications")}</p>}
           {data.applications.map((application) => (

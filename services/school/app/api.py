@@ -15,7 +15,7 @@ from songthrush_common.auth import Principal, require
 from songthrush_common.db import SessionDep, advisory_xact_lock
 from songthrush_common.errors import ApiError
 
-from . import rules
+from . import rules, timetable
 from .models import (
     Availability,
     Building,
@@ -216,6 +216,13 @@ def _year_row(session: Session, year: SchoolYear) -> dict:
     }
 
 
+def _sync_lessons(session: Session, year_id: uuid.UUID) -> None:
+    """Lessons and events follow a change of the year's calendar or prices."""
+    from . import lessons  # it builds on this module's helpers
+
+    lessons.sync_year(session, year_id)
+
+
 def _lock_years(session: Session) -> None:
     """One change of the calendar at a time, so the overlap and break checks hold."""
     advisory_xact_lock(session, "school:years")
@@ -269,6 +276,7 @@ def create_year(body: YearBody, session: SessionDep):
 
 @router.put("/years/{year_id}", dependencies=Office)
 def update_year(year_id: uuid.UUID, body: YearBody, session: SessionDep):
+    timetable.lock(session)  # always before the years lock
     _lock_years(session)
     year = _found(session, SchoolYear, year_id, "year_not_found")
     terms = _checked_terms(session, body, year.id)
@@ -282,11 +290,13 @@ def update_year(year_id: uuid.UUID, body: YearBody, session: SessionDep):
     for term, (start, end) in zip(_terms(session, year.id), terms, strict=True):
         term.starts_on, term.ends_on = start, end
     _flush(session, _year_exists())
+    _sync_lessons(session, year.id)
     return _year_row(session, year)
 
 
 @router.post("/years/{year_id}/breaks", status_code=201, dependencies=Office)
 def add_break(year_id: uuid.UUID, body: BreakBody, session: SessionDep):
+    timetable.lock(session)
     _lock_years(session)
     year = _found(session, SchoolYear, year_id, "year_not_found")
     first, second = _terms(session, year.id)
@@ -296,16 +306,23 @@ def add_break(year_id: uuid.UUID, body: BreakBody, session: SessionDep):
         SchoolBreak(year_id=year.id, name=body.name, starts_on=body.start, ends_on=body.end)
     )
     session.flush()
+    from . import makeups  # as in _sync_lessons: not at import time
+
+    makeups.withdraw_times(session, body.start, body.end, None)
+    _sync_lessons(session, year.id)
     return _year_row(session, year)
 
 
 @router.delete("/years/{year_id}/breaks/{break_id}", status_code=204, dependencies=Office)
 def delete_break(year_id: uuid.UUID, break_id: uuid.UUID, session: SessionDep):
+    timetable.lock(session)
     _lock_years(session)
     school_break = _found(session, SchoolBreak, break_id, "break_not_found")
     if school_break.year_id != year_id:
         raise ApiError(404, "break_not_found", "No such break in this year")
     session.delete(school_break)
+    session.flush()
+    _sync_lessons(session, year_id)
 
 
 # --- buildings and rooms -----------------------------------------------------------------
@@ -476,6 +493,7 @@ def get_prices(year_id: uuid.UUID, session: SessionDep):
 @router.put("/years/{year_id}/prices", dependencies=Director)
 def set_prices(year_id: uuid.UUID, body: PricesBody, session: SessionDep):
     """Replaces all prices of the year; what is null or missing is "not set"."""
+    timetable.lock(session)  # first: the events of the year's enrolments follow
     _found(session, SchoolYear, year_id, "year_not_found", lock=True)
     courses = _courses(session)
     groups = {c.id for c in courses if c.kind == "group"}
@@ -485,12 +503,14 @@ def set_prices(year_id: uuid.UUID, body: PricesBody, session: SessionDep):
     amounts = {c.id: by_minutes.get(c.minutes) for c in courses if c.kind == "individual"}
     amounts.update(body.groups)
     _replace_prices(session, year_id, {k: v for k, v in amounts.items() if v is not None})
+    _sync_lessons(session, year_id)
     return _price_table(session, year_id)
 
 
 @router.post("/years/{year_id}/prices/copy", dependencies=Director)
 def copy_prices(year_id: uuid.UUID, session: SessionDep):
     """Take over the prices of the latest earlier year that has any."""
+    timetable.lock(session)
     _found(session, SchoolYear, year_id, "year_not_found", lock=True)
     own_start = _terms(session, year_id)[0].starts_on
     previous = session.scalar(
@@ -511,6 +531,7 @@ def copy_prices(year_id: uuid.UUID, session: SessionDep):
         ).all()
     )
     _replace_prices(session, year_id, amounts)
+    _sync_lessons(session, year_id)
     return _price_table(session, year_id)
 
 

@@ -56,3 +56,4 @@ All notifications of IDEA.md are written to the outbox in the family language, p
 ## Notes
 
 - Decision: 2026-12-03 the web screens for these criteria are part of this story, with automated tests of the domain rules and of access control.
+- From story 4: school already publishes lesson_cancelled {families[], starts_at, teacher_name, same_day}, lesson_moved {families[], old_starts_at, new_starts_at, room, building}, makeup_booked and refund_due (spine Contract Index); a parent cancelling a booking publishes nothing.

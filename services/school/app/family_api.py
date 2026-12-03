@@ -8,7 +8,7 @@ from songthrush_common.auth import Principal, require
 from songthrush_common.db import SessionDep
 from songthrush_common.errors import ApiError
 
-from . import joining, timetable
+from . import joining, lessons, reenrolment, timetable
 from .forms import ChildBody, Contacts
 from .models import Application, Enrolment, Family, Offer, Student
 
@@ -36,8 +36,10 @@ def my_family(session: SessionDep, principal: Principal = Depends(parent)):
 
 @router.put("/family")
 def change_contacts(body: Contacts, session: SessionDep, principal: Principal = Depends(parent)):
+    timetable.lock(session)
     family = _family(session, principal, lock=True)
     joining.change_family(session, family, body.model_dump())
+    lessons.sync_family(session, family.id)
     return joining.family_detail(session, family)
 
 
@@ -48,6 +50,7 @@ def change_child(
     session: SessionDep,
     principal: Principal = Depends(parent),
 ):
+    timetable.lock(session)  # before the row: lesson events carry the name
     family = _family(session, principal)
     student = session.get(Student, student_id, with_for_update=True)
     if student is None or student.family_id != family.id:
@@ -55,6 +58,7 @@ def change_child(
     for field, value in body.model_dump().items():
         setattr(student, field, value)
     session.flush()
+    lessons.sync_family(session, family.id)
     return joining.student_row(student)
 
 
@@ -72,7 +76,7 @@ def _own_open_offer(session: SessionDep, principal: Principal, offer_id: uuid.UU
 
 @router.post("/family/offers/{offer_id}/accept")
 def accept_offer(offer_id: uuid.UUID, session: SessionDep, principal: Principal = Depends(parent)):
-    """The offer has held the slot, so nothing is checked again."""
+    """The offer has held the slot, so nothing is checked again; the lessons are made."""
     offer, application = _own_open_offer(session, principal, offer_id)
     offer.status = "accepted"
     application.status = "accepted"
@@ -92,6 +96,8 @@ def accept_offer(offer_id: uuid.UUID, session: SessionDep, principal: Principal 
     )
     session.add(enrolment)
     session.flush()
+    lessons.sync(session, enrolment)
+    reenrolment.on_enrolled(session, enrolment)
     return joining.application_rows(session, [application])[0]
 
 

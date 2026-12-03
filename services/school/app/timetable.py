@@ -1,9 +1,13 @@
 """The one placement and clash module (AD-8). Lessons (story 4) go through it too.
 
 Every write that occupies a teacher, a room or a student calls `place` first, in the same
-transaction. There are no lesson rows yet: class groups, open offers, active enrolments
-and trials are expanded to dated bookings and compared date by date. Time ranges are half
-open; between two buildings a teacher and a student need `MOVE_MINUTES`.
+transaction. A time already held (an accepted offer, a class group) is turned into lessons
+after `clashing_dates` instead, which refuses clashes only.
+
+What is occupied: scheduled lessons; class group slots on the dates that have no regular
+lesson of the group (a cancelled one frees the date); open offers; trials; open make-up
+times; and the places held for pending re-enrolments until their deadline. Time ranges are
+half open; between two buildings a teacher and a student need `MOVE_MINUTES`.
 """
 
 import uuid
@@ -15,6 +19,7 @@ from datetime import date, time
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from songthrush_common import clock
 from songthrush_common.db import advisory_xact_lock
 from songthrush_common.errors import ApiError
 
@@ -23,9 +28,14 @@ from .models import (
     Application,
     Availability,
     ClassGroup,
+    Confirmation,
     Enrolment,
+    Lesson,
+    LessonStudent,
+    MakeupTime,
     Offer,
     OpeningHours,
+    ReenrolmentRound,
     Room,
     SchoolBreak,
     Teacher,
@@ -40,13 +50,16 @@ _BUSY = ("teacher_busy", "room_busy", "student_busy")
 
 @dataclass(frozen=True)
 class Booking:
-    """A teacher, a room and perhaps a student taken on one date."""
+    """A teacher, a room and perhaps a student taken on one date.
+
+    A place held for a student only has no teacher and no room.
+    """
 
     day: date
     start: time
     end: time
-    teacher_id: uuid.UUID
-    room_id: uuid.UUID
+    teacher_id: uuid.UUID | None
+    room_id: uuid.UUID | None
     building_id: uuid.UUID
     student_id: uuid.UUID | None = None
     # Members of one class group share its booking: no teacher or room clash among them.
@@ -142,7 +155,7 @@ def within_availability(
 
 
 def placement_problem(
-    needs: Needs,
+    needs: Needs | None,
     *,
     teacher_active: bool,
     teacher_instruments: Collection[str],
@@ -156,11 +169,14 @@ def placement_problem(
     """Why teacher and room cannot have this time, clashes apart.
 
     `hours` are the room's building's; `availability` is the teacher's there on the one
-    weekday of `weekdays`.
+    weekday of `weekdays`. Without `needs` (a make-up time, not yet of any course) the
+    instrument and the room's equipment are not checked.
     """
-    if not teacher_active or (needs.instrument and needs.instrument not in teacher_instruments):
+    if not teacher_active or (
+        needs and needs.instrument and needs.instrument not in teacher_instruments
+    ):
         return "teacher_not_suitable"
-    if not rules.room_suits(needs, room):
+    if needs and not rules.room_suits(needs, room):
         return "room_not_suitable"
     end = end_time(start, minutes)
     if end is None or not all(rules.within_hours(hours, day, start, end) for day in weekdays):
@@ -242,11 +258,15 @@ def _bookings(
     dates: set[date],
     teacher_id: uuid.UUID,
     room_id: uuid.UUID,
-    student_id: uuid.UUID | None,
-    new_group: GroupShape | None,
-    replaces_trials_of: uuid.UUID | None,
+    students: set[uuid.UUID],
+    *,
+    new_group: GroupShape | None = None,
+    new_lesson: bool = False,
+    replaces_trials_of: uuid.UUID | None = None,
+    ignore_makeup_time: uuid.UUID | None = None,
+    ignore_confirmation: uuid.UUID | None = None,
 ) -> list[Booking]:
-    """What already takes this teacher, room or student on one of `dates`."""
+    """What already takes this teacher, room or one of these students on one of `dates`."""
     buildings = dict(session.execute(select(Room.id, Room.building_id)).all())
     found: list[Booking] = []
 
@@ -264,33 +284,56 @@ def _bookings(
             )
         )
 
+    def touches(model, student_column):
+        wanted = [model.teacher_id == teacher_id, model.room_id == room_id]
+        if students:
+            wanted.append(student_column.in_(students))
+        return or_(*wanted)
+
+    # A new lesson row never shares another row's teacher and room, not even its group's.
+    def shared(lesson):
+        return None if new_lesson else lesson.group_id
+
+    scheduled = (Lesson.status == "scheduled", Lesson.date.in_(dates))
+    for lesson in session.scalars(
+        select(Lesson).where(
+            *scheduled, or_(Lesson.teacher_id == teacher_id, Lesson.room_id == room_id)
+        )
+    ):
+        add(lesson, lesson.date, group_id=shared(lesson))
+    if students:
+        for lesson, student in session.execute(
+            select(Lesson, LessonStudent.student_id)
+            .join(LessonStudent, LessonStudent.lesson_id == Lesson.id)
+            .where(*scheduled, LessonStudent.student_id.in_(students))
+        ).all():
+            add(lesson, lesson.date, student, shared(lesson))
+
+    # What became of a class group's regular lesson on a date: (group, date) -> status.
+    regular = {
+        (group_id, day): status
+        for group_id, day, status in session.execute(
+            select(Lesson.group_id, Lesson.date, Lesson.status).where(
+                Lesson.group_id.is_not(None), Lesson.origin == "regular", Lesson.date.in_(dates)
+            )
+        )
+    }
     groups = _group_shapes(session)
     for group, shape in groups:
         for day in shape.dates & dates:
-            add(group, day, group_id=group.id)
+            if (group.id, day) not in regular:
+                add(group, day, group_id=group.id)
 
-    def touches(model, student_column):
-        wanted = [model.teacher_id == teacher_id, model.room_id == room_id]
-        if student_id is not None:
-            wanted.append(student_column == student_id)
-        return or_(*wanted)
-
-    weekly = [
-        *session.execute(
-            select(Offer, Application.student_id)
-            .join(Application, Application.id == Offer.application_id)
-            .where(Offer.status == "open", touches(Offer, Application.student_id))
-        ).all(),
-        *session.execute(
-            select(Enrolment, Enrolment.student_id).where(
-                Enrolment.status == "active", touches(Enrolment, Enrolment.student_id)
-            )
-        ).all(),
-    ]
-    for row, student in weekly:
-        term = session.get(Term, row.term_id)
-        for day in set(weekly_dates(session, term, row.weekday, row.start_date)) & dates:
-            add(row, day, student, row.group_id)
+    offers = session.execute(
+        select(Offer, Application.student_id)
+        .join(Application, Application.id == Offer.application_id)
+        .where(Offer.status == "open", touches(Offer, Application.student_id))
+    ).all()
+    for offer, student in offers:
+        term = session.get(Term, offer.term_id)
+        for day in set(weekly_dates(session, term, offer.weekday, offer.start_date)) & dates:
+            if regular.get((offer.group_id, day)) != "cancelled":
+                add(offer, day, student, offer.group_id)
 
     trials = (
         select(Trial, Application.student_id, Application.course_id)
@@ -315,12 +358,101 @@ def _bookings(
             trial.room_id,
         )
         add(trial, trial.date, student, group_id)
+
+    for offered in session.scalars(
+        select(MakeupTime).where(
+            MakeupTime.status == "open",
+            MakeupTime.date.in_(dates),
+            or_(MakeupTime.teacher_id == teacher_id, MakeupTime.room_id == room_id),
+        )
+    ):
+        if offered.id != ignore_makeup_time:
+            add(offered, offered.date)
+
+    pending = session.execute(
+        select(Confirmation, Enrolment)
+        .join(Enrolment, Enrolment.id == Confirmation.enrolment_id)
+        .join(ReenrolmentRound, ReenrolmentRound.term_id == Confirmation.term_id)
+        .where(Confirmation.status == "pending", ReenrolmentRound.deadline >= clock.today())
+    ).all()
+    for confirmation, held in pending:
+        if confirmation.id == ignore_confirmation:
+            continue
+        own = held.student_id in students
+        # A group's teacher and room are held by its slot of the next term.
+        individual = held.group_id is None
+        if not own and not (
+            individual and (held.teacher_id == teacher_id or held.room_id == room_id)
+        ):
+            continue
+        term = session.get(Term, confirmation.term_id)
+        for day in set(weekly_dates(session, term, held.weekday, term.starts_on)) & dates:
+            found.append(
+                Booking(
+                    day,
+                    held.starts_at,
+                    _end(held),
+                    held.teacher_id if individual else None,
+                    held.room_id if individual else None,
+                    buildings[held.room_id],
+                    held.student_id,
+                    confirmation.group_id,
+                )
+            )
     return found
+
+
+def _wanted(
+    day: date,
+    start: time,
+    end: time,
+    teacher_id: uuid.UUID,
+    room: Room,
+    students: Collection[uuid.UUID],
+    group_id: uuid.UUID | None,
+) -> list[Booking]:
+    return [
+        Booking(day, start, end, teacher_id, room.id, room.building_id, student, group_id)
+        for student in (students or [None])
+    ]
+
+
+def clashing_dates(
+    session: Session,
+    *,
+    teacher_id: uuid.UUID,
+    room_id: uuid.UUID,
+    start: time,
+    minutes: int,
+    dates: Sequence[date],
+    student_ids: Collection[uuid.UUID] = (),
+    group_id: uuid.UUID | None = None,
+    new_lesson: bool = True,
+) -> dict[date, str]:
+    """The dates on which a time already held would clash, each with the code.
+
+    Availability, hours and equipment are not checked again. `new_lesson` is False only
+    when students join a lesson that exists.
+    """
+    lock(session)
+    if not dates:
+        return {}
+    room = session.get(Room, room_id)
+    end = end_time(start, minutes) or time.max
+    existing = _bookings(
+        session, set(dates), teacher_id, room_id, set(student_ids), new_lesson=new_lesson
+    )
+    problems = {}
+    for day in dates:
+        wanted = _wanted(day, start, end, teacher_id, room, student_ids, group_id)
+        if problem := first_clash(wanted, existing):
+            problems[day] = problem
+    return problems
 
 
 def place(
     session: Session,
-    needs: Needs,
+    needs: Needs | None,
     *,
     teacher_id: uuid.UUID,
     room_id: uuid.UUID,
@@ -328,17 +460,21 @@ def place(
     minutes: int,
     dates: Sequence[date],
     course_id: uuid.UUID | None = None,
-    student_id: uuid.UUID | None = None,
+    student_ids: Collection[uuid.UUID] = (),
     group_id: uuid.UUID | None = None,
     new_group: bool = False,
+    new_lesson: bool = False,
     trial: bool = False,
     replaces_trials_of: uuid.UUID | None = None,
+    ignore_makeup_time: uuid.UUID | None = None,
+    ignore_confirmation: uuid.UUID | None = None,
 ) -> tuple[Teacher, Room]:
-    """Check that teacher, room and student can be taken on `dates`, else raise `ApiError`.
+    """Check that teacher, room and students can be taken on `dates`, else raise `ApiError`.
 
     The caller then writes the row in the same transaction. `dates` share one weekday.
     `group_id` is the class group being joined, or with `new_group` the one being made;
-    a `trial` finds the group it joins by itself.
+    a `trial` finds the group it joins by itself. `new_lesson` is a lesson row of its own,
+    which may not share another's time. The `ignore_` ids are holds this one replaces.
     """
     lock(session)
     teacher = session.get(Teacher, teacher_id)
@@ -386,12 +522,35 @@ def place(
     if trial:
         shapes = [s for _, s in _group_shapes(session)]
         group_id = joined_group(shapes, course_id, dates[0], start, end, teacher.id, room.id)
+    # Nobody attends a cancelled lesson: joining a group does not ask for its time then.
+    cancelled = set()
+    if group_id is not None and not (new_group or new_lesson or trial):
+        cancelled = set(
+            session.scalars(
+                select(Lesson.date).where(
+                    Lesson.group_id == group_id,
+                    Lesson.origin == "regular",
+                    Lesson.status == "cancelled",
+                )
+            )
+        )
     wanted = [
-        Booking(day, start, end, teacher.id, room.id, room.building_id, student_id, group_id)
+        booking
         for day in dates
+        if day not in cancelled
+        for booking in _wanted(day, start, end, teacher.id, room, student_ids, group_id)
     ]
     existing = _bookings(
-        session, set(dates), teacher.id, room.id, student_id, shape, replaces_trials_of
+        session,
+        set(dates),
+        teacher.id,
+        room.id,
+        set(student_ids),
+        new_group=shape,
+        new_lesson=new_lesson,
+        replaces_trials_of=replaces_trials_of,
+        ignore_makeup_time=ignore_makeup_time,
+        ignore_confirmation=ignore_confirmation,
     )
     if problem := first_clash(wanted, existing):
         raise ApiError(409, problem, "Already taken at this time")

@@ -11,6 +11,10 @@ import { FamiliesPage } from "../joining/FamiliesPage";
 import { FamilyDetailPage } from "../joining/FamilyDetailPage";
 import { GroupsPage } from "../joining/GroupsPage";
 import { WaitingPage } from "../joining/WaitingPage";
+import { CancellationsPage } from "../lessons/CancellationsPage";
+import { ReenrolmentPage } from "../lessons/ReenrolmentPage";
+import { TimetablePage } from "../lessons/TimetablePage";
+import { ToMovePage } from "../lessons/ToMovePage";
 import { TeachersPage } from "../teachers/TeachersPage";
 import { YearPage } from "../year/YearPage";
 
@@ -18,6 +22,10 @@ export function OfficeArea() {
   const { user } = useSession();
   const nav: NavItem[] = [
     { to: "/office", label: "nav.home" },
+    { to: "/office/timetable", label: "nav.timetable" },
+    { to: "/office/cancellations", label: "nav.cancellations" },
+    { to: "/office/to-move", label: "nav.toMove" },
+    { to: "/office/reenrolment", label: "nav.reenrolment" },
     { to: "/office/applications", label: "nav.applications" },
     { to: "/office/waiting", label: "nav.waiting" },
     { to: "/office/groups", label: "nav.groups" },
@@ -33,6 +41,10 @@ export function OfficeArea() {
   return (
     <Layout nav={nav}>
       <Routes>
+        <Route path="timetable" element={<TimetablePage role="office" />} />
+        <Route path="cancellations" element={<CancellationsPage />} />
+        <Route path="to-move" element={<ToMovePage />} />
+        <Route path="reenrolment" element={<ReenrolmentPage />} />
         <Route path="applications" element={<ApplicationsPage />} />
         <Route path="waiting" element={<WaitingPage />} />
         <Route path="groups" element={<GroupsPage />} />

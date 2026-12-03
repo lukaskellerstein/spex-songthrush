@@ -3,8 +3,8 @@
 import uuid
 from datetime import date, datetime, time
 
-from sqlalchemy import ForeignKey, Integer, Text, UniqueConstraint
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy import ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from songthrush_common import clock
@@ -238,6 +238,10 @@ class Enrolment(Weekly, Base):
     start_date: Mapped[date]
     status: Mapped[str] = mapped_column(default="active")  # active | ended
     created_at: Mapped[datetime] = mapped_column(default=clock.now)
+    # Whether its lessons were generated once; later only lessons not yet started are added.
+    lessons_generated: Mapped[bool] = mapped_column(default=False)
+    event_version: Mapped[int] = mapped_column(default=0)  # of school.enrolment_changed
+    published: Mapped[dict | None] = mapped_column(JSONB)  # the last such event
 
 
 class ApplyAttempt(Base):
@@ -248,3 +252,115 @@ class ApplyAttempt(Base):
     id: Mapped[UuidPk]
     address: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(default=clock.now)
+
+
+# --- lessons (migration 0004) ------------------------------------------------------------
+
+
+class MakeupTime(Slotted, Base):
+    """A free time a teacher offers for make-up lessons."""
+
+    __tablename__ = "makeup_times"
+
+    id: Mapped[UuidPk]
+    date: Mapped[Day] = mapped_column(index=True)
+    status: Mapped[str] = mapped_column(default="open")  # open | booked | withdrawn
+    created_at: Mapped[datetime] = mapped_column(default=clock.now)
+
+
+class Lesson(Slotted, Base):
+    """One occupation of a teacher and a room on a date; a group lesson is one row."""
+
+    __tablename__ = "lessons"
+
+    id: Mapped[UuidPk]
+    kind: Mapped[str]  # individual | group
+    origin: Mapped[str]  # regular | makeup | moved
+    course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("courses.id"))
+    term_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("terms.id"))
+    group_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("class_groups.id"))
+    enrolment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("enrolments.id"))
+    date: Mapped[Day] = mapped_column(index=True)
+    status: Mapped[str] = mapped_column(default="scheduled")  # scheduled | cancelled
+    cancelled_by: Mapped[str | None]  # teacher | school | parent
+    cancelled_at: Mapped[datetime | None]
+    # A make-up: the missed lesson. A moved lesson: the cancelled one.
+    source_lesson_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("lessons.id", ondelete="SET NULL")
+    )
+    makeup_time_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("makeup_times.id"))
+    created_at: Mapped[datetime] = mapped_column(default=clock.now)
+
+
+class LessonStudent(Base):
+    __tablename__ = "lesson_students"
+
+    lesson_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("lessons.id", ondelete="CASCADE"), primary_key=True
+    )
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("students.id"), primary_key=True)
+    enrolment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("enrolments.id"), index=True)
+    mark: Mapped[str | None]  # attended | excused | not_excused
+    note: Mapped[str] = mapped_column(Text, default="")
+    marked_by: Mapped[str | None]  # parent | staff
+    excused_at: Mapped[datetime | None]
+
+
+class Refund(Base):
+    """Money back that became due for one lesson, never twice."""
+
+    __tablename__ = "refunds"
+
+    id: Mapped[UuidPk]
+    lesson_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("lessons.id"), unique=True)
+    family_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("families.id"))
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("students.id"))
+    term_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("terms.id"))
+    amount: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(default=clock.now)
+
+
+class MonthLock(Base):
+    """A closed month; no lesson dated in it ever changes (INV-3)."""
+
+    __tablename__ = "month_locks"
+
+    month: Mapped[str] = mapped_column(String(7), primary_key=True)  # YYYY-MM
+    closed_at: Mapped[datetime] = mapped_column(default=clock.now)
+
+
+class FamilyBlock(Base):
+    """Projection of `billing.family_block_changed`."""
+
+    __tablename__ = "family_blocks"
+
+    family_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    blocked: Mapped[bool]
+    version: Mapped[int]
+
+
+class ReenrolmentRound(Base):
+    """Confirmation for a term, open until `deadline` inclusive."""
+
+    __tablename__ = "reenrolment_rounds"
+
+    term_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("terms.id"), primary_key=True)
+    deadline: Mapped[date]
+    opened_at: Mapped[datetime] = mapped_column(default=clock.now)
+
+
+class Confirmation(Base):
+    """One enrolment's place in the next term, held while pending."""
+
+    __tablename__ = "confirmations"
+    __table_args__ = (
+        UniqueConstraint("enrolment_id", "term_id", name="uq_confirmations_enrolment_id"),
+    )
+
+    id: Mapped[UuidPk]
+    enrolment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("enrolments.id"))
+    term_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("reenrolment_rounds.term_id"))
+    group_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("class_groups.id"))
+    status: Mapped[str] = mapped_column(default="pending")  # pending|confirmed|declined|expired
+    new_enrolment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("enrolments.id"))
+    decided_at: Mapped[datetime | None]
