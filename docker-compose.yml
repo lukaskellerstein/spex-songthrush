@@ -1,0 +1,197 @@
+# One `docker compose up` starts the whole of Songthrush on this computer:
+# http://localhost:8080
+name: songthrush
+
+x-service: &service
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+    interval: 5s
+    timeout: 5s
+    retries: 30
+
+x-environment: &environment
+  NATS_URL: nats://nats:4222
+  AUTH_SECRET_FILE: /secrets/auth_secret
+  BASE_URL: ${BASE_URL:-http://localhost:${SONGTHRUSH_PORT:-8080}}
+  TZ: Europe/Prague
+
+x-db: &db
+  image: postgres:17
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+    interval: 3s
+    timeout: 3s
+    retries: 40
+
+services:
+  # Makes the secret that signs sign-in sessions, once, and prepares the outbox folder.
+  init:
+    image: songthrush-identity
+    build: &identity-build
+      context: ./backend
+      args: { SERVICE: identity }
+    user: root
+    command:
+      - sh
+      - -c
+      - |
+        test -s /secrets/auth_secret || python -c "import secrets; print(secrets.token_hex(32))" > /secrets/auth_secret
+        chown app /secrets/auth_secret && chmod 400 /secrets/auth_secret
+        chown app /outbox
+    volumes:
+      - secrets:/secrets
+      - ${OUTBOX_PATH:-./outbox}:/outbox
+
+  nats:
+    image: nats:2.11-alpine
+    restart: unless-stopped
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    volumes: [nats-data:/data]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8222/healthz"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  # One database per service, each on its own network: only its service (and the backup) reach it.
+  identity-db:
+    <<: *db
+    environment: { POSTGRES_USER: identity, POSTGRES_DB: identity, POSTGRES_PASSWORD: "${IDENTITY_DB_PASSWORD:-identity}" }
+    volumes: [identity-data:/var/lib/postgresql/data]
+    networks: [identity-db-net]
+  school-db:
+    <<: *db
+    environment: { POSTGRES_USER: school, POSTGRES_DB: school, POSTGRES_PASSWORD: "${SCHOOL_DB_PASSWORD:-school}" }
+    volumes: [school-data:/var/lib/postgresql/data]
+    networks: [school-db-net]
+  billing-db:
+    <<: *db
+    environment: { POSTGRES_USER: billing, POSTGRES_DB: billing, POSTGRES_PASSWORD: "${BILLING_DB_PASSWORD:-billing}" }
+    volumes: [billing-data:/var/lib/postgresql/data]
+    networks: [billing-db-net]
+  messages-db:
+    <<: *db
+    environment: { POSTGRES_USER: messages, POSTGRES_DB: messages, POSTGRES_PASSWORD: "${MESSAGES_DB_PASSWORD:-messages}" }
+    volumes: [messages-data:/var/lib/postgresql/data]
+    networks: [messages-db-net]
+
+  identity:
+    <<: *service
+    image: songthrush-identity
+    build: *identity-build
+    environment:
+      <<: *environment
+      DATABASE_URL: postgresql+psycopg://identity:${IDENTITY_DB_PASSWORD:-identity}@identity-db/identity
+    volumes: [secrets:/secrets:ro]
+    networks: [default, identity-db-net]
+    depends_on:
+      init: { condition: service_completed_successfully }
+      nats: { condition: service_healthy }
+      identity-db: { condition: service_healthy }
+
+  school:
+    <<: *service
+    image: songthrush-school
+    build: { context: ./backend, args: { SERVICE: school } }
+    environment:
+      <<: *environment
+      DATABASE_URL: postgresql+psycopg://school:${SCHOOL_DB_PASSWORD:-school}@school-db/school
+    volumes: [secrets:/secrets:ro]
+    networks: [default, school-db-net]
+    depends_on:
+      init: { condition: service_completed_successfully }
+      nats: { condition: service_healthy }
+      school-db: { condition: service_healthy }
+
+  billing:
+    <<: *service
+    image: songthrush-billing
+    build: { context: ./backend, args: { SERVICE: billing } }
+    environment:
+      <<: *environment
+      DATABASE_URL: postgresql+psycopg://billing:${BILLING_DB_PASSWORD:-billing}@billing-db/billing
+      # Test mode only: no money moves. See README.
+      CARD_PROVIDER: test
+      # Printed on invoices. Fill in the school's real details.
+      SCHOOL_NAME: ${SCHOOL_NAME:-Songthrush, hudební škola}
+      SCHOOL_ADDRESS: ${SCHOOL_ADDRESS:-Brno}
+      SCHOOL_COMPANY_ID: ${SCHOOL_COMPANY_ID:-}
+      SCHOOL_BANK_ACCOUNT: ${SCHOOL_BANK_ACCOUNT:-000000-0000000000/0000}
+    volumes: [secrets:/secrets:ro]
+    networks: [default, billing-db-net]
+    depends_on:
+      init: { condition: service_completed_successfully }
+      nats: { condition: service_healthy }
+      billing-db: { condition: service_healthy }
+
+  messages:
+    <<: *service
+    image: songthrush-messages
+    build: { context: ./backend, args: { SERVICE: messages } }
+    environment:
+      <<: *environment
+      DATABASE_URL: postgresql+psycopg://messages:${MESSAGES_DB_PASSWORD:-messages}@messages-db/messages
+      OUTBOX_DIR: /outbox
+    volumes:
+      - secrets:/secrets:ro
+      - ${OUTBOX_PATH:-./outbox}:/outbox
+    networks: [default, messages-db-net]
+    depends_on:
+      init: { condition: service_completed_successfully }
+      nats: { condition: service_healthy }
+      messages-db: { condition: service_healthy }
+
+  gateway:
+    image: songthrush-gateway
+    build: { context: ., dockerfile: gateway/Dockerfile }
+    restart: unless-stopped
+    # Reachable from this computer only.
+    ports: ["127.0.0.1:${SONGTHRUSH_PORT:-8080}:8080"]
+    depends_on:
+      identity: { condition: service_healthy }
+      school: { condition: service_healthy }
+      billing: { condition: service_healthy }
+      messages: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backup:
+    image: postgres:17
+    restart: unless-stopped
+    entrypoint: ["bash", "/ops/backup.sh"]
+    command: ["nightly"]
+    environment:
+      TZ: Europe/Prague
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:-identity}
+      SCHOOL_DB_PASSWORD: ${SCHOOL_DB_PASSWORD:-school}
+      BILLING_DB_PASSWORD: ${BILLING_DB_PASSWORD:-billing}
+      MESSAGES_DB_PASSWORD: ${MESSAGES_DB_PASSWORD:-messages}
+    volumes:
+      - ./ops/backup.sh:/ops/backup.sh:ro
+      - ${BACKUP_PATH:-./backups}:/backups
+    networks: [identity-db-net, school-db-net, billing-db-net, messages-db-net]
+    depends_on:
+      identity: { condition: service_healthy }
+      school: { condition: service_healthy }
+      billing: { condition: service_healthy }
+      messages: { condition: service_healthy }
+
+networks:
+  default:
+  identity-db-net:
+  school-db-net:
+  billing-db-net:
+  messages-db-net:
+
+volumes:
+  secrets:
+  nats-data:
+  identity-data:
+  school-data:
+  billing-data:
+  messages-data:
