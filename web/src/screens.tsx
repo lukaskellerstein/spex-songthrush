@@ -10,7 +10,9 @@ import { Cancellations } from './pages/Cancellations'
 import { ChildLessons } from './pages/ChildLessons'
 import { Courses } from './pages/Courses'
 import { Families } from './pages/Families'
+import { FreeTimes } from './pages/FreeTimes'
 import { Home } from './pages/Home'
+import { MakeUps } from './pages/MakeUps'
 import { MyFamily } from './pages/MyFamily'
 import { MyHours } from './pages/MyHours'
 import { MyMessages } from './pages/MyMessages'
@@ -61,7 +63,9 @@ export const SCREENS: Screen[] = [
   { path: '/my-timetable', label: 'nav.myTimetable', roles: ['teacher'], render: () => <MyTimetable /> },
   { path: '/attendance', label: 'nav.attendance', roles: ['teacher'], render: () => <Attendance /> },
   { path: '/lessons', label: 'nav.lessons', roles: ['parent'], render: () => <ChildLessons /> },
+  { path: '/make-ups', label: 'nav.makeups', roles: ['parent'], render: () => <MakeUps /> },
   { path: '/offers', label: 'nav.offers', roles: ['parent'], render: () => <MyOffers /> },
+  { path: '/free-times', label: 'nav.freeTimes', roles: ['teacher'], render: () => <FreeTimes /> },
   { path: '/my-hours', label: 'nav.myHours', roles: ['teacher'], render: () => <MyHours /> },
   { path: '/family', label: 'nav.family', roles: ['parent'], render: () => <MyFamily /> },
   { path: '/messages', label: 'nav.messages', roles: ['parent'], render: () => <MyMessages /> },

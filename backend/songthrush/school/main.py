@@ -8,6 +8,7 @@ from songthrush.school import (
     attendance,
     families,
     joining,
+    makeups,
     office_email,
     teachers,
     timetable,
@@ -26,6 +27,8 @@ def build(settings: Settings) -> FastAPI:
             office_email.router,
             joining.router,
             attendance.router,
+            makeups.router,
         ],
+        jobs=[makeups.settle],
         subscriptions={ACCOUNT_SAVED: teachers.on_account_saved},
     )

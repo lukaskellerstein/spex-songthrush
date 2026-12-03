@@ -1,15 +1,39 @@
 """What every service has: its database, the event bus, health and the session check."""
 
-from collections.abc import AsyncIterator, Mapping, Sequence
+import asyncio
+import logging
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, Depends, FastAPI, Response
 from sqlalchemy import text
+from sqlalchemy.orm import Session, sessionmaker
 
 from songthrush.common import auth
 from songthrush.common.config import Settings
 from songthrush.common.db import session_factory
 from songthrush.common.events import Bus, Handler
+
+JOB_SECONDS = 3600
+log = logging.getLogger("songthrush.jobs")
+
+# Work that follows from the passing of time. It must be safe to run again; do not commit.
+Job = Callable[[Session], None]
+
+
+def _run_job(sessions: sessionmaker[Session], job: Job) -> None:
+    with sessions.begin() as db:
+        job(db)
+
+
+async def _every_hour(sessions: sessionmaker[Session], jobs: Sequence[Job]) -> None:
+    while True:
+        for job in jobs:
+            try:
+                await asyncio.to_thread(_run_job, sessions, job)
+            except Exception:
+                log.exception("a job failed, trying again later")
+        await asyncio.sleep(JOB_SECONDS)
 
 
 def create_app(
@@ -17,6 +41,7 @@ def create_app(
     settings: Settings,
     routers: Sequence[APIRouter] = (),
     subscriptions: Mapping[str, Handler] | None = None,
+    jobs: Sequence[Job] = (),
 ) -> FastAPI:
     sessions = session_factory(settings.database_url)
     handlers = dict(subscriptions or {})
@@ -28,7 +53,10 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if bus:
             bus.start()
+        timer = asyncio.create_task(_every_hour(sessions, jobs))
         yield
+        timer.cancel()
+        await asyncio.gather(timer, return_exceptions=True)
         if bus:
             await bus.stop()
 
@@ -37,6 +65,7 @@ def create_app(
     app.state.sessions = sessions
     app.state.service = service
     app.state.subscriptions = handlers
+    app.state.jobs = list(jobs)
 
     base = APIRouter(prefix=f"/api/{service}")
 

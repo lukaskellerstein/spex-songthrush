@@ -255,5 +255,22 @@
   "error.lesson_cancelled": "Hodina je zrušená.",
   "error.already_marked": "Hodina už je označená.",
   "error.not_cancelled": "Hodina není zrušená.",
-  "error.group_only": "Přesunout lze jen skupinovou hodinu."
+  "error.group_only": "Přesunout lze jen skupinovou hodinu.",
+  "nav.makeups": "Náhradní hodiny",
+  "nav.freeTimes": "Náhradní termíny",
+  "makeups.room": "Učebna",
+  "makeups.free": "Nabídnuté volné termíny",
+  "makeups.booked": "Rezervované náhradní hodiny",
+  "makeups.none": "Není co nahrazovat.",
+  "makeups.noTimes": "Zatím není volný termín.",
+  "makeups.book": "Rezervovat",
+  "makeups.done": "Náhradní hodina je rezervována.",
+  "makeups.cancelled": "hodina byla zrušena",
+  "makeups.excused": "omluvená hodina",
+  "error.no_right": "Na tuto hodinu už náhrada není.",
+  "error.time_taken": "Tento termín už není volný.",
+  "error.too_late": "Rezervovat lze nejpozději 24 hodin předem.",
+  "error.not_your_teacher": "Termín není u učitele dítěte.",
+  "error.other_term": "Termín není ve stejném pololetí.",
+  "error.wrong_length": "Termín má jinou délku než hodina."
 }

@@ -255,5 +255,22 @@
   "error.lesson_cancelled": "The lesson is cancelled.",
   "error.already_marked": "The lesson is already marked.",
   "error.not_cancelled": "The lesson is not cancelled.",
-  "error.group_only": "Only a group lesson can be moved."
+  "error.group_only": "Only a group lesson can be moved.",
+  "nav.makeups": "Make-up lessons",
+  "nav.freeTimes": "Make-up times",
+  "makeups.room": "Room",
+  "makeups.free": "Free times offered",
+  "makeups.booked": "Booked make-up lessons",
+  "makeups.none": "Nothing to make up.",
+  "makeups.noTimes": "No free time yet.",
+  "makeups.book": "Book",
+  "makeups.done": "The make-up lesson is booked.",
+  "makeups.cancelled": "the lesson was cancelled",
+  "makeups.excused": "excused lesson",
+  "error.no_right": "There is no make-up left for this lesson.",
+  "error.time_taken": "This time is no longer free.",
+  "error.too_late": "Book at least 24 hours before.",
+  "error.not_your_teacher": "This is not the child's own teacher.",
+  "error.other_term": "The time is not in the same term.",
+  "error.wrong_length": "The time has another length than the lesson."
 }

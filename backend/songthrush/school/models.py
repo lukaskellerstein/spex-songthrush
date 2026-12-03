@@ -223,3 +223,29 @@ class FreedPlace(Base):
     start: Mapped[str] = mapped_column(String(5))
     teacher_id: Mapped[str] = mapped_column(ForeignKey("staff.id"))
     room_id: Mapped[int] = mapped_column(ForeignKey("rooms.id"))
+
+
+class FreeTime(Base):
+    """A time that a teacher offers for a make-up lesson, with its room, until it is booked."""
+
+    __tablename__ = "free_times"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    year: Mapped[int] = mapped_column(ForeignKey("school_years.year"))
+    teacher_id: Mapped[str] = mapped_column(ForeignKey("staff.id"))
+    date: Mapped[Day] = mapped_column(Date)
+    start: Mapped[str] = mapped_column(String(5))
+    end: Mapped[str] = mapped_column(String(5))
+    room_id: Mapped[int] = mapped_column(ForeignKey("rooms.id"))
+
+
+class MoneyBack(Base):
+    """A cancelled lesson that was not made up by the end of its term."""
+
+    __tablename__ = "money_back"
+    __table_args__ = (UniqueConstraint("lesson_id", "student_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    lesson_id: Mapped[int] = mapped_column(ForeignKey("lessons.id"))
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
+    recorded_at: Mapped[float] = mapped_column(Float(precision=53))

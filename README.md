@@ -84,6 +84,21 @@ the director's password.
   the same teacher. Moving it sends no message.
 - Trial lessons are not cancelled by this; plan them again under "Přihlášky".
 
+## Make-up lessons
+
+- A missed individual lesson gets a make-up lesson when the teacher or school cancelled it,
+  and once for each course in a term when it was excused. Not excused and group lessons get
+  none.
+- **Teachers** offer free times with a room under "Náhradní termíny" and see there which
+  are booked. A free time holds the teacher and the room.
+- **Parents** book under "Náhradní hodiny" ("Make-up lessons"): with the child's own
+  teacher, a time as long as the missed lesson, in the same term, at least 24 hours before.
+  They get an email. A booking cannot be undone.
+- A make-up lesson is marked like any other. If the family misses or excuses it, it is
+  used up; if the teacher cancels it, it can be booked again.
+- After a term ends, the cancelled lessons that were not made up are recorded for money
+  back.
+
 ## Joining the school
 
 - A **parent** applies without signing in, at <http://localhost:8080/apply> ("Přihláška do

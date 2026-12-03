@@ -14,6 +14,7 @@ from songthrush.school.models import (
     Application,
     Building,
     FreedPlace,
+    FreeTime,
     GroupCourse,
     Instrument,
     Lesson,
@@ -125,10 +126,18 @@ def _check_place(
     ):
         raise _refuse("outside_teacher_hours")
     if instrument is not None:
-        if instrument.needs == "drums" and not room.drum_room:
-            raise _refuse("needs_drum_room")
-        if instrument.needs == "piano" and not room.piano:
-            raise _refuse("needs_piano")
+        lacks = room_lacks(instrument, room)
+        if lacks:
+            raise _refuse(lacks)
+
+
+def room_lacks(instrument: Instrument, room: Room) -> str | None:
+    """The rule that the room breaks for lessons of this instrument."""
+    if instrument.needs == "drums" and not room.drum_room:
+        return "needs_drum_room"
+    if instrument.needs == "piano" and not room.piano:
+        return "needs_piano"
+    return None
 
 
 def _end(start: str, length: int) -> str:
@@ -284,6 +293,10 @@ def _check(
         Lesson.date <= last,
     )
     others += [_dated(db, row) for row in db.scalars(extra) if row.date.weekday() == weekly.weekday]
+    free = select(FreeTime).where(FreeTime.date >= max(first, since), FreeTime.date <= last)
+    others += [
+        _offered_time(row) for row in db.scalars(free) if row.date.weekday() == weekly.weekday
+    ]
     wanted = Busy(weekly.teacher_id, weekly.room_id, weekly.start, weekly.end, set(student_ids))
     _check_clashes(db, wanted, others)
 
@@ -319,6 +332,11 @@ def _dated(db: Session, lesson: Lesson) -> Busy:
     query = select(LessonStudent.student_id).where(LessonStudent.lesson_id == lesson.id)
     students = set(db.scalars(query))
     return Busy(lesson.teacher_id, lesson.room_id, lesson.start, lesson.end, students)
+
+
+def _offered_time(row: FreeTime) -> Busy:
+    """A free time for make-up lessons holds its teacher and room."""
+    return Busy(row.teacher_id, row.room_id, row.start, row.end, set())
 
 
 def _building_of(db: Session, room_id: int) -> int:
@@ -381,7 +399,7 @@ def _check_day(
     wanted: Busy,
     application_id: int | None = None,
 ) -> None:
-    """Compare with the dated lessons, the held places and the trials of one day."""
+    """Compare with the dated lessons, held places, trials and free times of one day."""
     lessons = select(Lesson).where(Lesson.date == day, Lesson.status == "planned")
     others = [_dated(db, lesson) for lesson in db.scalars(lessons)]
     for term in (1, 2):
@@ -394,6 +412,9 @@ def _check_day(
             ]
     trials = select(Application).where(Application.status.in_(OPEN), Application.trial_date == day)
     others += [_trial(row) for row in db.scalars(trials) if row.id != application_id]
+    others += [
+        _offered_time(row) for row in db.scalars(select(FreeTime).where(FreeTime.date == day))
+    ]
     _check_clashes(db, wanted, others)
 
 
@@ -415,6 +436,33 @@ def check_move(
     wanted.room_id, wanted.start, wanted.end = room_id, start, end
     _check_day(db, year, day, wanted)
     return end
+
+
+def check_free_time(
+    db: Session,
+    year: SchoolYear,
+    teacher_id: str,
+    day: date,
+    start: str,
+    length: int,
+    room_id: int,
+) -> str:
+    """Refuse a free time for make-up lessons that clashes; give back when it ends."""
+    if length not in LENGTHS:
+        raise _refuse("invalid")
+    if day not in calendar.teaching_days(year):
+        raise _refuse("no_teaching")
+    teacher, room = _teacher_and_room(db, teacher_id, room_id)
+    end = _end(start, length)
+    _check_place(db, teacher, room, day.weekday(), start, end, None)
+    _check_day(db, year, day, Busy(teacher_id, room_id, start, end, set()))
+    return end
+
+
+def check_booking(db: Session, year: SchoolYear, makeup: Lesson, student_id: int) -> None:
+    """Refuse a make-up lesson that clashes. Its free time must be gone already."""
+    wanted = Busy(makeup.teacher_id, makeup.room_id, makeup.start, makeup.end, {student_id})
+    _check_day(db, year, makeup.date, wanted)
 
 
 def _freed_like(slot: WeeklyLesson):
@@ -462,8 +510,11 @@ def _blank(lesson: Lesson, row: LessonStudent) -> bool:
 
 
 def _untouched(db: Session, lesson: Lesson) -> bool:
-    """Nobody has marked, noted, cancelled or moved it, and it is no make-up lesson."""
+    """Nobody has marked, noted, cancelled or moved it, it is no make-up lesson and no
+    make-up lesson was booked for it."""
     if lesson.status != "planned" or lesson.moved_from or lesson.makeup_for:
+        return False
+    if db.scalar(select(Lesson.id).where(Lesson.makeup_for == lesson.id).limit(1)):
         return False
     rows = db.scalars(select(LessonStudent).where(LessonStudent.lesson_id == lesson.id))
     return all(_blank(lesson, row) for row in rows)
@@ -552,6 +603,9 @@ def calendar_changed(db: Session, year: SchoolYear) -> None:
     """
     db.flush()
     teaching = set(calendar.teaching_days(year))
+    for time in db.scalars(select(FreeTime).where(FreeTime.year == year.year)):
+        if time.date not in teaching:
+            db.delete(time)
     for weekly in db.scalars(select(WeeklyLesson).where(WeeklyLesson.year == year.year)):
         first, last = term_span(year, weekly.term)
         for lesson in lessons_of(db, weekly.id):
