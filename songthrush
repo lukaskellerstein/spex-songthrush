@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# The commands for running Songthrush. See README.md.
+set -euo pipefail
+cd "$(dirname "$0")"
+dc() { docker compose "$@"; }
+tty_flag() { [ -t 0 ] || echo -T; }
+
+case "${1:-}" in
+up)    dc up -d --build --wait; echo "Songthrush runs at http://localhost:${SONGTHRUSH_PORT:-8080}" ;;
+down)  dc down ;;
+logs)  shift; dc logs -f "$@" ;;
+create-director)
+    [ $# -ge 3 ] || { echo "usage: ./songthrush create-director EMAIL NAME"; exit 2; }
+    shift; dc exec $(tty_flag) identity python -m st_identity.cli create-director "$@" ;;
+sample-data)
+    dc exec -T school python -m st_school.sample --check
+    password="$(LC_ALL=C tr -dc 'a-km-z2-9' </dev/urandom | head -c 14 || true)"
+    dc exec -T -e SAMPLE_PASSWORD="$password" identity python -m st_identity.sample
+    dc exec -T school python -m st_school.sample
+    dc exec -T billing python -m st_billing.sample
+    echo
+    echo "Made-up accounts (password for all of them: $password)"
+    echo "  office:   office1@example.com, office2@example.com"
+    echo "  teachers: teacher1@example.com ... teacher22@example.com"
+    echo "  parents:  parent1@example.com ... (they sign in with a link; see outbox/email/)" ;;
+backup)  dc exec -T backup /scripts/backup.sh once manual ;;
+backups) ls -1 "${BACKUP_DIR:-./backups}" 2>/dev/null || echo "No backups yet." ;;
+restore)
+    name="${2:-}"
+    [ -n "$name" ] && [ -d "${BACKUP_DIR:-./backups}/$name" ] || {
+        echo "usage: ./songthrush restore NAME   (names: ./songthrush backups)"; exit 2; }
+    if [ "${3:-}" != "--yes" ]; then
+        echo "This replaces ALL current data with the backup $name."
+        echo "Everything entered since that backup will be gone."
+        read -r -p "Type yes to continue: " answer
+        [ "$answer" = "yes" ] || { echo "Nothing was changed."; exit 1; }
+    fi
+    dc stop gateway identity school billing messages backup
+    dc up -d --wait identity-db school-db billing-db messages-db
+    echo "First, a safety copy of the data as it is now..."
+    dc run --rm -T backup /scripts/backup.sh once before-restore ||
+        echo "WARNING: the safety copy failed; continuing with the restore."
+    dc stop nats
+    dc run --rm -T --no-deps backup /scripts/restore.sh "$name"
+    dc up -d --wait
+    echo "Restored $name. Please check invoices and payments made after that backup (README)." ;;
+test)
+    # Needs uv and npm. Starts a throwaway database on port 55432.
+    docker run -d --rm --name songthrush-testdb -e POSTGRES_PASSWORD=test -p 127.0.0.1:55432:5432 postgres:17-alpine >/dev/null
+    trap 'docker stop songthrush-testdb >/dev/null' EXIT
+    until docker exec songthrush-testdb pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; do sleep 1; done
+    (cd backend && uv run pytest -q)
+    (cd web && npm ci --silent && npm test --silent && npm run build --silent) ;;
+*)
+    echo "usage: ./songthrush up|down|logs|create-director|sample-data|backup|backups|restore|test"; exit 2 ;;
+esac

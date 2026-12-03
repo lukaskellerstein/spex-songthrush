@@ -1,0 +1,115 @@
+# docker compose up    starts everything; open http://localhost:8080
+name: songthrush
+
+x-env: &env
+  TZ: Europe/Prague
+  NATS_URL: nats://nats:4222
+  PUBLIC_URL: ${PUBLIC_URL:-http://localhost:${SONGTHRUSH_PORT:-8080}}
+  BANK_ACCOUNT: ${BANK_ACCOUNT:-000000-0000000000/0000}
+  COOKIE_SECURE: ${COOKIE_SECURE:-0}
+
+# The databases are not reachable from outside the compose network.
+x-db: &db
+  image: postgres:17-alpine
+  restart: unless-stopped
+  environment:
+    POSTGRES_USER: songthrush
+    POSTGRES_PASSWORD: ${DB_PASSWORD:-songthrush-local}
+    POSTGRES_DB: songthrush
+    TZ: Europe/Prague
+  healthcheck:
+    test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "songthrush"]
+    interval: 3s
+    timeout: 3s
+    retries: 40
+
+x-service: &service
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+    interval: 3s
+    timeout: 3s
+    retries: 40
+
+services:
+  gateway:
+    build: ./gateway
+    restart: unless-stopped
+    ports: ["127.0.0.1:${SONGTHRUSH_PORT:-8080}:8080"]
+    depends_on:
+      web: {condition: service_started}
+      identity: {condition: service_healthy}
+      school: {condition: service_healthy}
+      billing: {condition: service_healthy}
+      messages: {condition: service_healthy}
+
+  web:
+    build: ./web
+    restart: unless-stopped
+
+  identity:
+    <<: *service
+    build: {context: ./backend, args: {SERVICE: identity}}
+    environment:
+      <<: *env
+      DATABASE_URL: postgresql+psycopg://songthrush:${DB_PASSWORD:-songthrush-local}@identity-db/songthrush
+    depends_on: {identity-db: {condition: service_healthy}, nats: {condition: service_started}}
+
+  school:
+    <<: *service
+    build: {context: ./backend, args: {SERVICE: school}}
+    environment:
+      <<: *env
+      DATABASE_URL: postgresql+psycopg://songthrush:${DB_PASSWORD:-songthrush-local}@school-db/songthrush
+    depends_on: {school-db: {condition: service_healthy}, nats: {condition: service_started}}
+
+  billing:
+    <<: *service
+    build: {context: ./backend, args: {SERVICE: billing}}
+    environment:
+      <<: *env
+      DATABASE_URL: postgresql+psycopg://songthrush:${DB_PASSWORD:-songthrush-local}@billing-db/songthrush
+    depends_on: {billing-db: {condition: service_healthy}, nats: {condition: service_started}}
+
+  messages:
+    <<: *service
+    build: {context: ./backend, args: {SERVICE: messages}}
+    environment:
+      <<: *env
+      DATABASE_URL: postgresql+psycopg://songthrush:${DB_PASSWORD:-songthrush-local}@messages-db/songthrush
+      OUTBOX_DIR: /outbox
+    volumes: ["./outbox:/outbox"]
+    depends_on: {messages-db: {condition: service_healthy}, nats: {condition: service_started}}
+
+  identity-db: {<<: *db, volumes: ["identity-data:/var/lib/postgresql/data"]}
+  school-db: {<<: *db, volumes: ["school-data:/var/lib/postgresql/data"]}
+  billing-db: {<<: *db, volumes: ["billing-data:/var/lib/postgresql/data"]}
+  messages-db: {<<: *db, volumes: ["messages-data:/var/lib/postgresql/data"]}
+
+  nats:
+    image: nats:2.11-alpine
+    restart: unless-stopped
+    command: ["-js", "-sd", "/data"]
+    volumes: ["nats-data:/data"]
+
+  backup:
+    build: ./ops/backup
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Prague
+      PGPASSWORD: ${DB_PASSWORD:-songthrush-local}
+    volumes:
+      - "${BACKUP_DIR:-./backups}:/backups"
+      - "nats-data:/nats-data"
+    depends_on:
+      identity: {condition: service_healthy}
+      school: {condition: service_healthy}
+      billing: {condition: service_healthy}
+      messages: {condition: service_healthy}
+
+volumes:
+  identity-data:
+  school-data:
+  billing-data:
+  messages-data:
+  nats-data:

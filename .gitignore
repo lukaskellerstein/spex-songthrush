@@ -25,3 +25,9 @@ build/
 .venv/
 __pycache__/
 *.pyc
+
+# Local data written by the running system
+outbox/
+backups/
+.superpowers/
+.pytest_cache/
