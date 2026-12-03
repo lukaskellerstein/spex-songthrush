@@ -43,7 +43,8 @@
   "leaving": "Odchody",
   "instruments": "Nástroje",
   "months": "Uzávěrky",
-  "overview": "Přehled"
+  "overview": "Přehled",
+  "concerts": "Koncerty"
  },
  "signIn": {
   "parents": "Rodiče",
@@ -147,7 +148,8 @@
   "markRepaid": "Kauce vrácena",
   "set_available": "K dispozici",
   "set_repair": "Do opravy",
-  "set_retired": "Vyřadit"
+  "set_retired": "Vyřadit",
+  "reallyRepaid": "Kauce {{amount}} Kč byla vrácena? Nelze to vzít zpět."
  },
  "families": {
   "new": "Nová rodina",
@@ -264,7 +266,11 @@
   "lessons_unmarked": "Některé hodiny nejsou zapsané:",
   "month_already_closed": "Měsíc už je uzavřený.",
   "rate_missing": "Chybí hodinová sazba učitele",
-  "month_locked": "Uzavřený měsíc nelze měnit."
+  "month_locked": "Uzavřený měsíc nelze měnit.",
+  "no_hall": "Žádná učebna není označena jako sál.",
+  "concert_confirmed": "Koncert už je potvrzen.",
+  "concert_clash": "V sále je v tu dobu jiný koncert.",
+  "lessons_affected": "Koncert se kryje s hodinami."
  },
  "timetable": {
   "previousWeek": "Předchozí týden",
@@ -450,7 +456,11 @@
   "howToPay": "Plaťte převodem s uvedeným variabilním symbolem, nebo kartou (zde jen zkušebně).",
   "payByCard": "Zaplatit kartou",
   "rent": "Nájem",
-  "deposit": "Kauce"
+  "deposit": "Kauce",
+  "reallySend": "Vystavit a odeslat faktury ({{count}})? Vystavenou fakturu nelze změnit ani smazat.",
+  "reallyCorrect": "Vystavit dobropis k faktuře {{number}}? Nelze ho vzít zpět.",
+  "reallyRepay": "Zaznamenat vrácení {{amount}} Kč rodině? Nelze to vzít zpět.",
+  "reallyResolve": "Vyřídit tento řádek výpisu ({{action}})? Nelze to vzít zpět."
  },
  "invoiceStates": {
   "issued": "k zaplacení",
@@ -505,5 +515,33 @@
   "totalOwed": "Celkem dluženo: {{amount}} Kč",
   "invoice": "Faktura",
   "due": "Splatnost"
+ },
+ "system": {
+  "lastBackup": "Poslední záloha: {{when}}.",
+  "noBackup": "Zatím nevznikla žádná záloha.",
+  "failed": "Poslední pokus o zálohu selhal.",
+  "overdue": "Záloha je starší než jeden den.",
+  "stuck": "Zpracování se zdrželo o víc než den:",
+  "silent": "Část systému neodpovídá:"
+ },
+ "concerts": {
+  "plan": "Nový koncert",
+  "piece": "Skladba",
+  "addItem": "Přidat do programu",
+  "takeOut": "Odebrat",
+  "day": "Datum",
+  "start": "Začátek",
+  "end": "Konec",
+  "save": "Uložit koncert",
+  "list": "Koncerty",
+  "program": "Program",
+  "draft": "návrh",
+  "confirmed": "potvrzen",
+  "confirm": "Potvrdit",
+  "delete": "Smazat",
+  "reallyConfirm": "Potvrdit koncert? Zruší se hodiny: {{count}}"
+ },
+ "lessons": {
+  "contacts": "Kontakty na rodiče"
  }
 }

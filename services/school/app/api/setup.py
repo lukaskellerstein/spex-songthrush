@@ -124,12 +124,15 @@ def lessons_stay_inside_the_term(session: Session, term: Term, identity: Identit
         raise conflict("term_has_lessons")
 
 
-def closed_day_added(session: Session, day: ClosedDay, _: Identity) -> None:
-    calendar_changes.apply(session, calendar_changes.on_day(session, day.day))
+def closed_day_added(session: Session, day: ClosedDay, identity: Identity) -> None:
+    lessons = calendar_changes.on_day(session, day.day)
+    calendar_changes.apply(session, lessons, identity.account_id)
 
 
-def hours_changed(session: Session, hours: OpeningHours, _: Identity) -> None:
-    calendar_changes.apply_opening_hours(session, hours.building_id, hours.weekday)
+def hours_changed(session: Session, hours: OpeningHours, identity: Identity) -> None:
+    calendar_changes.apply_opening_hours(
+        session, hours.building_id, hours.weekday, identity.account_id
+    )
 
 
 resource(router, "/buildings", Building, BuildingIn, order=Building.name)

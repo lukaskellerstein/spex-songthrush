@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from app.adapters.card import FakeCardProvider
 from app.api import cards, instruments, invoices, months, prices, reports, statements
 from app.db.models import shared
+from app.domain import journal
 from app.events import catalog, copies, money_back, privacy
 from app.jobs import overdue
 from common.app import Job, create_app
@@ -56,4 +57,5 @@ def build(settings: Settings, db: Database, *, start_bus: bool = True, public_ke
 
 
 _settings = load_settings("billing")
+journal.DIRECTORY = f"{_settings.journal_dir}/billing"
 app = build(_settings, Database(_settings.database_url))

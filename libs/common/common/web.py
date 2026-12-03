@@ -4,6 +4,7 @@ import logging
 import re
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
@@ -31,7 +32,8 @@ def conflict(code: str, **details: object) -> ApiError:
 
 
 def error_response(error: ApiError) -> JSONResponse:
-    return JSONResponse({"code": error.code, "details": error.details}, status_code=error.status)
+    body = {"code": error.code, "details": jsonable_encoder(error.details)}
+    return JSONResponse(body, status_code=error.status)
 
 
 _REDACTIONS = [

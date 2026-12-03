@@ -1,9 +1,10 @@
 from datetime import date, timedelta
 
 import pytest
-from sqlalchemy import update
+from sqlalchemy import delete, select, update
 
-from app.db.models import Participant
+from app.db.models import Lesson, MonthLock, Participant
+from app.domain import journal
 from app.events import freeze as freezing
 from common import clock, testing
 from tests.school import School, monday
@@ -79,4 +80,45 @@ def test_unmarked_listed_then_frozen_the_same_and_no_change_after(client, db, mo
         "name_en": "Holiday",
     }
     assert client.post("/closed-days", json=holiday, headers=office).is_success
+    assert freeze({"month": month}) == frozen
+
+
+def test_a_month_closed_after_the_backup_is_put_back(client, db, monkeypatch):
+    school = School(client, first=monday(1), weeks=4)
+    student, _ = school.student()
+    school.post("/enrolments", **school.lesson_request(student))
+    month = month_of(school.first)
+    real = clock.now
+    monkeypatch.setattr(clock, "now", lambda: real() + timedelta(days=70))
+    office = testing.headers("office")
+    listing = client.get(
+        f"/lessons?first={school.first}&last={school.first + timedelta(days=40)}", headers=office
+    ).json()
+    for lesson in (x for x in listing if x["day"].startswith(month)):
+        marks = [
+            {"participant_id": s["participant_id"], "mark": "attended"} for s in lesson["students"]
+        ]
+        client.put(f"/lessons/{lesson['id']}/marks", json={"marks": marks}, headers=office)
+    freeze = freezing.freezer(db)
+    frozen = freeze({"month": month})
+
+    def state() -> list[tuple]:
+        with db.transaction() as session:
+            rows = session.execute(
+                select(Lesson.id, Lesson.state, Participant.mark)
+                .join(Participant, Participant.lesson_id == Lesson.id)
+                .order_by(Lesson.id)
+            )
+            return [tuple(r) for r in rows]
+
+    before = state()
+    # As an older backup would have it: not locked and not marked.
+    with db.transaction() as session:
+        session.execute(delete(MonthLock))
+        session.execute(update(Participant).values(mark=None))
+    assert state() != before
+    for expected in (1, 0):
+        with db.transaction() as session:
+            assert journal.apply_months(session) == expected
+    assert state() == before
     assert freeze({"month": month}) == frozen

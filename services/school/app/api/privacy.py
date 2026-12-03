@@ -14,6 +14,8 @@ from app.api.families import describe
 from app.db import continuation, publish, timetable
 from app.db.models import (
     Application,
+    Concert,
+    ConcertItem,
     Course,
     Enrolment,
     Family,
@@ -58,9 +60,17 @@ def own_data(session: Session, family_id: uuid.UUID) -> dict[str, Any]:
         .order_by(Lesson.starts_at)
     )
     applications = session.scalars(select(Application).where(Application.family_id == family_id))
+    program = session.execute(
+        select(Concert.day, Student.name, ConcertItem.piece)
+        .join(ConcertItem, ConcertItem.concert_id == Concert.id)
+        .join(Student, Student.id == ConcertItem.student_id)
+        .where(ConcertItem.student_id.in_(ids))
+        .order_by(Concert.day)
+    )
     return {
         "family": describe(session, family),
         "applications": [row(a) for a in applications],
+        "concerts": [{"day": d, "student": name, "piece": piece} for d, name, piece in program],
         "enrolments": [
             {
                 "student_id": e.student_id,

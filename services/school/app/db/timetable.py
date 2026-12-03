@@ -9,6 +9,7 @@ from typing import Any
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from app.db import concerts
 from app.db.models import (
     Availability,
     Building,
@@ -166,6 +167,10 @@ def check(
             )
         )
     existing = bookings(session, days, ignore)
+    # A single date cannot be put into a concert. A weekly time may run over one: that evening
+    # is then cancelled by the school (db.concerts.enforce).
+    if len(days) == 1:
+        existing += concerts.bookings(session, days)
     for day in days:
         new = rules.Booking(
             day=day,
@@ -301,6 +306,7 @@ def create_group(
     session.flush()
     for day in days:
         new_lesson(session, term_id=term.id, course=course, slot=slot, day=day, group_id=group.id)
+    concerts.enforce(session)
     return group
 
 
@@ -365,6 +371,7 @@ def enrol_individual(
         )
         add_participant(session, lesson, student.id, enrolment.id)
     publish_enrolment(session, enrolment)
+    concerts.enforce(session)
     return enrolment
 
 
@@ -536,6 +543,7 @@ def change_enrolment(session: Session, enrolment: Enrolment, slot: Slot, weekday
         )
         add_participant(session, lesson, enrolment.student_id, enrolment.id)
     publish_enrolment(session, enrolment)
+    concerts.enforce(session)
 
 
 def change_group(session: Session, group: Group, slot: Slot, weekday: int, size_limit: int) -> None:
@@ -573,6 +581,7 @@ def change_group(session: Session, group: Group, slot: Slot, weekday: int, size_
                 add_participant(session, lesson, member.student_id, member.id)
     for member in members:
         publish_enrolment(session, member)
+    concerts.enforce(session)
 
 
 def building_of(session: Session, room_id: uuid.UUID) -> Building:

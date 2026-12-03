@@ -11,7 +11,16 @@ from typing import Any
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
-from app.db.models import Application, Contact, Family, Participant, Student, shared
+from app.db.models import (
+    Application,
+    ConcertItem,
+    Contact,
+    Family,
+    Participant,
+    Student,
+    shared,
+)
+from app.domain import journal
 from common import clock, events
 from common.db import Database
 from common.web import ApiError
@@ -44,6 +53,7 @@ def erase(session: Session, family: Family) -> None:
         )
     )
     session.execute(delete(Contact).where(Contact.family_id == family.id))
+    session.execute(delete(ConcertItem).where(ConcertItem.student_id.in_(students)))
     session.execute(update(Participant).where(Participant.student_id.in_(students)).values(note=""))
     session.execute(
         update(Student)
@@ -51,6 +61,7 @@ def erase(session: Session, family: Family) -> None:
         .values(name=GONE, birth_date=date(1900, 1, 1), plays="", photo_consent=False)
     )
     family.erased_at = clock.now()
+    journal.erased(family.id)
     events.publish(session, shared, "family_erased", {"family_id": family.id})
 
 

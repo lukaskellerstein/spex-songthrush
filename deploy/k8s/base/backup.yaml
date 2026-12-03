@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backup
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: backup }
+  template:
+    metadata:
+      labels: { app: backup }
+    spec:
+      containers:
+        - name: backup
+          image: songthrush/backup
+          env:
+            - { name: TZ, value: Europe/Prague }
+            - name: BACKUP_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: songthrush, key: BACKUP_DB_PASSWORD } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: songthrush, key: POSTGRES_PASSWORD } }
+          volumeMounts: [{ name: backups, mountPath: /backups }]
+      volumes:
+        - name: backups
+          persistentVolumeClaim: { claimName: backups }

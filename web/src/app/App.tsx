@@ -4,6 +4,7 @@ import { NavLink, Route, Routes } from "react-router";
 import { api } from "../api/client";
 import { useGet } from "../api/hooks";
 import { setLanguage } from "../i18n";
+import { Home } from "../features/office/home/Home";
 import { pages } from "./pages";
 import { LinkLanding, SignIn } from "../features/auth/SignIn";
 
@@ -51,7 +52,7 @@ export function App() {
           <Route path="/sign-in/link" element={<LinkLanding />} />
           {pages.filter((p) => p.roles.length === 0).map((p) => <Route key={p.path} path={p.path} element={p.element(me as Me)} />)}
           {allowed.map((p) => <Route key={p.path} path={p.path} element={p.element(me!)} />)}
-          <Route path="*" element={!session.isFetched ? <p>{t("common.loading")}</p> : me ? <p>{t("common.welcome", { name: me.name })}</p> : <SignIn />} />
+          <Route path="*" element={!session.isFetched ? <p>{t("common.loading")}</p> : me ? (me.role === "office" || me.role === "director" ? <Home name={me.name} /> : <p>{t("common.welcome", { name: me.name })}</p>) : <SignIn />} />
         </Routes>
       </main>
     </>

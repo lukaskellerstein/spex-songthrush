@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models import MonthClose, PayLine, PayRate, TeacherCopy, shared
+from app.domain import journal
 from app.domain import pay as rules
 from common import clock
 from common.api import Tx
@@ -85,6 +86,7 @@ def close(
             )
         )
     session.flush()
+    journal.month(session, month)
     shared.record(session, identity.account_id, "month_close", month)
     return {"month": month, "lines": _lines(session, month)}
 

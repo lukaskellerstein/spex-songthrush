@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import (
     Building,
+    Contact,
     Course,
     Excuse,
     Lesson,
@@ -80,6 +81,8 @@ def listing_of(
                 "excused": participant.id in excused,
             }
         )
+    if role == "teacher":
+        _add_contacts(session, [s for group in people.values() for s in group])
     # Said by the server, so that the screens follow the same clock as the rules.
     now = clock.now()
     return [
@@ -107,6 +110,21 @@ def listing_of(
         }
         for lesson, course, teacher, room, building in found
     ]
+
+
+def _add_contacts(session: Session, students: list[dict[str, Any]]) -> None:
+    """A teacher may phone or write to the parents of their own students (IDEA.md)."""
+    query = (
+        select(Student.id, Contact.name, Contact.email, Contact.phone)
+        .join(Contact, Contact.family_id == Student.family_id)
+        .where(Student.id.in_([s["student_id"] for s in students]))
+        .order_by(Contact.name)
+    )
+    found: dict[uuid.UUID, list[dict[str, str]]] = {}
+    for ident, name, email, phone in session.execute(query):
+        found.setdefault(ident, []).append({"name": name, "email": email, "phone": phone})
+    for student in students:
+        student["contacts"] = found.get(student["student_id"], [])
 
 
 @router.get("/lessons")

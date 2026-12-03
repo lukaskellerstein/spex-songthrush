@@ -2,7 +2,7 @@ from fastapi import FastAPI
 
 from app.adapters.email import FileEmailSender
 from app.adapters.sms import FileSmsSender
-from app.api import announcements, messages, preferences
+from app.api import announcements, messages, preferences, system
 from app.db.models import shared
 from app.domain.send import deliver_pending, writers
 from app.events import billing, families, lessons, offers, privacy, signin
@@ -33,7 +33,7 @@ def build(settings: Settings, db: Database, *, start_bus: bool = True, public_ke
             privacy.purge(session, settings.outbox_dir)
 
     jobs.append(Job("retention", forget, 3600))
-    routers = [preferences.router, announcements.router, messages.router]
+    routers = [preferences.router, announcements.router, messages.router, system.router]
     return create_app(
         settings, db, bus, routers, jobs=jobs, start_bus=start_bus, public_key=public_key
     )

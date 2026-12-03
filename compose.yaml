@@ -93,6 +93,22 @@ services:
       BACKUP_STATUS_FILE: /backup-status/status.json
     volumes: [keys:/keys:ro, clock:/clock, "${SONGTHRUSH_OUTBOX:-./outbox}:/outbox", "${SONGTHRUSH_BACKUPS:-./backups}/status:/backup-status:ro"]
 
+  backup:
+    build: { context: ., dockerfile: ops/backup/Dockerfile }
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      identity: { condition: service_healthy }
+      school: { condition: service_healthy }
+      billing: { condition: service_healthy }
+      messages: { condition: service_healthy }
+    environment:
+      BACKUP_DB_PASSWORD: ${BACKUP_DB_PASSWORD:-backup-local}
+      # Used by a restore only.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-songthrush-local}
+      TZ: Europe/Prague
+    volumes: ["${SONGTHRUSH_BACKUPS:-./backups}:/backups"]
+
   gateway:
     build: { context: ., dockerfile: gateway/Dockerfile }
     restart: unless-stopped

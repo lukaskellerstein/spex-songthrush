@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: school
+spec:
+  selector: { app: school }
+  ports: [{ port: 8000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: school
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: school }
+  template:
+    metadata:
+      labels: { app: school }
+    spec:
+      containers:
+        - name: school
+          image: songthrush/school
+          envFrom: [{ configMapRef: { name: songthrush } }]
+          env:
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: songthrush, key: SCHOOL_DB_PASSWORD } }
+            - { name: DATABASE_URL, value: "postgresql+psycopg://school:$(DB_PASSWORD)@postgres/school" }
+          ports: [{ containerPort: 8000 }]
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+          volumeMounts:
+            - { name: keys, mountPath: /keys, readOnly: true }
+            - { name: backups, mountPath: /journal, subPath: journal }
+      volumes:
+        - name: keys
+          persistentVolumeClaim: { claimName: keys }
+        - name: backups
+          persistentVolumeClaim: { claimName: backups }

@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: songthrush
+data:
+  NATS_URL: nats://nats:4222
+  PUBLIC_URL: https://songthrush.example.invalid
+  KEYS_DIR: /keys
+  JOURNAL_DIR: /journal
+  OUTBOX_DIR: /outbox
+  TZ: Europe/Prague

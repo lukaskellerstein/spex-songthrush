@@ -38,7 +38,7 @@ def outside_hours(
     ]
 
 
-def apply(session: Session, lessons: list[Lesson]) -> None:
+def apply(session: Session, lessons: list[Lesson], who: str = "system") -> None:
     timetable.lock(session)
     invoiced: list[Lesson] = []
     affected: set[uuid.UUID] = set()
@@ -54,7 +54,7 @@ def apply(session: Session, lessons: list[Lesson]) -> None:
             invoiced.append(lesson)
         else:
             removed.append(lesson.id)
-    cancellations.cancel(session, invoiced, "school")
+    cancellations.cancel(session, invoiced, "school", who)
     session.execute(delete(Participant).where(Participant.lesson_id.in_(removed)))
     session.execute(delete(Lesson).where(Lesson.id.in_(removed)))
     session.flush()
@@ -64,11 +64,13 @@ def apply(session: Session, lessons: list[Lesson]) -> None:
         timetable.publish_enrolment(session, enrolment)
 
 
-def apply_opening_hours(session: Session, building_id: uuid.UUID, weekday: int) -> None:
+def apply_opening_hours(
+    session: Session, building_id: uuid.UUID, weekday: int, who: str = "system"
+) -> None:
     row = session.scalar(
         select(OpeningHours).where(
             OpeningHours.building_id == building_id, OpeningHours.weekday == weekday
         )
     )
     window = (row.opens, row.closes) if row else None
-    apply(session, outside_hours(session, building_id, weekday, window))
+    apply(session, outside_hours(session, building_id, weekday, window), who)

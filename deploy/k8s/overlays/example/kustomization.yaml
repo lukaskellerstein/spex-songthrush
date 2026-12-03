@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: songthrush
+resources:
+  - ../../base
+  - secret.yaml
+images:
+  - { name: songthrush/identity, newName: registry.example.invalid/songthrush/identity, newTag: "1" }
+  - { name: songthrush/school, newName: registry.example.invalid/songthrush/school, newTag: "1" }
+  - { name: songthrush/billing, newName: registry.example.invalid/songthrush/billing, newTag: "1" }
+  - { name: songthrush/messages, newName: registry.example.invalid/songthrush/messages, newTag: "1" }
+  - { name: songthrush/gateway, newName: registry.example.invalid/songthrush/gateway, newTag: "1" }
+  - { name: songthrush/backup, newName: registry.example.invalid/songthrush/backup, newTag: "1" }

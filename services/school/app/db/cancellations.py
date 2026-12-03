@@ -45,19 +45,25 @@ def describe(session: Session, lesson: Lesson) -> dict[str, Any]:
     }
 
 
-def cancel(session: Session, lessons: list[Lesson], by: By) -> list[dict[str, Any]]:
-    """Cancels planned lessons and announces them in one event."""
+def cancel(
+    session: Session, lessons: list[Lesson], by: By, who: str = "system"
+) -> list[dict[str, Any]]:
+    """Cancels planned lessons and announces them in one event. `who` goes in the audit."""
     timetable.lock(session)
     state = f"cancelled_{by}"
     for lesson in lessons:
         if lesson.state != "planned":
             raise conflict("lesson_not_planned")
         lesson.state = state
+        before: dict[str, str | None] = {}
         for participant in session.scalars(
             select(Participant).where(Participant.lesson_id == lesson.id)
         ):
+            before[str(participant.id)] = participant.mark
             participant.active = False
             participant.mark = state
+        after = dict.fromkeys(before, state)
+        shared.record(session, who, "cancellation", lesson.id, before, after)
         makeup.follow_marks(session, lesson)
     session.flush()
     if not lessons:

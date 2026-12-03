@@ -1,0 +1,44 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: messages
+spec:
+  selector: { app: messages }
+  ports: [{ port: 8000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: messages
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: messages }
+  template:
+    metadata:
+      labels: { app: messages }
+    spec:
+      containers:
+        - name: messages
+          image: songthrush/messages
+          envFrom: [{ configMapRef: { name: songthrush } }]
+          env:
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: songthrush, key: MESSAGES_DB_PASSWORD } }
+            - { name: DATABASE_URL, value: "postgresql+psycopg://messages:$(DB_PASSWORD)@postgres/messages" }
+            - { name: BACKUP_STATUS_FILE, value: /backup-status/status.json }
+          ports: [{ containerPort: 8000 }]
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+          volumeMounts:
+            - { name: keys, mountPath: /keys, readOnly: true }
+            - { name: outbox, mountPath: /outbox }
+            - { name: backups, mountPath: /backup-status, subPath: status, readOnly: true }
+      volumes:
+        - name: keys
+          persistentVolumeClaim: { claimName: keys }
+        - name: outbox
+          persistentVolumeClaim: { claimName: outbox }
+        - name: backups
+          persistentVolumeClaim: { claimName: backups }

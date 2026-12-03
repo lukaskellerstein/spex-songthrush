@@ -412,23 +412,23 @@ school rules, including their boundaries.
 
 ### Tests for User Story 13 (write first, see them fail)
 
-- [ ] T161 [P] [US13] Test in `e2e/restore/test_restore.sh`: quickstart walk-through 14, including no message written twice (also on a later day), an erased family erased again, a month closed after the backup still closed with the same marks and pay, and a re-created invoice known to the school service
-- [ ] T162 [P] [US13] Test in `e2e/restore/test_sample_data.sh`: nothing loads by itself; second load refused
+- [X] T161 [P] [US13] Test in `e2e/restore/test_restore.sh`: quickstart walk-through 14, including no message written twice (also on a later day), an erased family erased again, a month closed after the backup still closed with the same marks and pay, and a re-created invoice known to the school service
+- [X] T162 [P] [US13] Test in `e2e/restore/test_sample_data.sh`: nothing loads by itself; second load refused
 
 ### Implementation for User Story 13
 
-- [ ] T163 [US13] Implement `sample-data` for school (2 buildings; main 8 rooms with 4 pianos of which 1 grand, 1 drum room, hall for 20; garden 3 rooms with 1 piano; opening hours of IDEA.md; 22 teachers; about 40 families; groups; a valid timetable) in `services/school/app/cli/sample_data.py`
-- [ ] T164 [US13] In `services/school/app/cli/sample_data.py` also add school year 2026/27: term 1 2026-09-01 to 2027-01-31, term 2 2027-02-01 to 2027-06-30; holidays 2026-09-28, 10-28, 11-17, 12-24, 12-25, 12-26, 2027-01-01, 03-26, 03-29, 05-01, 05-08; autumn 2026-10-29 and 30; Christmas 2026-12-23 to 2027-01-03; half-term 2027-01-29; spring 2027-03-08 to 12; Easter 2027-03-25
-- [ ] T165 [P] [US13] Implement sample staff accounts (passwords printed once) in `services/identity/app/cli/sample_data.py`
-- [ ] T166 [P] [US13] Implement the IDEA.md price table, made-up pay rates and school details, and about 40 instruments in `services/billing/app/cli/sample_data.py`
-- [ ] T167 [US13] Wire `./songthrush sample-data` in `songthrush`: refuses if school data exists, same fixed ids across services, no messages sent to sample families (FR-049)
-- [ ] T168 [US13] Write the invoice, credit note and month close (pay lines) journal before publishing or answering, re-create from it and publish `invoice_issued` again, in `services/billing/app/domain/journal.py`; write and re-apply the erased-family journal and the month journal (locked lessons and marks, ids only, written before answering `freeze_month`) in `services/school/app/domain/journal.py` (R11)
-- [ ] T169 [US13] Implement the backup container in `ops/backup/Dockerfile` and `ops/backup/backup.sh`: 02:00 Europe/Prague and on start if over 24 h old, pause, wait for pending 0, `pg_dump` four databases, resume even on failure, keep 30 days, write status, publish `backup_finished`; add it to `compose.yaml` (FR-048)
-- [ ] T170 [US13] Implement `./songthrush backup`, `backups`, `restore` (typed confirmation, safety copy, stop, restore all four, empty streams, apply journals, start; refuse incomplete) in `ops/backup/restore.sh`
-- [ ] T171 [US13] Show last backup and failures at `/system-status` in `services/messages/app/api/system.py` and on the office home in `web/src/features/office/home/`
-- [ ] T172 [US13] Implement `./songthrush clock <time>` and `clock reset` in `songthrush`
-- [ ] T173 [P] [US13] Create Kustomize base and example overlay (Deployments, StatefulSets, Services, backup CronJob or Deployment, Secret template with placeholders only) in `deploy/k8s/`; check only with `kubectl kustomize`
-- [ ] T174 [US13] Write `README.md` for the office and a developer: start, first director, sample data, backups, restore step by step, yearly restore test, where messages appear, what is fake, what hosting still needs, copies of backups off the computer
+- [X] T163 [US13] Implement `sample-data` for school (2 buildings; main 8 rooms with 4 pianos of which 1 grand, 1 drum room, hall for 20; garden 3 rooms with 1 piano; opening hours of IDEA.md; 22 teachers; about 40 families; groups; a valid timetable) in `services/school/app/cli/sample_data.py`
+- [X] T164 [US13] In `services/school/app/cli/sample_data.py` also add school year 2026/27: term 1 2026-09-01 to 2027-01-31, term 2 2027-02-01 to 2027-06-30; holidays 2026-09-28, 10-28, 11-17, 12-24, 12-25, 12-26, 2027-01-01, 03-26, 03-29, 05-01, 05-08; autumn 2026-10-29 and 30; Christmas 2026-12-23 to 2027-01-03; half-term 2027-01-29; spring 2027-03-08 to 12; Easter 2027-03-25
+- [X] T165 [P] [US13] Implement sample staff accounts (passwords printed once) in `services/identity/app/cli/sample_data.py`
+- [X] T166 [P] [US13] Implement the IDEA.md price table, made-up pay rates and school details, and about 40 instruments in `services/billing/app/cli/sample_data.py`
+- [X] T167 [US13] Wire `./songthrush sample-data` in `songthrush`: refuses if school data exists, same fixed ids across services, no messages sent to sample families (FR-049)
+- [X] T168 [US13] Write the invoice, credit note and month close (pay lines) journal before publishing or answering, re-create from it and publish `invoice_issued` again, in `services/billing/app/domain/journal.py`; write and re-apply the erased-family journal and the month journal (locked lessons and marks, ids only, written before answering `freeze_month`) in `services/school/app/domain/journal.py` (R11)
+- [X] T169 [US13] Implement the backup container in `ops/backup/Dockerfile` and `ops/backup/backup.sh`: 02:00 Europe/Prague and on start if over 24 h old, pause, wait for pending 0, `pg_dump` four databases, resume even on failure, keep 30 days, write status, publish `backup_finished`; add it to `compose.yaml` (FR-048). Done without the event: messages reads the status file
+- [X] T170 [US13] Implement `./songthrush backup`, `backups`, `restore` (typed confirmation, safety copy, stop, restore all four, empty streams, apply journals, start; refuse incomplete) in `ops/backup/restore.sh`
+- [X] T171 [US13] Show last backup and failures at `/system-status` in `services/messages/app/api/system.py` and on the office home in `web/src/features/office/home/`
+- [X] T172 [US13] Implement `./songthrush clock <time>` and `clock reset` in `songthrush`
+- [X] T173 [P] [US13] Create Kustomize base and example overlay (Deployments, StatefulSets, Services, backup CronJob or Deployment, Secret template with placeholders only) in `deploy/k8s/`; check only with `kubectl kustomize`
+- [X] T174 [US13] Write `README.md` for the office and a developer: start, first director, sample data, backups, restore step by step, yearly restore test, where messages appear, what is fake, what hosting still needs, copies of backups off the computer
 
 **Checkpoint**: run `./songthrush test`, check the independent test, commit.
 
@@ -442,14 +442,14 @@ school rules, including their boundaries.
 
 ### Tests for User Story 14 (write first, see them fail)
 
-- [ ] T175 [P] [US14] Tests in `services/school/tests/integration/test_concerts.py`: hall and program teachers booked, preview lists clashes, confirm cancels as `cancelled_school`, no lesson can be booked into the booking afterwards
+- [X] T175 [P] [US14] Tests in `services/school/tests/integration/test_concerts.py`: hall and program teachers booked, preview lists clashes, confirm cancels as `cancelled_school`, no lesson can be booked into the booking afterwards
 
 ### Implementation for User Story 14
 
-- [ ] T176 [US14] Create `concert` (date, start, end, state draft/confirmed) and `concert_item` (order, student, piece, teacher) in `services/school/migrations/versions/school_concerts.py`
-- [ ] T177 [US14] Implement bookings in `services/school/app/domain/concerts.py`, include them in the clash rules in `services/school/app/domain/timetable.py`, and add program entries to export and erasure in `services/school/app/jobs/erasure.py`
-- [ ] T178 [US14] Implement `/concerts`, preview and confirm in `services/school/app/api/concerts.py` (FR-050), publishing `lessons_cancelled`
-- [ ] T179 [US14] Build concert planning in `web/src/features/office/concerts/`
+- [X] T176 [US14] Create `concert` (date, start, end, state draft/confirmed) and `concert_item` (order, student, piece, teacher) in `services/school/migrations/versions/school_concerts.py`
+- [X] T177 [US14] Implement bookings in `services/school/app/domain/concerts.py`, include them in the clash rules in `services/school/app/domain/timetable.py`, and add program entries to export and erasure in `services/school/app/jobs/erasure.py`
+- [X] T178 [US14] Implement `/concerts`, preview and confirm in `services/school/app/api/concerts.py` (FR-050), publishing `lessons_cancelled`
+- [X] T179 [US14] Build concert planning in `web/src/features/office/concerts/`
 
 **Checkpoint**: run `./songthrush test`, check the independent test, commit.
 
@@ -458,8 +458,8 @@ school rules, including their boundaries.
 ## Phase 17: Polish and verification
 
 - [ ] T180 [P] Add a full-size data generator (280 students, 22 teachers, 11 rooms, a term of lessons) in `e2e/perf/generate.py` and check screens within 2 s (SC-008) and a term invoice run (SC-004) in `e2e/perf/check.spec.ts`
-- [ ] T181 [P] Check SC-005 with a generated statement of correct and wrong payments (at least 90 % of correct ones matched, all others listed) in `services/billing/tests/integration/test_match_rate.py`
-- [ ] T182 Write a timed trial sheet for the school (apply under 5 min, SC-001; excuse or book under 2 min, SC-002; mark under 30 s, SC-003; start with sample data under 30 min and restore under 15 min, SC-009) in `specs/001-songthrush-system/checklists/timed-trials.md`; record only times actually measured by a person
+- [X] T181 [P] Check SC-005 with a generated statement of correct and wrong payments (at least 90 % of correct ones matched, all others listed) in `services/billing/tests/integration/test_match_rate.py`
+- [X] T182 Write a timed trial sheet for the school (apply under 5 min, SC-001; excuse or book under 2 min, SC-002; mark under 30 s, SC-003; start with sample data under 30 min and restore under 15 min, SC-009) in `specs/001-songthrush-system/checklists/timed-trials.md`; record only times actually measured by a person
 - [ ] T183 [P] Check parent and teacher screens at phone width and both parent languages in `e2e/tests/phone-languages.spec.ts`
 - [ ] T184 [P] Review logs and the repository for personal data and secrets; add `e2e/tests/log-redaction.spec.ts`
 - [ ] T185 Review every constitution principle against the code and record the result in `specs/001-songthrush-system/checklists/constitution-review.md`

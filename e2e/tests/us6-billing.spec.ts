@@ -4,6 +4,7 @@ import { DIRECTOR, section, signIn, signOut, written } from "./helpers";
 import { asOffice, asParent, call, family, smallSchool } from "./school";
 
 test("invoice, statement file, card payment", async ({ page }) => {
+  page.on("dialog", (dialog) => dialog.accept());
   await asOffice(page);
   const school = await smallSchool(page);
   const bank = await family(page);

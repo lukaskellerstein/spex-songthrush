@@ -4,6 +4,30 @@ import { LessonTable, useWeek, WeekPicker, type Lesson } from "../../../componen
 import { Section } from "../../../components/ui";
 import { Marking } from "../marking/Marking";
 
+/** Parents of the students taught in the week shown. */
+function Contacts({ lessons }: { lessons: Lesson[] }) {
+  const { t } = useTranslation();
+  const students = [...new Map(lessons.flatMap((l) => l.students).map((s) => [s.student_id, s])).values()];
+  if (!students.length) return null;
+  return (
+    <Section title={t("lessons.contacts")}>
+      <ul>
+        {students.map((s) => (
+          <li key={s.student_id}>
+            <strong>{s.name}</strong>
+            {s.contacts?.map((c) => (
+              <div key={c.email}>
+                {c.name}, <a href={`mailto:${c.email}`}>{c.email}</a>
+                {c.phone && <>, <a href={`tel:${c.phone}`}>{c.phone}</a></>}
+              </div>
+            ))}
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
 export function MyLessons() {
   const { t } = useTranslation();
   const week = useWeek();
@@ -17,6 +41,7 @@ export function MyLessons() {
           <button type="button" onClick={() => { setOpen(l); window.scrollTo(0, 0); }}>{t("marking.mark")}</button>
         )]]} />
       </Section>
+      <Contacts lessons={week.lessons.data ?? []} />
     </>
   );
 }

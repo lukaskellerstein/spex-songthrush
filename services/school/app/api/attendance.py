@@ -61,7 +61,7 @@ def mark(
     )
     before = {str(p.id): p.mark for p in participants.values()}
     if lesson.state == "planned" and cancelling:
-        cancellations.cancel(session, [lesson], "teacher")
+        cancellations.cancel(session, [lesson], "teacher", identity.account_id)
     elif lesson.state == "cancelled_teacher" and not cancelling:
         # Marked as cancelled by mistake: the time must still be free.
         lesson.state = "planned"

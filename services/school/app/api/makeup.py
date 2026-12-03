@@ -18,6 +18,7 @@ from app.db.models import (
     Participant,
     Student,
     Term,
+    shared,
 )
 from app.domain import makeup as rights
 from common import clock
@@ -159,4 +160,6 @@ def book(body: BookingIn, session: Tx, identity: Identity = Depends(parent)) -> 
 def cancel(ident: uuid.UUID, session: Tx, identity: Identity = Depends(parent)) -> dict[str, str]:
     booking = get_or_404(session, MakeupBooking, ident)
     _own_student(session, booking.student_id, identity)
-    return {"state": makeup.cancel_by_parent(session, booking)}
+    state = makeup.cancel_by_parent(session, booking)
+    shared.record(session, identity.account_id, "makeup_cancel", booking.id, None, {"state": state})
+    return {"state": state}

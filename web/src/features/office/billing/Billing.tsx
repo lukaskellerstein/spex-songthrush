@@ -33,7 +33,7 @@ function Run() {
             [t("billing.charged"), (i) => `${i.charged} Kč`],
             [t("billing.credit"), (i) => `${i.credit} Kč`],
           ]} />
-          {preview.data.invoices.length > 0 && <button type="button" disabled={send.isPending} onClick={() => send.mutate()}>{t("billing.send")}</button>}
+          {preview.data.invoices.length > 0 && <button type="button" disabled={send.isPending} onClick={() => window.confirm(t("billing.reallySend", { count: preview.data.invoices.length })) && send.mutate()}>{t("billing.send")}</button>}
         </>
       )}
       {send.data && <p role="status">{t("billing.sent", { count: send.data.numbers.length })}</p>}
@@ -57,13 +57,13 @@ function Correct({ invoice, close }: { invoice: Invoice; close: () => void }) {
         { name: "enrolment_id", label: t("billing.enrolment"), type: "select", options: courses, required: false },
         { name: "amount", label: t("prices.amount"), type: "number", required: false },
         { name: "reason", label: t("billing.reason") },
-      ]} submit={t("billing.creditNote")} onSubmit={(v) => note.mutate(v)} error={note.error} />
+      ]} submit={t("billing.creditNote")} onSubmit={(v) => { if (window.confirm(t("billing.reallyCorrect", { number: invoice.number }))) note.mutate(v); }} error={note.error} />
       <p>{t("billing.familyCredit", { amount: credit.data?.balance ?? 0 })}</p>
       {(credit.data?.balance ?? 0) > 0 && (
         <Form fields={[
           { name: "amount", label: t("prices.amount"), type: "number" },
           { name: "note", label: t("billing.note") },
-        ]} submit={t("billing.repay")} onSubmit={(v) => repay.mutate(v)} error={repay.error} />
+        ]} submit={t("billing.repay")} onSubmit={(v) => { if (window.confirm(t("billing.reallyRepay", { amount: v.amount }))) repay.mutate(v); }} error={repay.error} />
       )}
       <button type="button" className="secondary" onClick={close}>{t("common.cancel")}</button>
     </Section>
@@ -102,7 +102,7 @@ function Statements() {
             <div className="fields">
               <input aria-label={t("billing.invoiceNumber")} placeholder={t("billing.invoiceNumber")} value={invoice[r.id] ?? ""} onChange={(e) => setInvoice({ ...invoice, [r.id]: e.target.value })} />
               <input aria-label={t("billing.note")} placeholder={t("billing.note")} value={note[r.id] ?? ""} onChange={(e) => setNote({ ...note, [r.id]: e.target.value })} />
-              {["assign", "repaid", "dismiss"].map((action) => <button type="button" className="link" key={action} onClick={() => resolve.mutate({ id: r.id, action })}>{t(`billing.${action}`)}</button>)}
+              {["assign", "repaid", "dismiss"].map((action) => <button type="button" className="link" key={action} onClick={() => window.confirm(t("billing.reallyResolve", { action: t(`billing.${action}`) })) && resolve.mutate({ id: r.id, action })}>{t(`billing.${action}`)}</button>)}
             </div>
           )],
         ]} />

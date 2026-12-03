@@ -43,7 +43,8 @@
   "leaving": "Leaving",
   "instruments": "Instruments",
   "months": "Month closing",
-  "overview": "Overview"
+  "overview": "Overview",
+  "concerts": "Concerts"
  },
  "signIn": {
   "parents": "Parents",
@@ -147,7 +148,8 @@
   "markRepaid": "Deposit repaid",
   "set_available": "Available",
   "set_repair": "To repair",
-  "set_retired": "Retire"
+  "set_retired": "Retire",
+  "reallyRepaid": "The deposit of {{amount}} CZK has been repaid? It cannot be undone."
  },
  "families": {
   "new": "New family",
@@ -264,7 +266,11 @@
   "lessons_unmarked": "Some lessons are not marked:",
   "month_already_closed": "The month is already closed.",
   "rate_missing": "A teacher has no pay rate",
-  "month_locked": "A closed month cannot be changed."
+  "month_locked": "A closed month cannot be changed.",
+  "no_hall": "No room is marked as the hall.",
+  "concert_confirmed": "The concert is already confirmed.",
+  "concert_clash": "Another concert is in the hall then.",
+  "lessons_affected": "The concert clashes with lessons."
  },
  "timetable": {
   "previousWeek": "Previous week",
@@ -450,7 +456,11 @@
   "howToPay": "Pay by bank transfer with the variable symbol shown, or by card (here a test only).",
   "payByCard": "Pay by card",
   "rent": "Rent",
-  "deposit": "Deposit"
+  "deposit": "Deposit",
+  "reallySend": "Issue and send the invoices ({{count}})? A sent invoice cannot be changed or deleted.",
+  "reallyCorrect": "Issue a credit note for invoice {{number}}? It cannot be undone.",
+  "reallyRepay": "Record {{amount}} CZK paid back to the family? It cannot be undone.",
+  "reallyResolve": "Settle this statement row ({{action}})? It cannot be undone."
  },
  "invoiceStates": {
   "issued": "to pay",
@@ -505,5 +515,33 @@
   "totalOwed": "Total owed: {{amount}} CZK",
   "invoice": "Invoice",
   "due": "Due"
+ },
+ "system": {
+  "lastBackup": "Last backup: {{when}}.",
+  "noBackup": "There is no backup yet.",
+  "failed": "The last backup attempt failed.",
+  "overdue": "The backup is more than a day old.",
+  "stuck": "Work is more than a day behind:",
+  "silent": "A part of the system is not answering:"
+ },
+ "concerts": {
+  "plan": "New concert",
+  "piece": "Piece",
+  "addItem": "Add to program",
+  "takeOut": "Remove",
+  "day": "Date",
+  "start": "Start",
+  "end": "End",
+  "save": "Save concert",
+  "list": "Concerts",
+  "program": "Program",
+  "draft": "draft",
+  "confirmed": "confirmed",
+  "confirm": "Confirm",
+  "delete": "Delete",
+  "reallyConfirm": "Confirm the concert? Lessons cancelled: {{count}}"
+ },
+ "lessons": {
+  "contacts": "Parents' contacts"
  }
 }

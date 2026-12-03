@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy import select, text
 
 from app.db.models import Lesson, MonthLock, Participant, Teacher
+from app.domain import journal
 from app.domain.locks import COUNTED
 from common import clock
 from common.db import Database
@@ -52,7 +53,9 @@ def freezer(db: Database):
             if unmarked:
                 return {"unmarked": list(unmarked.values())}
             lessons = list(counted.values())
-            session.add(MonthLock(month=month, locked_at=clock.now(), lessons=lessons))
+            lock = MonthLock(month=month, locked_at=clock.now(), lessons=lessons)
+            session.add(lock)
+            journal.month(session, lock)
             return {"lessons": lessons}
 
     return freeze_month

@@ -61,7 +61,7 @@ export function Instruments() {
           ["", (r) => (
             <>
               {!r.returned_on && ["good", "damaged"].map((condition) => <button type="button" className="link" key={condition} onClick={() => window.confirm(t("instruments.reallyReturn")) && back.mutate({ id: r.id, condition })}>{t(`instruments.return_${condition}`)}</button>)}
-              {r.deposit_to_repay > 0 && <button type="button" className="link" onClick={() => repaid.mutate(r.id)}>{t("instruments.markRepaid")}</button>}
+              {r.deposit_to_repay > 0 && <button type="button" className="link" onClick={() => window.confirm(t("instruments.reallyRepaid", { amount: r.deposit_to_repay })) && repaid.mutate(r.id)}>{t("instruments.markRepaid")}</button>}
             </>
           )],
         ]} />

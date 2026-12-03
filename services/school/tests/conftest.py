@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.db.models import Base
+from app.domain import journal
 from app.main import build
 from common import testing
 from common.config import load_settings
@@ -32,3 +33,9 @@ def client(app):
 @pytest.fixture
 def office():
     return testing.headers("office")
+
+
+@pytest.fixture(autouse=True)
+def journal_dir(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "DIRECTORY", str(tmp_path))
+    return tmp_path

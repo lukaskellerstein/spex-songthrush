@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import CreditNote, EnrolmentCopy, Invoice, InvoiceLine, shared
-from app.domain import accounts, invoicing
+from app.domain import accounts, invoicing, journal
 from common import clock
 from common.web import conflict
 
@@ -75,6 +75,7 @@ def credit_note(
     accounts.credit(session, invoice.family_id, extra, "correction", number, f"note:{note.id}")
     accounts.settle_state(session, invoice)
     accounts.refresh_block(session, invoice.family_id)
+    journal.credit_note(session, note, invoice.family_id)
     shared.record(session, who, "credit_note", note.id, None, {"number": number, "amount": amount})
     return note
 

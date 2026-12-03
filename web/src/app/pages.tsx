@@ -1,6 +1,7 @@
 import { Apply } from "../features/apply/Apply";
 import { Accounts } from "../features/auth/Accounts";
 import { Applications } from "../features/office/applications/Applications";
+import { Concerts } from "../features/office/concerts/Concerts";
 import { Overview } from "../features/director/overview/Overview";
 import { Months } from "../features/office/months/Months";
 import { Instruments } from "../features/office/instruments/Instruments";
@@ -43,6 +44,7 @@ export const pages: Page[] = [
   { path: "/privacy", label: "nav.privacy", roles: ["parent"], element: (me) => <Privacy me={me} /> },
   { path: "/leaving", label: "nav.leaving", roles: OFFICE, element: () => <Leaving /> },
   { path: "/instruments", label: "nav.instruments", roles: OFFICE, element: () => <Instruments /> },
+  { path: "/concerts", label: "nav.concerts", roles: OFFICE, element: () => <Concerts /> },
   { path: "/overview", label: "nav.overview", roles: OFFICE, element: () => <Overview /> },
   { path: "/months", label: "nav.months", roles: OFFICE, element: () => <Months /> },
   { path: "/timetable", label: "nav.timetable", roles: OFFICE, element: () => <Timetable /> },

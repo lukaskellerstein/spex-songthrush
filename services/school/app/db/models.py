@@ -390,3 +390,33 @@ class MonthLock(Base):
     locked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # What was counted, ids and numbers only, so that asking again gives the same.
     lessons: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+
+
+class Concert(Base):
+    """A concert evening in the hall (FR-050). Booked once confirmed."""
+
+    __tablename__ = "concert"
+    __table_args__ = (
+        CheckConstraint("state IN ('draft', 'confirmed')", name="state"),
+        CheckConstraint("starts < ends", name="order"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    day: Mapped[date] = mapped_column(index=True)
+    starts: Mapped[time]
+    ends: Mapped[time]
+    room_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("room.id"))
+    state: Mapped[str] = mapped_column(String, default="draft")
+
+
+class ConcertItem(Base):
+    __tablename__ = "concert_item"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    concert_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("concert.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int]
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"), index=True)
+    piece: Mapped[str] = mapped_column(String)
+    teacher_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("teacher.id"))

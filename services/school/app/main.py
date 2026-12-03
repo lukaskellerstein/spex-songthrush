@@ -8,6 +8,7 @@ from app.api import (
     applications,
     attendance,
     cancellations,
+    concerts,
     continuation,
     families,
     lessons,
@@ -22,7 +23,7 @@ from app.db import applications as joining
 from app.db import continuation as continuations
 from app.db import makeup as makeups
 from app.db.models import shared
-from app.domain import locks
+from app.domain import journal, locks
 from app.events import applications as application_events
 from app.events import audience, blocks, freeze, invoiced
 from app.jobs import erasure
@@ -48,6 +49,7 @@ def build(settings: Settings, db: Database, *, start_bus: bool = True, public_ke
         continuation.router,
         privacy.router,
         reports.router,
+        concerts.router,
     ]
     bus.on("identity.application_email_confirmed")(application_events.email_confirmed)
 
@@ -93,4 +95,5 @@ def build(settings: Settings, db: Database, *, start_bus: bool = True, public_ke
 
 
 _settings = load_settings("school")
+journal.DIRECTORY = f"{_settings.journal_dir}/school"
 app = build(_settings, Database(_settings.database_url))

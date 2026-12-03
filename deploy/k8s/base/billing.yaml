@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: billing
+spec:
+  selector: { app: billing }
+  ports: [{ port: 8000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: billing
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: billing }
+  template:
+    metadata:
+      labels: { app: billing }
+    spec:
+      containers:
+        - name: billing
+          image: songthrush/billing
+          envFrom: [{ configMapRef: { name: songthrush } }]
+          env:
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: songthrush, key: BILLING_DB_PASSWORD } }
+            - { name: DATABASE_URL, value: "postgresql+psycopg://billing:$(DB_PASSWORD)@postgres/billing" }
+          ports: [{ containerPort: 8000 }]
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+          volumeMounts:
+            - { name: keys, mountPath: /keys, readOnly: true }
+            - { name: backups, mountPath: /journal, subPath: journal }
+      volumes:
+        - name: keys
+          persistentVolumeClaim: { claimName: keys }
+        - name: backups
+          persistentVolumeClaim: { claimName: backups }

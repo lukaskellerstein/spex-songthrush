@@ -1,0 +1,50 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity
+spec:
+  selector: { app: identity }
+  ports: [{ port: 8000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: identity }
+  template:
+    metadata:
+      labels: { app: identity }
+    spec:
+      initContainers:
+        - name: keys
+          image: songthrush/identity
+          command: ["python", "-m", "app.cli.keys"]
+          env:
+            - { name: KEYS_DIR, value: /keys }
+            - { name: PRIVATE_KEYS_DIR, value: /keys-private }
+          volumeMounts:
+            - { name: keys, mountPath: /keys }
+            - { name: keys-private, mountPath: /keys-private }
+      containers:
+        - name: identity
+          image: songthrush/identity
+          envFrom: [{ configMapRef: { name: songthrush } }]
+          env:
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: songthrush, key: IDENTITY_DB_PASSWORD } }
+            - { name: DATABASE_URL, value: "postgresql+psycopg://identity:$(DB_PASSWORD)@postgres/identity" }
+          ports: [{ containerPort: 8000 }]
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+          volumeMounts:
+            - { name: keys, mountPath: /keys, readOnly: true }
+            - { name: keys-private, mountPath: /keys-private, readOnly: true }
+      volumes:
+        - name: keys
+          persistentVolumeClaim: { claimName: keys }
+        - name: keys-private
+          persistentVolumeClaim: { claimName: keys-private }

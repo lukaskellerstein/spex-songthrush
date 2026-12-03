@@ -45,15 +45,17 @@ class HoursPreview(BaseModel):
     closes: time | None = None
 
 
-def answer(session: Tx, lessons: list[Lesson], by: cancellations.By, confirm: bool) -> dict:
+def answer(
+    session: Tx, lessons: list[Lesson], by: cancellations.By, confirm: bool, who: str
+) -> dict:
     if confirm:
-        return {"cancelled": True, "lessons": cancellations.cancel(session, lessons, by)}
+        return {"cancelled": True, "lessons": cancellations.cancel(session, lessons, by, who)}
     return {"cancelled": False, "lessons": [cancellations.describe(session, x) for x in lessons]}
 
 
 @router.post("/teachers/{ident}/cancel-days")
 def cancel_days(
-    ident: uuid.UUID, body: Days, session: Tx, _: Identity = Depends(office)
+    ident: uuid.UUID, body: Days, session: Tx, identity: Identity = Depends(office)
 ) -> dict[str, Any]:
     get_or_404(session, Teacher, ident)
     query = (
@@ -61,13 +63,16 @@ def cancel_days(
         .where(Lesson.teacher_id == ident, Lesson.day.in_(body.days), Lesson.state == "planned")
         .order_by(Lesson.starts_at)
     )
-    return answer(session, list(session.scalars(query)), "teacher", body.confirm)
+    lessons = list(session.scalars(query))
+    return answer(session, lessons, "teacher", body.confirm, identity.account_id)
 
 
 @router.post("/lessons/cancel")
-def cancel_by_school(body: Chosen, session: Tx, _: Identity = Depends(office)) -> dict[str, Any]:
+def cancel_by_school(
+    body: Chosen, session: Tx, identity: Identity = Depends(office)
+) -> dict[str, Any]:
     lessons = [get_or_404(session, Lesson, i) for i in body.lesson_ids]
-    return answer(session, lessons, "school", body.confirm)
+    return answer(session, lessons, "school", body.confirm, identity.account_id)
 
 
 @router.post("/lessons/{ident}/move")

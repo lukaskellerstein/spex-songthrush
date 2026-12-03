@@ -27,7 +27,7 @@ from app.db.models import (
     TermCopy,
     shared,
 )
-from app.domain import accounts, charges, credit, rentals
+from app.domain import accounts, charges, credit, journal, rentals
 from common import clock, events
 from common.db import Database
 from common.web import conflict
@@ -249,19 +249,17 @@ def issue(session: Session, term: TermCopy, family_id: uuid.UUID, who: str) -> I
     session.flush()
     if total == 0:
         invoice.state = "paid"
-    events.publish(
-        session,
-        shared,
-        "invoice_issued",
-        {
-            "number": number,
-            "family_id": family_id,
-            "enrolment_ids": [x["enrolment_id"] for x in found.lines if "enrolment_id" in x],
-            "total": total,
-            "due_on": invoice.due_on,
-            "variable_symbol": symbol(number),
-        },
-    )
+    announced = {
+        "number": number,
+        "family_id": family_id,
+        "enrolment_ids": [x["enrolment_id"] for x in found.lines if "enrolment_id" in x],
+        "total": total,
+        "due_on": invoice.due_on,
+        "variable_symbol": symbol(number),
+    }
+    # Written down before anything can announce it (R11).
+    journal.invoice(session, invoice, announced)
+    events.publish(session, shared, "invoice_issued", announced)
     shared.record(session, who, "invoice", invoice.id, None, {"number": number, "total": total})
     return invoice
 

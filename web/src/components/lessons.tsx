@@ -4,7 +4,7 @@ import { api } from "../api/client";
 import { useGet } from "../api/hooks";
 import { ErrorText, Table, type Column } from "./ui";
 
-export type LessonStudent = { participant_id: string; student_id: string; name: string; mark: string | null; note: string; excused: boolean };
+export type LessonStudent = { contacts?: { name: string; email: string; phone: string }[]; participant_id: string; student_id: string; name: string; mark: string | null; note: string; excused: boolean };
 export type Lesson = {
   id: string; kind: string; state: string; day: string; start: string; starts_at: string; minutes: number;
   course_cs: string; course_en: string; teacher_id: string; teacher: string; room_id: string; room: string; building: string;

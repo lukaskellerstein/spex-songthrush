@@ -26,7 +26,9 @@ Streams keep messages at most 30 days; `signin_link_requested` has its own strea
 | billing | `invoice_issued` (number, family, enrolment ids) | messages, school |
 | billing | `payment_reminder_due` | messages |
 | billing | `family_block_changed` (family, blocked) | school |
-| ops | `backup_finished` (ok, at, error) | messages |
+
+The backup container sends no event: it writes `status/status.json` (ok, at, last_ok, error)
+beside the copies, and messages reads it for `/system-status`.
 
 ## Request and reply
 
