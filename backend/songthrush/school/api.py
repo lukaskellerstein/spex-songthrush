@@ -1,25 +1,23 @@
 """The school setup: buildings and rooms, school years, instruments and group courses."""
 
 from datetime import date
-from typing import Annotated, Any, Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field, StringConstraints, model_validator
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from songthrush.common import auth
 from songthrush.common.db import Base, get_db
+from songthrush.common.fields import Clock, Name
 from songthrush.school import calendar
 from songthrush.school.models import Building, GroupCourse, Instrument, Room, SchoolYear
 
 LENGTHS = (30, 45, 60)  # of an individual lesson, in minutes
 
 router = APIRouter(prefix="/api/school", dependencies=[Depends(auth.require("office"))])
-
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
-Clock = Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
 
 
 class Hours(BaseModel):

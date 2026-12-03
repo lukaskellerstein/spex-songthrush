@@ -46,11 +46,24 @@ describe('A8 each role sees only its own screens', () => {
   const menus: [Role, string[]][] = [
     [
       'director',
-      ['Přehled', 'Účty kanceláře', 'Účty učitelů', 'Budovy a učebny', 'Školní roky', 'Kurzy', 'Ceník'],
+      [
+        'Přehled',
+        'Účty kanceláře',
+        'Účty učitelů',
+        'Rodiny',
+        'Učitelé',
+        'Budovy a učebny',
+        'Školní roky',
+        'Kurzy',
+        'Ceník',
+      ],
     ],
-    ['office', ['Přehled', 'Účty učitelů', 'Budovy a učebny', 'Školní roky', 'Kurzy']],
-    ['teacher', ['Přehled']],
-    ['parent', ['Přehled']],
+    [
+      'office',
+      ['Přehled', 'Účty učitelů', 'Rodiny', 'Učitelé', 'Budovy a učebny', 'Školní roky', 'Kurzy'],
+    ],
+    ['teacher', ['Přehled', 'Moje hodiny']],
+    ['parent', ['Přehled', 'Naše rodina']],
   ]
 
   it.each(menus)('a8 menu of the %s', async (role, expected) => {

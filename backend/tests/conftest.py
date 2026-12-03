@@ -39,9 +39,9 @@ class World:
     def db(self, service="identity"):
         return self.app(service).state.sessions.begin()
 
-    def deliver(self, *targets):
-        """Carry identity's saved events to the subscribers, as the bus does."""
-        with self.db() as db:
+    def deliver(self, *targets, source="identity"):
+        """Carry one service's saved events to the subscribers, as the bus does."""
+        with self.db(source) as db:
             pending = list(db.scalars(select(OutboxEvent).order_by(OutboxEvent.created_at)))
             for event in pending:
                 db.delete(event)

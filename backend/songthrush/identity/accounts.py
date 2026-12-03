@@ -2,14 +2,19 @@
 
 import hashlib
 import hmac
+import logging
 import secrets
 import uuid
+from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from songthrush.common import auth, clock, events
+from songthrush.common.fields import ACCOUNT_SAVED
 from songthrush.identity.models import Account, LoginLink
+
+log = logging.getLogger("songthrush.identity")
 
 PASSWORD_MIN = 10
 LINK_SECONDS = 15 * 60
@@ -47,11 +52,18 @@ def find_by_email(db: Session, email: str) -> Account | None:
     return db.scalar(select(Account).where(Account.email == normalise_email(email)))
 
 
-def _create(db: Session, email: str, name: str, role: str, password: str | None) -> Account:
+def _create(
+    db: Session,
+    email: str,
+    name: str,
+    role: str,
+    password: str | None,
+    account_id: str | None = None,
+) -> Account:
     if find_by_email(db, email):
         raise AccountError("email_taken")
     account = Account(
-        id=str(uuid.uuid4()),
+        id=account_id or str(uuid.uuid4()),
         email=normalise_email(email),
         name=name.strip(),
         role=role,
@@ -68,13 +80,20 @@ def _check_password(password: str) -> None:
         raise AccountError("password_too_short")
 
 
+def _tell(db: Session, account: Account) -> None:
+    """Let the other services know about a staff account."""
+    data = {key: getattr(account, key) for key in ("id", "email", "name", "role", "active")}
+    events.publish(db, ACCOUNT_SAVED, data)
+
+
 def create_staff(db: Session, email: str, name: str, role: str, password: str) -> Account:
     _check_password(password)
-    return _create(db, email, name, role, password)
+    account = _create(db, email, name, role, password)
+    _tell(db, account)
+    return account
 
 
 def create_parent(db: Session, email: str, name: str) -> Account:
-    """The first application (006) makes parent accounts with this."""
     return _create(db, email, name, "parent", None)
 
 
@@ -94,6 +113,25 @@ def set_password(db: Session, account: Account, password: str) -> None:
 def close(db: Session, account: Account) -> None:
     account.active = False
     end_sessions(db, account)
+    if account.role != "parent":
+        _tell(db, account)
+
+
+def on_account_requested(db: Session, event_id: str, data: dict[str, Any]) -> None:
+    """School keeps a family or a teacher: make its account (no password), or change it."""
+    role, email, name = data["role"], normalise_email(data["email"]), data["name"].strip()
+    account = db.get(Account, data["account_id"])
+    other = find_by_email(db, email)
+    if role not in ("parent", "teacher") or (other and other is not account):
+        log.warning("no %s account for event %s: refused or email taken", role, event_id)
+    elif account is None:
+        _create(db, email, name, role, None, account_id=data["account_id"])
+    elif account.role == role:
+        if account.email != email:
+            # Whoever reads the old mailbox must not stay signed in.
+            db.execute(delete(LoginLink).where(LoginLink.account_id == account.id))
+            end_sessions(db, account)
+        account.email, account.name = email, name
 
 
 def set_up_director(db: Session, email: str, name: str | None, password: str) -> str:
@@ -107,6 +145,7 @@ def set_up_director(db: Session, email: str, name: str | None, password: str) ->
     set_password(db, director, password)
     if name:
         director.name = name.strip()
+        _tell(db, director)
     return "reset"
 
 

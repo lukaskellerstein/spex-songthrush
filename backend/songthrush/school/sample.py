@@ -1,4 +1,4 @@
-"""Made-up school setup. Adds what is missing; never changes what is there."""
+"""Made-up setup, teachers and families. Adds what is missing; never changes what is there."""
 
 from datetime import date
 from typing import Any
@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from songthrush.school import sample_people
 from songthrush.school.models import Building, GroupCourse, Instrument, Room, SchoolYear
 
 
@@ -112,3 +113,6 @@ def load(db: Session) -> None:
                 breaks=[{"name": n, "start": s, "end": e} for n, s, e in BREAKS],
             )
         )
+
+    db.flush()
+    sample_people.load(db)

@@ -1,22 +1,18 @@
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from songthrush.common import auth
 from songthrush.common.db import get_db
+from songthrush.common.fields import Email, Name
 from songthrush.identity import accounts
 from songthrush.identity.models import Account
 
 router = APIRouter(prefix="/api/identity")
 
-Email = Annotated[
-    str,
-    StringConstraints(strip_whitespace=True, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$"),
-]
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Password = Annotated[str, Field(max_length=200)]
 
 
