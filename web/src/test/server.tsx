@@ -30,7 +30,8 @@ export function fakeApi(user: Me | null, routes: Record<string, Answer | (() => 
     const call = {
       method: init.method ?? "GET",
       path: url.replace(/^\/api/, ""),
-      body: init.body ? JSON.parse(init.body as string) : undefined,
+      // A file is kept as it is sent.
+      body: typeof init.body === "string" ? JSON.parse(init.body) : (init.body ?? undefined),
       headers: init.headers as Record<string, string>,
     };
     calls.push(call);

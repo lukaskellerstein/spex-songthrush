@@ -15,6 +15,18 @@ export function formatMomentDate(moment: string, language: "cs" | "en"): string 
   return formatDate(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Prague" }).format(new Date(moment)), language);
 }
 
+/**
+ * "7 800 Kč" or "7,699.50 CZK" from whole crowns (7800) or an exact amount ("7699.50"),
+ * without ever turning it into a floating-point number.
+ */
+export function formatMoney(amount: number | string, language: "cs" | "en"): string {
+  const [whole, cents = ""] = String(amount).split(".");
+  const sign = whole.startsWith("-") ? "−" : "";
+  const grouped = whole.replace("-", "").replace(/\B(?=(\d{3})+$)/g, language === "cs" ? "\u00a0" : ",");
+  const fraction = /[1-9]/.test(cents) ? `${language === "cs" ? "," : "."}${cents}` : "";
+  return `${sign}${grouped}${fraction}\u00a0${language === "cs" ? "Kč" : "CZK"}`;
+}
+
 /** Today on the school's wall clock, as "YYYY-MM-DD". */
 export function today(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Prague" }).format(new Date());

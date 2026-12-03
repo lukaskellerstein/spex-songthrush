@@ -55,15 +55,15 @@ Docker build context is the repository root so services can install `libs/common
 | identity.signin_link_requested | email, name, language, url, expires_at | messages |
 | school.family_changed | family_id, name, parent_name, email, phone, language, address, status(active/left), version | identity (creates/updates parent account), billing, messages |
 | school.family_erased | family_id | identity, billing, messages |
-| school.enrolment_changed | enrolment_id, family_id, student_id, student_name, term_id, term_name, term_start, term_end, course_id, course_name, kind(individual/group), teacher_id, term_price (null while not set), lessons_total, lessons_billable, status(active/ended), version | billing, messages |
-| school.refund_due | refund_id, lesson_id, family_id, student_name, course_name, lesson_date, amount, term_id | billing |
+| school.enrolment_changed | enrolment_id, family_id, student_id, student_name, term_id, term_name, year_name, term_number(1/2), term_start, term_end, course_id, course_name, course_name_cs, course_name_en, kind(individual/group), teacher_id, term_price (null while not set), lessons_total, lessons_billable, status(active/ended), version | billing, messages |
+| school.refund_due | refund_id, lesson_id, family_id, student_name, course_name, course_name_cs, course_name_en, lesson_date, amount, term_id | billing |
 | school.place_offered | offer_id, family_id, student_name, course_name, teacher_name, weekday, time, start_date, room, building | messages (from story 7) |
 | school.trial_invited | trial_id, family_id, student_name, course_name, teacher_name, starts_at, minutes, room, building | messages |
 | school.lesson_cancelled | lesson_id, families[{family_id, student_name, course_name}], starts_at, teacher_name, same_day | messages |
 | school.lesson_moved | lesson_id (the new lesson), families[{family_id, student_name, course_name}], old_starts_at, new_starts_at, room, building | messages |
 | school.makeup_booked | family_id, student_name, teacher_name, starts_at, room, building | messages |
-| billing.invoice_issued | invoice_id, number, family_id, total, due_date, variable_symbol, lines[] | messages |
-| billing.reminder_due | invoice_id, number, family_id, total, outstanding, due_date, variable_symbol | messages |
+| billing.invoice_issued | invoice_id, number, family_id, total, due_date, variable_symbol, term_name, lines[{kind(course/discount/money_back), student_name, course_name (empty on discount), lesson_date (money_back only), amount (signed)}] | messages |
+| billing.reminder_due | invoice_id, number, family_id, total, outstanding (decimal string), due_date, variable_symbol | messages |
 | billing.family_block_changed | family_id, blocked, version | school |
 
 Values: ids are UUID strings, times ISO 8601 with offset, `weekday` 0 is Monday, `time` is `HH:MM` Prague wall-clock, `course_name` is in the family's language (the instrument's name when there is no course), `language` is `cs` or `en`, `family_id` of `identity.account_changed` is null for staff. identity names a parent account `parent_name` (else `name`), applies only a higher `version`, and keeps the account active when `status` is `left`.
@@ -210,3 +210,37 @@ identity: accounts, sessions, sign-in links. school: school years, terms, breaks
 | `GET`/`PUT /reenrolments/{term_id}` `{deadline}`; `POST /reenrolments/{enrolment_id}/confirm\|decline` | office |
 
 **Codes:** `lesson_not_found`, `makeup_time_not_found`, `reenrolment_not_found` (404); `month_closed`, `lesson_not_started`, `lesson_started`, `already_excused`, `lesson_is_makeup`, `lesson_cancelled`, `makeup_booked`, `booking_cancelled`, `makeup_time_taken`, `too_late`, `no_entitlement`, `family_blocked`, `not_movable`, `reenrolment_closed`, `month_unmarked`, `month_not_ended` (409); `makeup_after_term`, `deadline_invalid`, `no_previous_term`, `range_invalid` (422).
+
+## Invoices and payments (set by story 5)
+
+**Modules** (`services/billing/app/`): `rules` (pure), `invoicing` (plan, preview, issue, documents, money back), `payments` (money lock, paid state, bank statement, reminders, block), `card` + `card_page` (provider), `api` (office), `bank_api`, `family_api`, `card_api`.
+
+**Entities** (`billing`, migration `0002`): `families`, `enrolments` (projections of school, higher `version` only; `year_name`, `term_number`, `course_name_cs/en` may be missing), `invoices` ((year, seq) and number unique; snapshot of family name, parent name, address, term names, school account), `invoice_lines` (kind course/discount/money_back; `amount` signed whole CZK, their sum is the total; one course line per enrolment ever), `card_payments` (pending/declined/succeeded), `bank_rows` (state unmatched/matched/assigned/aside; unique `identity`), `payments` (source card/bank, amount `numeric(12,2)`, `undone_at`), `credits` (id = `refund_id`; unique `lesson_id`), `credit_uses` (on an invoice, or repaid when `invoice_id` is null), `reminders` (one per invoice), `family_blocks` (what was last published).
+
+**Rules for later stories**
+
+- Every write of invoices, payments, bank rows, credits and block state takes the advisory lock `billing:money` (`payments.lock`) before it reads anything.
+- Invoices and lines are never updated or deleted (trigger `refuse_invoice_change`). Numbers `YYYY-NNNN` of the issue year (Prague) are `max(seq)+1` under the lock, given in family-id order in one transaction; variable symbol = number without the dash; due = issue + 14 days.
+- Paid is derived: the payments not undone add up to at least the total (a total of 0 is paid; more than the total is possible and shows). Undo sets `undone_at`.
+- One invoice builder, `invoicing._plan_family`. An enrolment's charge is `term_price * lessons_billable // lessons_total` while uninvoiced (active only) and frozen once on a line. The child with the highest course total (tie: lowest student id) pays full; others `a - a*9//10` off each line. A new invoice holds the new course lines and each child's change of discount against the earlier invoices of the same family and term, and is made only if there is a new enrolment and that course part is above 0; then waiting credits go on it, oldest lesson first, never below 0. Story 6 adds rental and deposit lines here, with their own reason to issue.
+- A family with an active uninvoiced enrolment without a price (`price_not_set`) or without a family projection (`family_unknown`) is skipped whole and listed.
+- Money that may have haléře (`paid`, `outstanding`, `owed`, bank amounts) is `Decimal` and a string with 2 places in JSON and events.
+- Bank file: the file is the request body; UTF-8 (BOM allowed) else cp1250; header exactly `date;amount;currency;variable_symbol;account_name;message`; blank lines ignored; refused whole with the line (header = 1). A row is identified by its six normalised fields and its occurrence number among equal rows of the file. A row pays by itself only if CZK, its symbol equals an unpaid invoice's and the amount equals that invoice's full total.
+- Card (AD-9): `app.state.card` (`CARD_PROVIDER=fake`). Pay reuses the invoice's unsucceeded card payment of the same amount. The fake page posts to itself; the provider then calls `CARD_CALLBACK_URL` with `{payment_id, status succeeded|declined, amount}` and `X-Card-Signature` (hex HMAC-SHA256 of the raw body, `CARD_CALLBACK_SECRET`), with no database transaction open. A success counts once, also if the invoice was paid meanwhile.
+- Days: reminder from `due + 7`; unpaid list and block from `due + 30`. Job `unpaid` (daily 06:00, `python -m app.cli unpaid`) sends reminders and refreshes every block; each payment change refreshes that family's block at once. `family_block_changed` is published only on change, with a rising `version`.
+- Settings: `SCHOOL_ACCOUNT_NAME`, `SCHOOL_ACCOUNT_NUMBER` (kept on each invoice), `CARD_PROVIDER`, `CARD_CALLBACK_SECRET`, `CARD_CALLBACK_URL`.
+- Web: `areas/billing/Document` renders an invoice in a given language (parent: the family's; office: Czech) and is what gets printed (`.no-print` and the header are hidden). `api()` sends a `file` untouched.
+
+**Endpoints** (behind `/api/billing`; "office" includes the director; teachers have none):
+
+| Endpoint | Roles |
+|---|---|
+| `GET /terms` (`{term_id, year_name, number, name_cs, name_en, start, end, issue_from}`; only terms with enrolments) | office |
+| `GET /invoices/preview?term_id=`; `POST /invoices/issue` `{term_id}` -> `{issued, skipped}`; `GET /invoices`, `GET /invoices/{id}` | office |
+| `POST /bank/files` (body `text/csv`) -> `{new, known, paid, unmatched}`; `GET /bank/rows`; `POST /bank/rows/{id}/assign` `{invoice_id}`, `.../aside` `{note}`, `.../undo` | office |
+| `GET /unpaid`; `GET /credits`; `POST /credits/{id}/repaid` `{note?}` | office |
+| `GET /family/invoices`, `GET /family/invoices/{id}`, `POST /family/invoices/{id}/pay` -> `{url}` | parent, own `family_id` only |
+| `GET /fakecard/{payment_id}` (HTML, cs/en), `POST /fakecard/{payment_id}` `{card_number}` | public |
+| `POST /card/callback` (the only CSRF exemption; signature checked) | public |
+
+**Codes:** `bank_file_invalid` with `params.line`, `card_number_unknown` (422); `invoice_paid`, `bank_row_state`, `bank_row_not_assignable`, `credit_used`, `payment_outdated` (409); `invoice_not_found`, `bank_row_not_found`, `credit_not_found`, `payment_not_found`, `term_not_found` (404); `bad_signature` (403); `card_callback_failed` (502).

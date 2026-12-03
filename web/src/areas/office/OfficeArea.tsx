@@ -4,6 +4,10 @@ import { useSession } from "../../auth/session";
 import { Layout, type NavItem } from "../../components/Layout";
 import { Welcome } from "../../components/Welcome";
 import { AccountsPage } from "../accounts/AccountsPage";
+import { BankPage } from "../billing/BankPage";
+import { InvoicesPage, OfficeInvoicePage } from "../billing/InvoicesPage";
+import { MoneyBackPage } from "../billing/MoneyBackPage";
+import { UnpaidPage } from "../billing/UnpaidPage";
 import { BuildingsPage } from "../buildings/BuildingsPage";
 import { CoursesPage } from "../courses/CoursesPage";
 import { ApplicationsPage } from "../joining/ApplicationsPage";
@@ -30,6 +34,10 @@ export function OfficeArea() {
     { to: "/office/waiting", label: "nav.waiting" },
     { to: "/office/groups", label: "nav.groups" },
     { to: "/office/families", label: "nav.families" },
+    { to: "/office/invoices", label: "nav.invoices" },
+    { to: "/office/bank", label: "nav.bank" },
+    { to: "/office/unpaid", label: "nav.unpaid" },
+    { to: "/office/money-back", label: "nav.moneyBack" },
     { to: "/office/year", label: "nav.year" },
     { to: "/office/buildings", label: "nav.buildings" },
     { to: "/office/courses", label: "nav.courses" },
@@ -50,6 +58,11 @@ export function OfficeArea() {
         <Route path="groups" element={<GroupsPage />} />
         <Route path="families" element={<FamiliesPage />} />
         <Route path="families/:familyId" element={<FamilyDetailPage />} />
+        <Route path="invoices" element={<InvoicesPage />} />
+        <Route path="invoices/:invoiceId" element={<OfficeInvoicePage />} />
+        <Route path="bank" element={<BankPage />} />
+        <Route path="unpaid" element={<UnpaidPage />} />
+        <Route path="money-back" element={<MoneyBackPage />} />
         <Route path="year" element={<YearPage />} />
         <Route path="buildings" element={<BuildingsPage />} />
         <Route path="courses" element={<CoursesPage />} />

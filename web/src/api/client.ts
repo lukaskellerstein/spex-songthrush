@@ -17,9 +17,14 @@ export function onNotSignedIn(listener: () => void): void {
   notSignedIn = listener;
 }
 
-export async function api<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+/** `body` is sent as JSON; a `file` is sent as it is, with its bytes untouched. */
+export async function api<T>(
+  path: string,
+  options: { method?: string; body?: unknown; file?: { data: Blob; type: string } } = {},
+): Promise<T> {
   const headers: Record<string, string> = { "X-Requested-With": "songthrush" };
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  if (options.file) headers["Content-Type"] = options.file.type;
 
   let response: Response;
   try {
@@ -27,7 +32,7 @@ export async function api<T>(path: string, options: { method?: string; body?: un
       method: options.method ?? "GET",
       headers,
       credentials: "same-origin",
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.file?.data ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
     });
   } catch {
     throw new ApiError(0, "network");

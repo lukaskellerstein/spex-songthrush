@@ -102,3 +102,25 @@ textarea { min-height: 4rem; resize: vertical; }
   td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
   td.actions { display: flex; }
 }
+
+th.amount, td.amount { text-align: right; white-space: nowrap; }
+/* Two columns fit a phone: an invoice's lines stay a table there. */
+table.lines { display: table; }
+table.lines thead { display: table-header-group; }
+table.lines tbody { display: table-row-group; }
+table.lines tr { display: table-row; border: 0; margin: 0; padding: 0; }
+table.lines td, table.lines th { display: table-cell; width: auto; padding: 0.5rem; border-bottom: 1px solid var(--line); }
+.invoice { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; margin-top: 1rem; overflow-wrap: anywhere; }
+.invoice dl > div { display: flex; flex-wrap: wrap; gap: 0 0.5rem; }
+.invoice dt { font-weight: 600; }
+.invoice dt::after { content: ":"; }
+.invoice dd { margin: 0; }
+
+@media print {
+  /* Only the document: no menu, links or buttons. */
+  :root { background: #fff; }
+  header, .no-print { display: none !important; }
+  .page { max-width: none; padding: 0; }
+  .invoice { border: 0; padding: 0; margin: 0; }
+  .lines tr { break-inside: avoid; }
+}

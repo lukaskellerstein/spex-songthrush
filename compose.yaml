@@ -85,6 +85,11 @@ services:
     environment:
       <<: *service-env
       DATABASE_URL: postgresql+psycopg://billing:${BILLING_DB_PASSWORD:-billing-dev}@billing-db:5432/billing
+      SCHOOL_ACCOUNT_NAME: ${SCHOOL_ACCOUNT_NAME:-Songthrush}
+      SCHOOL_ACCOUNT_NUMBER: ${SCHOOL_ACCOUNT_NUMBER:-1000000001/0100}
+      CARD_PROVIDER: ${CARD_PROVIDER:-fake}
+      CARD_CALLBACK_SECRET: ${CARD_CALLBACK_SECRET:-dev-only-card-callback-secret-change-me}
+      CARD_CALLBACK_URL: ${CARD_CALLBACK_URL:-http://127.0.0.1:8000/card/callback}
     depends_on:
       billing-db: { condition: service_healthy }
       nats: { condition: service_started }

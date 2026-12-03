@@ -279,6 +279,8 @@ def test_money_back_after_the_term_once(town):
             "family_id": lessons["who"]["family"],
             "student_name": "Dítě 1",
             "course_name": due[0]["course_name"],
+            "course_name_cs": "Housle 45 min",
+            "course_name_en": "Violin 45 min",
             "lesson_date": "2026-09-07",
             "amount": 390,  # floor(7810 / 20)
             "term_id": town.term1["id"],
