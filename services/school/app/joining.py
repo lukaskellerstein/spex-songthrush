@@ -201,6 +201,54 @@ def cancel_future_trials(session: Session, application_id: uuid.UUID) -> None:
             trial.cancelled = True
 
 
+def cancel_trial(session: Session, trial: Trial) -> None:
+    """The school cancels a trial that has not started (illness, a break), and says so."""
+    trial.cancelled = True
+    application = session.get(Application, trial.application_id)
+    student = session.get(Student, application.student_id)
+    family = session.get(Family, student.family_id)
+    course = session.get(Course, application.course_id) if application.course_id else None
+    what = course_name(course, application.instrument, family.language)
+    suffix = "trial lesson" if family.language == "en" else "zkušební lekce"
+    session.flush()
+    outbox.publish(
+        session,
+        "school.lesson_cancelled",
+        {
+            "lesson_id": trial.id,
+            "families": [
+                {
+                    "family_id": family.id,
+                    "student_name": student.name,
+                    "course_name": f"{what} ({suffix})",
+                }
+            ],
+            "starts_at": starts_at(trial.date, trial.starts_at).isoformat(),
+            "teacher_name": session.get(Teacher, trial.teacher_id).name,
+            "same_day": trial.date == clock.today(),
+        },
+    )
+
+
+def cancel_trials_ahead(
+    session: Session, first: date, last: date, teacher_id: uuid.UUID | None = None
+) -> int:
+    """Cancel the trials of these days that have not started, of one teacher or of all."""
+    query = (
+        select(Trial)
+        .where(Trial.cancelled.is_(False), Trial.date >= first, Trial.date <= last)
+        .order_by(Trial.date, Trial.starts_at, Trial.id)
+    )
+    if teacher_id is not None:
+        query = query.where(Trial.teacher_id == teacher_id)
+    ahead = [
+        t for t in session.scalars(query) if starts_at(t.date, t.starts_at) > clock.now()
+    ]
+    for trial in ahead:
+        cancel_trial(session, trial)
+    return len(ahead)
+
+
 def open_offer(session: Session, application_id: uuid.UUID) -> Offer | None:
     return session.scalar(
         select(Offer).where(Offer.application_id == application_id, Offer.status == "open")
@@ -346,23 +394,33 @@ def applications_of(session: Session, family_id: uuid.UUID) -> list[Application]
 
 
 def family_detail(session: Session, family: Family) -> dict:
+    from . import placement  # it builds on this module
+
     return {
         "family": family_row(family),
         "students": [student_row(s) for s in students_of(session, family.id)],
         "applications": application_rows(session, applications_of(session, family.id)),
+        "enrolments": placement.current_places(session, family),
     }
 
 
 def seats_taken(
-    session: Session, group_id: uuid.UUID, ignore_confirmation: uuid.UUID | None = None
+    session: Session,
+    group_id: uuid.UUID,
+    ignore_confirmation: uuid.UUID | None = None,
+    on: date | None = None,
 ) -> int:
-    """Open offers, active enrolments and places held for re-enrolment of a class group."""
+    """Open offers, active enrolments and places held for re-enrolment of a class group;
+    with `on`, without the members whose lessons have ended by that day."""
     offers = session.scalars(
         select(Offer.id).where(Offer.group_id == group_id, Offer.status == "open")
     ).all()
-    enrolments = session.scalars(
-        select(Enrolment.id).where(Enrolment.group_id == group_id, Enrolment.status == "active")
-    ).all()
+    members = select(Enrolment.id).where(
+        Enrolment.group_id == group_id, Enrolment.status == "active"
+    )
+    if on is not None:
+        members = members.where(Enrolment.end_date.is_(None) | (Enrolment.end_date > on))
+    enrolments = session.scalars(members).all()
     pending = session.scalars(
         select(Confirmation.id)
         .join(ReenrolmentRound, ReenrolmentRound.term_id == Confirmation.term_id)
@@ -380,6 +438,10 @@ def group_row(session: Session, group: ClassGroup, years: dict[uuid.UUID, str]) 
     course = session.get(Course, group.course_id)
     term = session.get(Term, group.term_id)
     taken = seats_taken(session, group.id)
+    ahead = [
+        until for until, _ in timetable.past_slots(session, group_id=group.id)
+        if until > clock.today()
+    ]
     return {
         "id": str(group.id),
         "course": course_brief(course),
@@ -396,5 +458,7 @@ def group_row(session: Session, group: ClassGroup, years: dict[uuid.UUID, str]) 
         **place_row(session, group.teacher_id, group.room_id),
         "size_limit": course.size_limit,
         "taken": taken,
+        # The day from which the time shown applies, while that is still ahead.
+        "from": max(ahead) if ahead else None,
         "free": None if course.size_limit is None else max(course.size_limit - taken, 0),
     }

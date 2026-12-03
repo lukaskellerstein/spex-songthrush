@@ -38,7 +38,54 @@ export interface LessonStudent {
 /** A lesson as the office and its teacher see it. */
 export interface StaffLesson extends Lesson {
   locked: boolean;
+  /** False once the teacher's account is switched off. */
+  teacher_active?: boolean;
+  /** Whether an excuse made now would count as excused. */
+  excuse_in_time?: boolean;
   students: LessonStudent[];
+}
+
+/** A trial lesson, shown in the staff timetables beside the lessons. */
+export interface TrialLesson extends Place {
+  id: string;
+  date: string;
+  start: string;
+  minutes: number;
+  building_id: string;
+  course_name: string;
+  student: { student_id: string; name: string; phone: string; email: string; family_id?: string };
+  started: boolean;
+}
+
+/** What the office should look at. */
+export interface Attention {
+  inactive_teacher: {
+    kind: "lesson" | "trial";
+    id: string;
+    date: string;
+    start: string;
+    teacher_name: string;
+    room: string;
+    course_name: string;
+    students: string[];
+  }[];
+  clashes: {
+    id: string;
+    date: string;
+    start: string;
+    code: string;
+    student_name: string;
+    family_id: string;
+    course_name: string;
+    teacher_name: string;
+  }[];
+}
+
+export interface CancelledRange {
+  cancelled: number;
+  withdrawn: number;
+  trials: number;
+  started_skipped: number;
 }
 
 export type ToMove = StaffLesson & { movable: boolean };
@@ -97,6 +144,8 @@ export interface TeachingStudent {
   phone: string;
   email: string;
   notes: { date: string; note: string }[];
+  /** Known from a trial lesson only. */
+  trial?: boolean;
 }
 
 export interface Reenrolment extends Place {
@@ -114,6 +163,8 @@ export interface Reenrolment extends Place {
 export interface Round {
   term_id: string;
   deadline: string | null;
+  /** When the families were last written to. */
+  notified_at?: string | null;
   rows: (Reenrolment & { family_id: string; family_name: string; problem: string | null })[];
 }
 
@@ -124,22 +175,35 @@ export interface Filters {
 }
 
 const get = <T>(path: string) => api<T>(`/school${path}`);
+
+const range = (from: string, to: string, filters: Filters) => {
+  const query = new URLSearchParams({ from, to });
+  for (const [key, value] of Object.entries(filters)) if (value) query.set(key, value);
+  return query;
+};
 const post = <T>(path: string, body?: unknown) => api<T>(`/school${path}`, { method: "POST", body });
 const put = <T>(path: string, body: unknown) => api<T>(`/school${path}`, { method: "PUT", body });
 
 export const lessons = {
   // staff
-  timetable: (from: string, to: string, filters: Filters = {}) => {
-    const query = new URLSearchParams({ from, to });
-    for (const [key, value] of Object.entries(filters)) if (value) query.set(key, value);
-    return get<StaffLesson[]>(`/lessons?${query}`);
-  },
+  timetable: (from: string, to: string, filters: Filters = {}) =>
+    get<StaffLesson[]>(`/lessons?${range(from, to, filters)}`),
+  trials: (from: string, to: string, filters: Filters = {}) =>
+    get<TrialLesson[]>(`/trials?${range(from, to, filters)}`),
+  attention: () => get<Attention>("/attention"),
+  excuseFor: (lessonId: string, studentId: string) =>
+    post<StaffLesson>(`/lessons/${lessonId}/excuse`, { student_id: studentId }),
   mark: (id: string, students: { student_id: string; mark: Mark; note: string }[]) =>
     put<StaffLesson>(`/lessons/${id}/marks`, { students }),
   cancel: (id: string, by: CancelBy, note: string) =>
     post<StaffLesson>(`/lessons/${id}/cancel`, { by, note: note || null }),
-  cancelRange: (body: { from: string; to: string; by: CancelBy; teacher_id: string | null }) =>
-    post<{ cancelled: number; withdrawn: number }>("/cancellations", body),
+  cancelRange: (body: {
+    from: string;
+    to: string;
+    by: CancelBy;
+    teacher_id: string | null;
+    include_started: boolean;
+  }) => post<CancelledRange>("/cancellations", body),
   toMove: () => get<ToMove[]>("/lessons/to-move"),
   move: (id: string, body: { date: string; start: string; room_id: string }) =>
     post<StaffLesson>(`/lessons/${id}/move`, body),
@@ -162,6 +226,7 @@ export const lessons = {
   // office re-enrolment
   round: (termId: string) => get<Round>(`/reenrolments/${termId}`),
   openRound: (termId: string, deadline: string) => put<Round>(`/reenrolments/${termId}`, { deadline }),
+  notify: (termId: string) => post<{ families: number }>(`/reenrolments/${termId}/notify`),
   decide: (enrolmentId: string, answer: "confirm" | "decline") =>
     post<Reenrolment>(`/reenrolments/${enrolmentId}/${answer}`),
 };

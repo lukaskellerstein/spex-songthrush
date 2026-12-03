@@ -9,6 +9,7 @@ import { Welcome } from "../../components/Welcome";
 import { useI18n } from "../../i18n";
 import { Details } from "../joining/details";
 import { Check, ContactFields, TextField, useCourseName } from "../joining/fields";
+import { PlaceSummary } from "../joining/Placements";
 import { Reenrolments } from "./Reenrolments";
 
 /** A parent's own family: applications and offers, contacts, children. */
@@ -23,6 +24,17 @@ export function FamilyPage() {
       {data && (
         <>
           <Reenrolments onChanged={reload} />
+          {!!data.enrolments?.length && (
+            <>
+              <h2>{t("family.places")}</h2>
+              {data.enrolments.map((place) => (
+                <section className="card" aria-label={`${place.student_name}, ${t("family.places")}`} key={place.id}>
+                  <h3>{place.student_name}</h3>
+                  <PlaceSummary place={place} />
+                </section>
+              ))}
+            </>
+          )}
           <h2>{t("family.applications")}</h2>
           {data.applications.length === 0 && <p className="muted">{t("family.noApplications")}</p>}
           {data.applications.map((application) => (

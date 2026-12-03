@@ -26,8 +26,10 @@ from .models import (
     Family,
     FamilyBlock,
     Lesson,
+    LessonClash,
     LessonStudent,
     Offer,
+    PastSlot,
     Refund,
     Student,
     Trial,
@@ -44,6 +46,8 @@ FAMILY_TABLES = frozenset(
         "trials",
         "offers",
         "enrolments",
+        "past_slots",  # a group's rows are nobody's personal data
+        "lesson_clashes",
         "lesson_students",
         "refunds",
         "confirmations",
@@ -114,6 +118,8 @@ def export(session: Session, family: Family) -> dict:
                 select(LessonStudent.lesson_id).where(LessonStudent.student_id.in_(students))
             ),
         ),
+        "past_slots": where(PastSlot, PastSlot.enrolment_id.in_(enrolments)),
+        "lesson_clashes": where(LessonClash, LessonClash.enrolment_id.in_(enrolments)),
         "lesson_students": where(LessonStudent, LessonStudent.student_id.in_(students)),
         "refunds": where(Refund, Refund.family_id == family.id),
         "confirmations": where(Confirmation, Confirmation.enrolment_id.in_(enrolments)),
@@ -162,6 +168,8 @@ def erase(session: Session, family: Family) -> None:
         .values(note="", excused_at=None)
     )
     session.execute(delete(FamilyBlock).where(FamilyBlock.family_id == family.id))
+    for model in (PastSlot, LessonClash):
+        session.execute(delete(model).where(model.enrolment_id.in_(enrolments)))
     session.execute(delete(ConcertItem).where(ConcertItem.student_id.in_(students)))
     for student in session.scalars(select(Student).where(Student.id.in_(students))):
         student.name = rules.ERASED_STUDENT

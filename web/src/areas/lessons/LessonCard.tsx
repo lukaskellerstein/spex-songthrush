@@ -61,7 +61,22 @@ export function LessonCard({
     (s) => form[s.student_id] && !form[s.student_id].mark && form[s.student_id].note !== s.note,
   );
   const cancelled = lesson.status === "cancelled";
-  const canMark = lesson.started && !lesson.locked;
+  // Only the office takes back a cancellation by the school.
+  const officeRestores = role === "teacher" && lesson.cancelled_by === "school";
+  const canMark = lesson.started && !lesson.locked && !officeRestores;
+  // The office excuses for a parent who phones, by the parent's own rule.
+  const canExcuse = role === "office" && !cancelled && !lesson.started && !lesson.locked;
+  // A booked make-up this early is cancelled by the parent, not excused.
+  const bookedEarly = lesson.origin === "makeup" && lesson.excuse_in_time;
+
+  function excuse(studentId: string, name: string) {
+    const question = lesson.excuse_in_time ? "lesson.excuseConfirm" : "lesson.excuseLateConfirm";
+    if (!window.confirm(t(question, { name }))) return;
+    submit.run(async () => {
+      await lessons.excuseFor(lesson.id, studentId);
+      await onChanged();
+    });
+  }
   // A teacher cancels only a lesson that has started, and only as the teacher.
   const cancellers: CancelBy[] =
     lesson.locked || cancelled ? [] : role === "office" ? ["teacher", "school"] : lesson.started ? ["teacher"] : [];
@@ -91,6 +106,9 @@ export function LessonCard({
         {title} · {lesson.teacher_name} · {lesson.building}, {lesson.room}
       </p>
       <LessonBadges lesson={lesson} />
+      {role === "office" && lesson.teacher_active === false && !cancelled && !lesson.started && (
+        <p className="error">{t("lesson.teacherInactive")}</p>
+      )}
       <details>
         <summary>{t("lesson.students")}</summary>
         {lesson.students.map((student) => (
@@ -100,6 +118,11 @@ export function LessonCard({
               <a href={`tel:${student.phone}`}>{student.phone}</a> ·{" "}
               <a href={`mailto:${student.email}`}>{student.email}</a>
             </p>
+            {canExcuse && !student.mark && !bookedEarly && (
+              <button type="button" disabled={submit.busy} onClick={() => excuse(student.student_id, student.name)}>
+                {t("lesson.excuseFor")}
+              </button>
+            )}
             {student.mark && student.marked_by === "parent" && (
               <p>
                 {t("lesson.parentExcused")}: {t(`mark.${student.mark}`)}
@@ -145,6 +168,7 @@ export function LessonCard({
         )}
         {canMark && unsavedNote && <p className="muted">{t("lesson.noteNeedsMark")}</p>}
         {!lesson.started && !cancelled && <p className="muted">{t("lesson.notStarted")}</p>}
+        {officeRestores && lesson.started && <p className="muted">{t("lesson.officeRestores")}</p>}
         {cancellers.length > 0 && (
           <>
             <TextField

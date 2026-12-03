@@ -260,6 +260,55 @@ def subscriptions(
             )
             _email(session, envelope, contact, "lesson_moved", text)
 
+    def families_of(session: Session, refs: list[dict]):
+        """(contact, (student, course) pairs) of each family named, erased ones left out."""
+        for family_id, pupils in sorted(_by_family(refs).items()):
+            if not erasure.erased(session, family_id):
+                yield _contact(session, family_id), pupils
+
+    def placement_changed(session: Session, envelope: Envelope) -> None:
+        data = envelope.data
+        for contact, pupils in families_of(session, data["families"]):
+            text = rules.placement_email(
+                contact.language,
+                contact.name,
+                change=data["change"],
+                pupils=pupils,
+                since=date.fromisoformat(data["from"]),
+                teacher_name=data["teacher_name"],
+                weekday=int(data["weekday"]),
+                time=data["time"],
+                room=data["room"],
+                building=data["building"],
+                url=f"{base}/family",
+            )
+            _email(session, envelope, contact, "placement_change", text)
+
+    def lesson_restored(session: Session, envelope: Envelope) -> None:
+        data = envelope.data
+        for contact, pupils in families_of(session, data["families"]):
+            text = rules.restored_email(
+                contact.language,
+                contact.name,
+                pupils=pupils,
+                teacher_name=data["teacher_name"],
+                starts_at=datetime.fromisoformat(data["starts_at"]),
+                url=f"{base}/family/lessons",
+            )
+            _email(session, envelope, contact, "lesson_restored", text)
+
+    def reenrolment_opened(session: Session, envelope: Envelope) -> None:
+        data = envelope.data
+        for contact, pupils in families_of(session, data["families"]):
+            text = rules.reenrolment_email(
+                contact.language,
+                contact.name,
+                pupils=pupils,
+                deadline=date.fromisoformat(data["deadline"]),
+                url=f"{base}/family",
+            )
+            _email(session, envelope, contact, "reenrolment_opened", text)
+
     def makeup_booked(session: Session, envelope: Envelope) -> None:
         data = envelope.data
         if erasure.erased(session, data["family_id"]):
@@ -328,6 +377,9 @@ def subscriptions(
         Subscription("school.lesson_cancelled", lesson_cancelled),
         Subscription("school.lesson_moved", lesson_moved),
         Subscription("school.makeup_booked", makeup_booked),
+        Subscription("school.placement_changed", placement_changed),
+        Subscription("school.lesson_restored", lesson_restored),
+        Subscription("school.reenrolment_opened", reenrolment_opened),
         Subscription("billing.invoice_issued", invoice_issued),
         Subscription("billing.reminder_due", reminder_due),
     ]

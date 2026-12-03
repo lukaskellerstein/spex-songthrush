@@ -27,6 +27,7 @@ from .models import (
     Enrolment,
     Family,
     Lesson,
+    LessonClash,
     LessonStudent,
     MakeupTime,
     MonthLock,
@@ -141,12 +142,14 @@ def family_refs(session: Session, lesson: Lesson) -> list[dict]:
 
 
 def booking_of(session: Session, lesson_id: uuid.UUID) -> Lesson | None:
-    """The scheduled make-up of a missed lesson, taken or still to come."""
+    """The scheduled make-up of a missed lesson, taken or still to come. A released one
+    (excused, of a cancelled lesson) is not one."""
     return session.scalar(
         select(Lesson).where(
             Lesson.source_lesson_id == lesson_id,
             Lesson.origin == "makeup",
             Lesson.status == "scheduled",
+            Lesson.released.is_(False),
         )
     )
 
@@ -154,10 +157,15 @@ def booking_of(session: Session, lesson_id: uuid.UUID) -> Lesson | None:
 def sources(
     session: Session, student_ids: Collection[uuid.UUID]
 ) -> dict[uuid.UUID, tuple[lesson_rules.Source, Lesson]]:
-    """Every individual regular lesson of these students as a make-up source, by id."""
+    """Every individual regular lesson of these students as a make-up source, by id.
+
+    A lesson from the day its enrolment ended on gives nothing (unless it was made up
+    already).
+    """
     rows = session.execute(
-        select(Lesson, LessonStudent)
+        select(Lesson, LessonStudent, Enrolment.end_date)
         .join(LessonStudent, LessonStudent.lesson_id == Lesson.id)
+        .join(Enrolment, Enrolment.id == LessonStudent.enrolment_id)
         .where(
             LessonStudent.student_id.in_(student_ids),
             Lesson.kind == "individual",
@@ -169,12 +177,15 @@ def sources(
             select(Lesson.source_lesson_id).where(
                 Lesson.origin == "makeup",
                 Lesson.status == "scheduled",
-                Lesson.source_lesson_id.in_([lesson.id for lesson, _ in rows]),
+                Lesson.released.is_(False),
+                Lesson.source_lesson_id.in_([lesson.id for lesson, _, _ in rows]),
             )
         )
     )
     result = {}
-    for lesson, entry in rows:
+    for lesson, entry, end_date in rows:
+        if end_date is not None and lesson.date >= end_date and lesson.id not in booked:
+            continue
         reason = lesson_rules.source_reason(
             kind=lesson.kind,
             origin=lesson.origin,
@@ -225,6 +236,7 @@ def cancel(session: Session, lesson: Lesson, by: str, note: str | None = None) -
     lesson.status = "cancelled"
     lesson.cancelled_by = by
     lesson.cancelled_at = clock.now()
+    lesson.released = False
     if note is not None:
         for entry in students_of(session, lesson.id):
             if not erased(session, entry.student_id):
@@ -247,7 +259,8 @@ def _tell_cancelled(session: Session, lesson: Lesson, families: list[dict]) -> N
             "families": families,
             "starts_at": starts_iso(lesson),
             "teacher_name": session.get(Teacher, lesson.teacher_id).name,
-            "same_day": lesson.date == clock.today(),
+            # A text message about a lesson already over would help nobody.
+            "same_day": lesson.date == clock.today() and not has_started(lesson),
         },
     )
 
@@ -309,10 +322,43 @@ def _restore(session: Session, lesson: Lesson) -> None:
 # --- marking -----------------------------------------------------------------------------
 
 
+def _settle_release(session: Session, makeup: Lesson) -> None:
+    """After marking a make-up: excused, of a lesson the teacher or school cancelled, it
+    gives the entitlement back; marked as used again, it takes it, and a second booking
+    still ahead is cancelled."""
+    source = (
+        session.get(Lesson, makeup.source_lesson_id) if makeup.source_lesson_id else None
+    )
+    entries = students_of(session, makeup.id)
+    released = source is not None and lesson_rules.releases(
+        origin=makeup.origin,
+        mark=entries[0].mark,
+        source_status=source.status,
+        source_cancelled_by=source.cancelled_by,
+    )
+    if makeup.released and not released and source is not None:
+        other = booking_of(session, source.id)
+        refunded = session.scalar(select(Refund.id).where(Refund.lesson_id == source.id))
+        if refunded or (other is not None and has_started(other)):
+            raise ApiError(409, "makeup_booked", "It was made up or paid back already")
+        if other is not None:
+            cancel(session, other, "school")
+    makeup.released = released
+    session.flush()
+
+
 def mark(
-    session: Session, lesson: Lesson, entries: Sequence[tuple[uuid.UUID, str, str | None]]
+    session: Session,
+    lesson: Lesson,
+    entries: Sequence[tuple[uuid.UUID, str, str | None]],
+    *,
+    office: bool,
 ) -> None:
-    """Staff mark students (student, mark, note or None to keep) of a started lesson."""
+    """Staff mark students (student, mark, note or None to keep) of a started lesson.
+
+    Marking a cancelled lesson restores it; one the school cancelled only by the office,
+    and the families are told.
+    """
     timetable.lock(session)
     check_open(session, lesson.date)
     if not has_started(lesson):
@@ -320,6 +366,9 @@ def mark(
     students = {entry.student_id: entry for entry in students_of(session, lesson.id)}
     if any(student_id not in students for student_id, _, _ in entries):
         raise ApiError(404, "student_not_found", "Not a student of this lesson")
+    school_restored = lesson.status == "cancelled" and lesson.cancelled_by == "school"
+    if school_restored and not office:
+        raise ApiError(409, "restore_office_only", "Only the office restores this lesson")
     if lesson.status == "cancelled":
         _restore(session, lesson)
     for student_id, value, note in entries:
@@ -328,7 +377,37 @@ def mark(
         if note is not None and not erased(session, student_id):
             entry.note = note
     session.flush()
+    if lesson.origin == "makeup":
+        _settle_release(session, lesson)
     _drop_unqualified_booking(session, lesson)
+    if school_restored:
+        outbox.publish(
+            session,
+            "school.lesson_restored",
+            {
+                "lesson_id": lesson.id,
+                "families": family_refs(session, lesson),
+                "starts_at": starts_iso(lesson),
+                "teacher_name": session.get(Teacher, lesson.teacher_id).name,
+            },
+        )
+
+
+def excuse(session: Session, lesson: Lesson, entry: LessonStudent) -> None:
+    """The parent's excuse, also when the office takes it down: 24 hours or more before
+    the start it counts as excused, later as not (A11). Under the timetable lock."""
+    check_open(session, lesson.date)
+    if lesson.status == "cancelled":
+        raise ApiError(409, "lesson_cancelled", "The lesson is cancelled")
+    if has_started(lesson):
+        raise ApiError(409, "lesson_started", "The lesson has started")
+    if entry.mark is not None:
+        raise ApiError(409, "already_excused", "Excused already")
+    now = clock.now()
+    if lesson.origin == "makeup" and lesson_rules.in_time(lesson.date, lesson.starts_at, now):
+        raise ApiError(409, "lesson_is_makeup", "Cancel the booking instead")
+    entry.mark = lesson_rules.excuse_mark(lesson.date, lesson.starts_at, now)
+    entry.marked_by, entry.excused_at = "parent", now
 
 
 # --- concerts ----------------------------------------------------------------------------
@@ -336,7 +415,7 @@ def mark(
 
 def clashes_with(session: Session, lesson: Lesson, concert: Concert) -> bool:
     """Whether the lesson cannot take place beside the concert: the hall at the same time,
-    or a teacher of the program (with the time to change buildings)."""
+    or a teacher or performer of the program (with the time to change buildings)."""
     taken = timetable.Booking(
         concert.date,
         concert.starts_at,
@@ -357,15 +436,28 @@ def clashes_with(session: Session, lesson: Lesson, concert: Concert) -> bool:
         return False
     if mine.room_id == taken.room_id and timetable.overlaps(mine, taken):
         return True
+    attending = select(LessonStudent.student_id).where(LessonStudent.lesson_id == lesson.id)
     performs = session.scalar(
         select(ConcertItem.position)
-        .where(ConcertItem.concert_id == concert.id, ConcertItem.teacher_id == lesson.teacher_id)
+        .where(
+            ConcertItem.concert_id == concert.id,
+            (ConcertItem.teacher_id == lesson.teacher_id)
+            | ConcertItem.student_id.in_(attending),
+        )
         .limit(1)
     )
     return performs is not None and timetable.too_close(mine, taken)
 
 
-def _cancel_for_concert(session: Session, lesson: Lesson) -> None:
+def record_concert_cancellation(
+    session: Session, concert_id: uuid.UUID, lesson_id: uuid.UUID
+) -> None:
+    if session.get(ConcertCancellation, (concert_id, lesson_id)) is None:
+        session.add(ConcertCancellation(concert_id=concert_id, lesson_id=lesson_id))
+        session.flush()
+
+
+def cancel_for_concert(session: Session, lesson: Lesson) -> None:
     """A lesson made on the evening of a planned concert is cancelled at once."""
     concerts = session.scalars(
         select(Concert)
@@ -375,8 +467,7 @@ def _cancel_for_concert(session: Session, lesson: Lesson) -> None:
     for concert in concerts:
         if clashes_with(session, lesson, concert):
             cancel(session, lesson, "school")
-            session.add(ConcertCancellation(concert_id=concert.id, lesson_id=lesson.id))
-            session.flush()
+            record_concert_cancellation(session, concert.id, lesson.id)
             return
 
 
@@ -427,8 +518,17 @@ def _remove_free_days(
             _remove_student(session, lesson, entry)
 
 
-def _log_skip(enrolment: Enrolment, day: date, problem: str) -> None:
-    log.warning("lesson of enrolment %s on %s skipped: %s", enrolment.id, day, problem)
+def _record_clash(session: Session, enrolment: Enrolment, day: date, code: str) -> None:
+    """Once per enrolment and date, for the office's attention."""
+    log.warning("lesson of enrolment %s on %s clashes: %s", enrolment.id, day, code)
+    known = session.scalar(
+        select(LessonClash.id).where(
+            LessonClash.enrolment_id == enrolment.id, LessonClash.date == day
+        )
+    )
+    if known is None:
+        session.add(LessonClash(enrolment_id=enrolment.id, date=day, code=code))
+        session.flush()
 
 
 def _join(session: Session, enrolment: Enrolment, lessons: Sequence[Lesson]) -> None:
@@ -449,7 +549,7 @@ def _join(session: Session, enrolment: Enrolment, lessons: Sequence[Lesson]) -> 
                 new_lesson=False,
             )
             if problems:
-                _log_skip(enrolment, lesson.date, problems[lesson.date])
+                _record_clash(session, enrolment, lesson.date, problems[lesson.date])
                 continue
         session.add(
             LessonStudent(
@@ -458,15 +558,32 @@ def _join(session: Session, enrolment: Enrolment, lessons: Sequence[Lesson]) -> 
         )
         session.flush()
         _tell_joiner(session, lesson, enrolment.student_id)
+        # A performer joining brings the concert with them: the lesson is cancelled whole.
+        if lesson.status == "scheduled" and not has_started(lesson):
+            cancel_for_concert(session, lesson)
 
 
 def _tell_joiner(session: Session, lesson: Lesson, student_id: uuid.UUID) -> None:
-    """A member who joins a lesson already cancelled for a concert is told, alone."""
-    if lesson.status != "cancelled" or not session.scalar(
+    """A member who joins a lesson already cancelled for a concert, or made cancelled for
+    a clash, is told, alone."""
+    if lesson.status != "cancelled":
+        return
+    concert = session.scalar(
         select(ConcertCancellation.lesson_id)
         .where(ConcertCancellation.lesson_id == lesson.id)
         .limit(1)
-    ):
+    )
+    clashed = not has_started(lesson) and session.scalar(
+        select(LessonClash.id)
+        .join(Enrolment, Enrolment.id == LessonClash.enrolment_id)
+        .where(
+            Enrolment.group_id == lesson.group_id,
+            LessonClash.date == lesson.date,
+            LessonClash.code.in_(("teacher_busy", "room_busy")),
+        )
+        .limit(1)
+    )
+    if not (concert or clashed):
         return
     family_id = str(session.get(Student, student_id).family_id)
     refs = [ref for ref in family_refs(session, lesson) if ref["family_id"] == family_id]
@@ -474,9 +591,18 @@ def _tell_joiner(session: Session, lesson: Lesson, student_id: uuid.UUID) -> Non
 
 
 def _add_missing(
-    session: Session, enrolment: Enrolment, dates: Sequence[date], locked: set[str]
+    session: Session,
+    enrolment: Enrolment,
+    slots: dict[date, lesson_rules.Slot],
+    locked: set[str],
 ) -> None:
-    """The first time every date; later only lessons not yet started."""
+    """The first time every date; later only lessons not yet started. A week that has a
+    regular lesson already, whatever became of it, gets no other.
+
+    A date that clashes is not dropped: the lesson is made cancelled by the school, so the
+    make-up and money-back rules apply. A group member who is busy elsewhere while the
+    group's lesson can take place is only listed for the office.
+    """
     now = clock.now()
 
     def wanted(day: date, start) -> bool:
@@ -486,26 +612,35 @@ def _add_missing(
 
     group = enrolment.group_id
     owner = Lesson.group_id == group if group else Lesson.enrolment_id == enrolment.id
-    existing = {
-        lesson.date: lesson
-        for lesson in session.scalars(select(Lesson).where(owner, Lesson.origin == "regular"))
-    }
-    wanted_dates = [day for day in dates if wanted(day, enrolment.starts_at)]
-    missing = [day for day in wanted_dates if day not in existing]
-    problems = timetable.clashing_dates(
-        session,
-        teacher_id=enrolment.teacher_id,
-        room_id=enrolment.room_id,
-        start=enrolment.starts_at,
-        minutes=enrolment.minutes,
-        dates=missing,
-        student_ids=[enrolment.student_id],
-        group_id=group,
+    existing = list(
+        session.scalars(
+            select(Lesson).where(owner, Lesson.origin == "regular").order_by(Lesson.date)
+        )
     )
-    for day in missing:
-        if day in problems:
-            _log_skip(enrolment, day, problems[day])
-            continue
+    taken_weeks = {lesson_rules.week_of(lesson.date) for lesson in existing}
+    wanted_dates = [day for day, slot in slots.items() if wanted(day, slot.start)]
+    missing: dict[lesson_rules.Slot, list[date]] = {}
+    for day in wanted_dates:
+        if lesson_rules.week_of(day) not in taken_weeks:
+            missing.setdefault(slots[day], []).append(day)
+    problems: dict[date, str] = {}
+    for slot, days in missing.items():
+        problems |= timetable.clashing_dates(
+            session,
+            teacher_id=slot.teacher_id,
+            room_id=slot.room_id,
+            start=slot.start,
+            minutes=enrolment.minutes,
+            dates=days,
+            student_ids=[enrolment.student_id],
+            group_id=group,
+        )
+    for day in sorted(day for days in missing.values() for day in days):
+        problem, slot = problems.get(day), slots[day]
+        if problem:
+            _record_clash(session, enrolment, day, problem)
+            if group and problem == "student_busy":
+                continue
         lesson = Lesson(
             id=uuid.uuid4(),
             kind="group" if group else "individual",
@@ -514,12 +649,14 @@ def _add_missing(
             term_id=enrolment.term_id,
             group_id=group,
             enrolment_id=None if group else enrolment.id,
-            teacher_id=enrolment.teacher_id,
-            room_id=enrolment.room_id,
+            teacher_id=slot.teacher_id,
+            room_id=slot.room_id,
             date=day,
-            starts_at=enrolment.starts_at,
+            starts_at=slot.start,
             minutes=enrolment.minutes,
-            status="scheduled",
+            status="cancelled" if problem else "scheduled",
+            cancelled_by="school" if problem else None,
+            cancelled_at=clock.now() if problem else None,
         )
         session.add(lesson)
         session.flush()
@@ -529,22 +666,62 @@ def _add_missing(
             )
         )
         session.flush()
-        _cancel_for_concert(session, lesson)
+        if not problem:
+            cancel_for_concert(session, lesson)
+        elif not has_started(lesson):
+            _tell_cancelled(session, lesson, family_refs(session, lesson))
     if group:
-        joined = [existing[day] for day in wanted_dates if day in existing]
+        weeks = {lesson_rules.week_of(day) for day in wanted_dates}
+
+        def mine(lesson: Lesson) -> bool:
+            return (
+                lesson.date >= enrolment.start_date
+                and (enrolment.end_date is None or lesson.date < enrolment.end_date)
+                and wanted(lesson.date, lesson.starts_at)
+            )
+
+        joined = [
+            lesson
+            for lesson in existing
+            if lesson_rules.week_of(lesson.date) in weeks and mine(lesson)
+        ]
         # Lessons of the group that were moved, from the member's start date.
         joined += [
             lesson
             for lesson in session.scalars(
-                select(Lesson).where(
-                    Lesson.group_id == group,
-                    Lesson.origin == "moved",
-                    Lesson.date >= enrolment.start_date,
-                )
+                select(Lesson).where(Lesson.group_id == group, Lesson.origin == "moved")
             )
-            if wanted(lesson.date, lesson.starts_at)
+            if mine(lesson)
         ]
         _join(session, enrolment, joined)
+
+
+def _remove_after_end(session: Session, enrolment: Enrolment, locked: set[str]) -> None:
+    """For an enrolment with an end date: from that day on, the regular and moved lessons
+    ahead that staff have not marked go, and so do the bookings that make them up.
+    Earlier lessons, their entitlements and their bookings stay."""
+    lost = session.scalars(
+        select(Lesson)
+        .join(LessonStudent, LessonStudent.lesson_id == Lesson.id)
+        .where(
+            LessonStudent.enrolment_id == enrolment.id,
+            Lesson.origin != "makeup",
+            Lesson.date >= enrolment.end_date,
+        )
+    ).all()
+    for lesson in lost:
+        booking = booking_of(session, lesson.id)
+        if booking is None or has_started(booking):
+            continue
+        if lesson_rules.month_of(booking.date) not in locked:
+            cancel(session, booking, "parent")
+    for lesson, entry in _upcoming(session, enrolment, locked):
+        if lesson.origin == "makeup" or lesson.date < enrolment.end_date:
+            continue
+        # One that was made up already keeps its history.
+        if entry.marked_by != "staff" and booking_of(session, lesson.id) is None:
+            _remove_student(session, lesson, entry)
+    session.flush()
 
 
 def _withdraw(session: Session, enrolment: Enrolment, locked: set[str]) -> None:
@@ -569,7 +746,12 @@ def _withdraw(session: Session, enrolment: Enrolment, locked: set[str]) -> None:
 
 
 def _publish_if_changed(
-    session: Session, enrolment: Enrolment, term: Term, total: int, billable: int
+    session: Session,
+    enrolment: Enrolment,
+    term: Term,
+    total: int,
+    billable: int,
+    teacher_id: uuid.UUID,
 ) -> None:
     """`school.enrolment_changed` with the whole state, only when it differs from the last."""
     student = session.get(Student, enrolment.student_id)
@@ -600,11 +782,13 @@ def _publish_if_changed(
             "course_name_cs": course.name_cs,
             "course_name_en": course.name_en,
             "kind": course.kind,
-            "teacher_id": enrolment.teacher_id,
+            "teacher_id": teacher_id,
             "term_price": price.amount if price else None,
             "lessons_total": total,
             "lessons_billable": billable,
             "status": enrolment.status,
+            # Only when set: the first day without lessons.
+            **({"end_date": enrolment.end_date} if enrolment.end_date else {}),
         }
     )
     if enrolment.published == state:
@@ -619,23 +803,54 @@ def _publish_if_changed(
 
 def sync(session: Session, enrolment: Enrolment) -> None:
     """Make the lessons and the event of one enrolment match it. Safe to repeat.
-    An erased family's enrolment is left as it is."""
+    An erased family's enrolment is left as it is.
+
+    Lessons follow the weekly time of their date; the counts in the event are of the
+    weekday the enrolment is billed on, so a change of time changes no money.
+    """
     timetable.lock(session)
     session.flush()
     if erased(session, enrolment.student_id):
         return
+    student = session.get(Student, enrolment.student_id)
+    leaving = session.get(Family, student.family_id).status == "left"
+    today = clock.today()
+    if enrolment.status == "active" and enrolment.end_date and enrolment.end_date <= today:
+        enrolment.status = "ended"
     term = session.get(Term, enrolment.term_id)
     locked = locked_months(session)
-    whole = timetable.weekly_dates(session, term, enrolment.weekday, term.starts_on)
-    billable = [day for day in whole if day >= enrolment.start_date]
+    past, current = timetable.history_of(session, enrolment)
+    slots = lesson_rules.slot_dates(
+        term.starts_on,
+        term.ends_on,
+        timetable.breaks_of(session, term.year_id),
+        past,
+        current,
+    )
+    weekday = enrolment.billing_weekday
+    whole = timetable.weekly_dates(
+        session, term, enrolment.weekday if weekday is None else weekday, term.starts_on
+    )
+
+    def attends(day: date) -> bool:
+        end = enrolment.end_date
+        return day >= enrolment.start_date and (end is None or day < end)
+
+    billable = [day for day in whole if attends(day)]
     if enrolment.status == "active":
-        _remove_free_days(session, enrolment, set(whole), locked)
-        _add_missing(session, enrolment, billable, locked)
+        if enrolment.end_date:
+            _remove_after_end(session, enrolment, locked)
+        _remove_free_days(session, enrolment, set(slots), locked)
+        mine = {day: slot for day, slot in slots.items() if attends(day)}
+        _add_missing(session, enrolment, mine, locked)
         enrolment.lessons_generated = True
         session.flush()
+    elif enrolment.end_date and not leaving:
+        _remove_after_end(session, enrolment, locked)
     else:
         _withdraw(session, enrolment, locked)
-    _publish_if_changed(session, enrolment, term, len(whole), len(billable))
+    teacher_id = lesson_rules.slot_on(today, past, current).teacher_id
+    _publish_if_changed(session, enrolment, term, len(whole), len(billable), teacher_id)
 
 
 def _sync_where(session: Session, query) -> None:

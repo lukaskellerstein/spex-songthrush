@@ -1,7 +1,7 @@
 /** The office plans a concert: first the preview of what it takes away, then the plan. */
 import { useState } from "react";
 
-import { concerts, type ClashingLesson, type Options, type Preview } from "../../api/concerts";
+import { concerts, type ClashingLesson, type OfficeConcert, type Options, type Preview } from "../../api/concerts";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { formatDate } from "../../components/format";
 import { useLoad } from "../../components/useLoad";
@@ -26,9 +26,31 @@ function Lessons({ lessons }: { lessons: ClashingLesson[] }) {
   );
 }
 
-function PlanForm({ options, onPlanned }: { options: Options; onPlanned: () => Promise<void> }) {
+/** A new concert, or with `concert` the title and program of one that is planned. */
+function PlanForm({
+  options,
+  concert,
+  onPlanned,
+}: {
+  options: Options;
+  concert?: OfficeConcert;
+  onPlanned: () => Promise<void>;
+}) {
   const { t, language } = useI18n();
-  const empty = { title: "", date: "", start: "18:00", minutes: "120", room_id: "", items: [NO_ENTRY] };
+  const blank = { title: "", date: "", start: "18:00", minutes: "120", room_id: "", items: [NO_ENTRY] };
+  const empty = concert
+    ? {
+        ...blank,
+        title: concert.title,
+        date: concert.date,
+        items: concert.items.map((entry) => ({
+          student_id: entry.student_id ?? "",
+          piece: entry.piece,
+          teacher_id: entry.teacher_id ?? "",
+        })),
+      }
+    : blank;
+  const label = concert ? t("concerts.editOf", { title: concert.title }) : t("concerts.new");
   const [form, setForm] = useState(empty);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [planned, setPlanned] = useState(false);
@@ -51,18 +73,20 @@ function PlanForm({ options, onPlanned }: { options: Options; onPlanned: () => P
   });
 
   async function plan(seen: Preview) {
-    const question = t("concerts.planConfirm", {
+    const question = t(concert ? "concerts.editConfirm" : "concerts.planConfirm", {
       date: formatDate(form.date, language),
       lessons: seen.lessons.length,
     });
     if (!window.confirm(question)) return;
+    const cancel_lesson_ids = seen.lessons.map((l) => l.id);
     try {
-      await concerts.plan({ ...body(), title: form.title, cancel_lesson_ids: seen.lessons.map((l) => l.id) });
+      if (concert) await concerts.edit(concert.id, { title: form.title, items: form.items, cancel_lesson_ids });
+      else await concerts.plan({ ...body(), title: form.title, cancel_lesson_ids });
     } catch (error) {
       setPreview(null); // what it would cancel may be something else now
       throw error;
     }
-    setForm(empty);
+    if (!concert) setForm(empty);
     setPreview(null);
     setPlanned(true);
     await onPlanned();
@@ -71,30 +95,36 @@ function PlanForm({ options, onPlanned }: { options: Options; onPlanned: () => P
   return (
     <form
       className="wide"
-      aria-label={t("concerts.new")}
-      onSubmit={submit.onSubmit(async () => setPreview(await concerts.preview(body())))}
+      aria-label={label}
+      onSubmit={submit.onSubmit(async () =>
+        setPreview(concert ? await concerts.previewEdit(concert.id, form.items) : await concerts.preview(body())),
+      )}
     >
-      <h2>{t("concerts.new")}</h2>
+      {!concert && <h2>{label}</h2>}
       <TextField label={t("concerts.name")} value={form.title} onChange={(title) => set({ title })} />
-      <TextField label={t("concerts.date")} type="date" value={form.date} onChange={(date) => set({ date })} />
-      <TextField label={t("concerts.start")} type="time" value={form.start} onChange={(start) => set({ start })} />
-      <TextField
-        label={t("concerts.minutes")}
-        type="number"
-        value={form.minutes}
-        onChange={(minutes) => set({ minutes })}
-      />
-      <label>
-        {t("concerts.hall")}
-        <select required value={body().room_id} onChange={(e) => set({ room_id: e.target.value })}>
-          {options.halls.map((hall) => (
-            <option key={hall.id} value={hall.id}>
-              {hall.building}, {hall.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      {options.halls.length === 0 && <p className="muted">{t("concerts.noHall")}</p>}
+      {!concert && (
+        <>
+          <TextField label={t("concerts.date")} type="date" value={form.date} onChange={(date) => set({ date })} />
+          <TextField label={t("concerts.start")} type="time" value={form.start} onChange={(start) => set({ start })} />
+          <TextField
+            label={t("concerts.minutes")}
+            type="number"
+            value={form.minutes}
+            onChange={(minutes) => set({ minutes })}
+          />
+          <label>
+            {t("concerts.hall")}
+            <select required value={body().room_id} onChange={(e) => set({ room_id: e.target.value })}>
+              {options.halls.map((hall) => (
+                <option key={hall.id} value={hall.id}>
+                  {hall.building}, {hall.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {options.halls.length === 0 && <p className="muted">{t("concerts.noHall")}</p>}
+        </>
+      )}
       {form.items.map((item, index) => (
         <fieldset key={index}>
           <legend>{t("concerts.entry", { number: index + 1 })}</legend>
@@ -164,11 +194,11 @@ function PlanForm({ options, onPlanned }: { options: Options; onPlanned: () => P
             </>
           )}
           <button type="button" disabled={submit.busy} onClick={() => submit.run(() => plan(preview))}>
-            {t("concerts.plan")}
+            {t(concert ? "concerts.save" : "concerts.plan")}
           </button>
         </section>
       )}
-      {planned && <p role="status">{t("concerts.planned")}</p>}
+      {planned && <p role="status">{t(concert ? "common.saved" : "concerts.planned")}</p>}
       <ErrorMessage error={submit.error} />
     </form>
   );
@@ -195,6 +225,12 @@ export function ConcertsPage() {
             <details>
               <summary>{t("concerts.lessons", { lessons: concert.cancelled_lessons.length })}</summary>
               <Lessons lessons={concert.cancelled_lessons} />
+            </details>
+          )}
+          {concert.status === "planned" && !concert.started && options.data && (
+            <details>
+              <summary>{t("concerts.edit")}</summary>
+              <PlanForm options={options.data} concert={concert} onPlanned={all.reload} />
             </details>
           )}
           {concert.status === "planned" && !concert.started && (

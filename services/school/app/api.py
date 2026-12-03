@@ -302,13 +302,25 @@ def add_break(year_id: uuid.UUID, body: BreakBody, session: SessionDep):
     first, second = _terms(session, year.id)
     if not rules.break_valid((body.start, body.end), (first.starts_on, second.ends_on)):
         raise ApiError(422, "break_invalid", "The break is reversed or outside the year")
+    overlapping = session.scalar(
+        select(SchoolBreak.id)
+        .where(
+            SchoolBreak.year_id == year.id,
+            SchoolBreak.starts_on <= body.end,
+            SchoolBreak.ends_on >= body.start,
+        )
+        .limit(1)
+    )
+    if overlapping:
+        raise ApiError(409, "break_overlap", "It overlaps a break of the year")
     session.add(
         SchoolBreak(year_id=year.id, name=body.name, starts_on=body.start, ends_on=body.end)
     )
     session.flush()
-    from . import makeups  # as in _sync_lessons: not at import time
+    from . import joining, makeups  # as in _sync_lessons: not at import time
 
     makeups.withdraw_times(session, body.start, body.end, None)
+    joining.cancel_trials_ahead(session, body.start, body.end)
     _sync_lessons(session, year.id)
     return _year_row(session, year)
 
@@ -381,18 +393,25 @@ def create_building(body: NewBuilding, session: SessionDep):
 
 @router.put("/buildings/{building_id}", dependencies=Office)
 def update_building(building_id: uuid.UUID, body: BuildingBody, session: SessionDep):
-    """Name and the whole opening hours. Availability outside new hours is kept."""
-    building = _found(session, Building, building_id, "building_not_found", lock=True)
-    if not rules.hours_valid([(h.weekday, h.opens, h.closes) for h in body.hours]):
-        raise ApiError(422, "hours_invalid", "Opening hours are reversed or a weekday is twice")
-    building.name = body.name
-    _flush(session, _name_taken())
-    session.execute(delete(OpeningHours).where(OpeningHours.building_id == building.id))
-    session.add_all(
-        OpeningHours(building_id=building.id, weekday=h.weekday, opens=h.opens, closes=h.closes)
-        for h in body.hours
-    )
-    session.flush()
+    """Name and the whole opening hours. Availability outside new hours is kept; hours
+    that no longer hold a booked lesson are refused."""
+    from . import edits  # as in _sync_lessons: not at import time
+
+    with edits.guarded(session):
+        building = _found(session, Building, building_id, "building_not_found", lock=True)
+        if not rules.hours_valid([(h.weekday, h.opens, h.closes) for h in body.hours]):
+            raise ApiError(
+                422, "hours_invalid", "Opening hours are reversed or a weekday is twice"
+            )
+        building.name = body.name
+        _flush(session, _name_taken())
+        session.execute(delete(OpeningHours).where(OpeningHours.building_id == building.id))
+        session.add_all(
+            OpeningHours(
+                building_id=building.id, weekday=h.weekday, opens=h.opens, closes=h.closes
+            )
+            for h in body.hours
+        )
     return _building_row(session, building)
 
 
@@ -407,10 +426,13 @@ def create_room(building_id: uuid.UUID, body: RoomBody, session: SessionDep):
 
 @router.put("/rooms/{room_id}", dependencies=Office)
 def update_room(room_id: uuid.UUID, body: RoomBody, session: SessionDep):
-    room = _found(session, Room, room_id, "room_not_found", lock=True)
-    for field, value in body.model_dump().items():
-        setattr(room, field, value)
-    _flush(session, _name_taken())
+    from . import edits  # as in _sync_lessons: not at import time
+
+    with edits.guarded(session):
+        room = _found(session, Room, room_id, "room_not_found", lock=True)
+        for field, value in body.model_dump().items():
+            setattr(room, field, value)
+        _flush(session, _name_taken())
     return _room_row(room)
 
 
@@ -443,14 +465,16 @@ def list_courses(session: SessionDep):
 @router.put("/courses/{course_id}", dependencies=Office)
 def update_course(course_id: uuid.UUID, body: CourseBody, session: SessionDep):
     """Group courses only: the individual ones are fixed."""
-    course = session.get(Course, course_id, with_for_update=True)
-    if course is None or course.kind != "group":
-        raise ApiError(404, "course_not_found", "No such group course")
-    if not rules.age_range_valid(body.min_age, body.max_age):
-        raise ApiError(422, "course_invalid", "The youngest age is above the oldest")
-    for field, value in body.model_dump().items():
-        setattr(course, field, value)
-    session.flush()
+    from . import edits  # as in _sync_lessons: not at import time
+
+    with edits.guarded(session):
+        course = session.get(Course, course_id, with_for_update=True)
+        if course is None or course.kind != "group":
+            raise ApiError(404, "course_not_found", "No such group course")
+        if not rules.age_range_valid(body.min_age, body.max_age):
+            raise ApiError(422, "course_invalid", "The youngest age is above the oldest")
+        for field, value in body.model_dump().items():
+            setattr(course, field, value)
     return _course_row(course)
 
 

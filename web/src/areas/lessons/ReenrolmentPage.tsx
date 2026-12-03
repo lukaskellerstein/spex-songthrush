@@ -5,7 +5,7 @@ import { ApiError } from "../../api/client";
 import { lessons, type Round } from "../../api/lessons";
 import { school } from "../../api/school";
 import { ErrorMessage } from "../../components/ErrorMessage";
-import { formatDate } from "../../components/format";
+import { formatDate, formatMomentDate } from "../../components/format";
 import { useLoad } from "../../components/useLoad";
 import { useSubmit } from "../../components/useSubmit";
 import { useI18n } from "../../i18n";
@@ -48,6 +48,7 @@ function RoundView({ termId }: { termId: string }) {
       <ErrorMessage error={error} />
       {data === null && !error && <p>{t("app.loading")}</p>}
       {data && <DeadlineForm round={data} onSaved={reload} />}
+      {data?.deadline && <Notify round={data} onSent={reload} />}
       {data?.deadline && data.rows.length === 0 && <p className="muted">{t("reenrolment.empty")}</p>}
       {data?.rows.map((row) => <PlaceCard key={row.enrolment_id} row={row} onChanged={reload} />)}
     </>
@@ -79,6 +80,35 @@ function DeadlineForm({ round, onSaved }: { round: Round; onSaved: () => Promise
       {submit.done && <p role="status">{t("common.saved")}</p>}
       <ErrorMessage error={submit.error} />
     </form>
+  );
+}
+
+/** Write to the families with a place waiting for an answer. */
+function Notify({ round, onSent }: { round: Round; onSent: () => Promise<void> }) {
+  const { t, language } = useI18n();
+  const submit = useSubmit();
+  const [families, setFamilies] = useState<number | null>(null);
+
+  function send() {
+    if (!window.confirm(t("reenrolment.notifyConfirm"))) return;
+    setFamilies(null);
+    submit.run(async () => {
+      setFamilies((await lessons.notify(round.term_id)).families);
+      await onSent();
+    });
+  }
+
+  return (
+    <>
+      {round.notified_at && (
+        <p className="muted">{t("reenrolment.notified", { date: formatMomentDate(round.notified_at, language) })}</p>
+      )}
+      <button type="button" disabled={submit.busy} onClick={send}>
+        {t("reenrolment.notify")}
+      </button>
+      {families !== null && <p role="status">{t("reenrolment.sent", { families })}</p>}
+      <ErrorMessage error={submit.error} />
+    </>
   );
 }
 

@@ -155,12 +155,14 @@ def test_the_job_backfills_once(town):
     assert town.events("school.enrolment_changed") == events
 
 
-def test_backfill_skips_a_date_that_would_clash(town, caplog):
+def test_backfill_makes_a_clashing_date_cancelled_by_the_school(town, caplog):
     town.enrol()
     forget_lessons(town)
     created(town.trial(town.applicant(2), date="2026-09-14"))
     job(town, "sync-lessons")
-    assert dates(town.lessons()) == [d for d in MONDAYS if d != "2026-09-14"]
+    assert dates(town.lessons()) == MONDAYS
+    cancelled = [r for r in town.lessons() if r["status"] == "cancelled"]
+    assert [(r["date"], r["cancelled_by"]) for r in cancelled] == [("2026-09-14", "school")]
     assert "2026-09-14" in caplog.text
 
 
@@ -377,7 +379,9 @@ def test_an_ill_teacher_cancels_two_days_in_one_step(town):
     open_time = town.makeup_time("2026-09-08", start="18:00")
     later = town.makeup_time("2026-09-16", start="18:00")
     at("2026-09-07", "08:00")
-    assert created(bulk(town, "2026-09-07", "2026-09-08"), 200) == {"cancelled": 2, "withdrawn": 1}
+    assert created(bulk(town, "2026-09-07", "2026-09-08"), 200) == {
+        "cancelled": 2, "withdrawn": 1, "trials": 0, "started_skipped": 0,
+    }
     rows = town.lessons(to="2026-09-08")
     assert sorted((r["teacher_id"] == town.petr, r["status"], r["cancelled_by"]) for r in rows) == [
         (False, "scheduled", None),

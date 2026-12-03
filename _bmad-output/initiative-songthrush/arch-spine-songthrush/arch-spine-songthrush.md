@@ -56,13 +56,16 @@ Docker build context is the repository root so services can install `libs/common
 | identity.signin_link_requested | family_id, email, name, language, url, expires_at | messages |
 | school.family_changed | family_id, name, parent_name, email, phone, language, address, status(active/left), version | identity (creates/updates parent account), billing, messages |
 | school.family_erased | family_id | identity, billing, messages |
-| school.enrolment_changed | enrolment_id, family_id, student_id, student_name, term_id, term_name, year_name, term_number(1/2), term_start, term_end, course_id, course_name, course_name_cs, course_name_en, kind(individual/group), teacher_id, term_price (null while not set), lessons_total, lessons_billable, status(active/ended), version | billing, messages |
+| school.enrolment_changed | end_date? (only on an ended placement: first day without lessons), enrolment_id, family_id, student_id, student_name, term_id, term_name, year_name, term_number(1/2), term_start, term_end, course_id, course_name, course_name_cs, course_name_en, kind(individual/group), teacher_id, term_price (null while not set), lessons_total, lessons_billable, status(active/ended), version | billing, messages |
 | school.refund_due | refund_id, lesson_id, family_id, student_name, course_name, course_name_cs, course_name_en, lesson_date, amount, term_id | billing |
 | school.place_offered | offer_id, family_id, student_name, course_name, teacher_name, weekday, time, start_date, room, building | messages |
 | school.trial_invited | trial_id, family_id, student_name, course_name, teacher_name, starts_at, minutes, room, building | messages |
 | school.lesson_cancelled | lesson_id, families[{family_id, student_name, course_name}], starts_at, teacher_name, same_day | messages |
 | school.lesson_moved | lesson_id (the new lesson), families[{family_id, student_name, course_name}], old_starts_at, new_starts_at, room, building | messages |
 | school.makeup_booked | family_id, student_name, teacher_name, starts_at, room, building | messages |
+| school.lesson_restored | lesson_id, families[{family_id, student_name, course_name}], starts_at, teacher_name | messages |
+| school.placement_changed | change(moved/ended), families[{family_id, student_name, course_name}], from (date), teacher_name, weekday, time, room, building | messages |
+| school.reenrolment_opened | families[{family_id}], deadline (date) | messages |
 | billing.invoice_issued | invoice_id, number, family_id, total, due_date, variable_symbol, term_name, account_name, account_number, lines[{kind(course/discount/money_back/rent/deposit), student_name, course_name (empty on discount; the instrument on rent and deposit), lesson_date (money_back only), amount (signed)}] | messages |
 | billing.reminder_due | invoice_id, number, family_id, total, outstanding (decimal string), due_date, variable_symbol, account_name, account_number | messages |
 | billing.family_block_changed | family_id, blocked, version | school |
@@ -176,18 +179,18 @@ identity: accounts, sessions, sign-in links. school: school years, terms, breaks
 - `lesson_students` (lesson, student, enrolment, `mark` attended/excused/not_excused or null, `note`, `marked_by` parent/staff, `excused_at`). No lesson without a student. A lesson is marked when it is cancelled or every student has a mark.
 - `makeup_times` (status open/booked/withdrawn), `refunds` (one per lesson), `month_locks` (`YYYY-MM`), `family_blocks` (projection of billing, newer `version` wins), `reenrolment_rounds` (next term, deadline), `confirmations` (enrolment, next term, next group?, status pending/confirmed/declined/expired, new enrolment?). `enrolments` gain `lessons_generated`, `event_version`, `published` (last event data).
 
-**Occupancy** (`timetable._bookings`): scheduled lessons; class-group slots on dates without a regular row of that group (a cancelled row frees the date); open offers; trials; open make-up times; pending confirmations until their deadline (individual: teacher, room, student; group: student). Pending ones are also seats of the next group. `timetable.place` checks a new time in full; `timetable.clashing_dates` only refuses clashes, for a time already held (lessons of an enrolment, joining a group lesson, restoring).
+**Occupancy** (`timetable._bookings`): scheduled lessons; class-group slots (as in force on each date, see "Placement changes") in weeks without a regular row of that group (a cancelled row frees the date); open offers; trials; open make-up times; pending confirmations until their deadline (individual: teacher, room, student; group: student). Pending ones are also seats of the next group. `timetable.place` checks a new time in full; `timetable.clashing_dates` only refuses clashes, for a time already held (lessons of an enrolment, joining a group lesson, restoring).
 
 **Rules for later stories**
 
 - Every lesson write runs under `timetable.lock` (taken before anything is read) and refuses or skips a date in a locked month (INV-3, A10).
 - `lessons.cancel(session, lesson, by, note)` is the only way a lesson is cancelled (concerts use it). By teacher or school it publishes `school.lesson_cancelled` and withdraws a make-up time; by parent it reopens the time, without event.
-- `lessons.sync(session, enrolment)` makes lessons and `school.enrolment_changed` match an enrolment; idempotent. Called by every change that touches them and by the hourly job `sync-lessons` (also at start: backfill). The first run makes all dates from the start date, later ones only dates not yet started; untouched future regular lessons on days that are no longer teaching days are removed (A15); an ended enrolment loses its future lessons that staff have not marked (a parent's excuse does not keep one), its make-up bookings and its pending confirmation. A clashing date is skipped and logged. The event is published only when its data differs. `lessons_total` counts the whole term's calendar, `lessons_billable` from the start date.
+- `lessons.sync(session, enrolment)` makes lessons and `school.enrolment_changed` match an enrolment; idempotent. Called by every change that touches them and by the hourly job `sync-lessons` (also at start: backfill). The first run makes all dates from the start date, later ones only dates not yet started; untouched future regular lessons on days that are no longer teaching days are removed (A15); an ended enrolment loses its future lessons that staff have not marked (a parent's excuse does not keep one), its make-up bookings and its pending confirmation. A week that has a regular lesson already gets no other; a clashing date is not dropped (see "Placement changes", clashes). The event is published only when its data differs. `lessons_total` counts the whole term's calendar, `lessons_billable` from the start date.
 - "Started" and "24 hours before" compare real moments (`lesson_rules`).
-- Make-up entitlements are derived, never stored: an individual regular lesson cancelled by teacher or school (each one), or marked `excused` (one booking per student, course and term). Not excused, group and make-up lessons give none. A make-up is at an open time of the enrolment's teacher with the same length, at least 24 h ahead, by the term's end; any mark of it uses the entitlement up. A booking whose source stops qualifying is cancelled by school if still ahead.
-- Marking a cancelled lesson that has started restores it, unless it was made up, moved, paid back, its booking was the parent's cancellation, or the time is taken.
-- Money back (job `refunds-due`, after the term): once per individual lesson cancelled by teacher or school with no make-up that took place: current price of year and course // lessons of that weekday in the term. Waits while the make-up is unmarked or the price is unset.
-- A bulk cancellation cancels scheduled lessons of the days that staff have not marked and withdraws open make-up times; refused whole if a month in the range is closed.
+- Make-up entitlements are derived, never stored: an individual regular lesson cancelled by teacher or school (each one), or marked `excused` (one booking per student, course and term). Not excused, group and make-up lessons give none. A make-up is at an open time of the enrolment's teacher with the same length, at least 24 h ahead, by the term's end; any mark of it uses the entitlement up. A booking whose source stops qualifying is cancelled by school if still ahead. A make-up of a lesson cancelled by teacher or school that is marked `excused` is `released`: it is no booking anywhere, so the entitlement returns (marking it used again cancels a second booking still ahead, else `makeup_booked`).
+- Marking a cancelled lesson that has started restores it (one cancelled by the school only by the office, which publishes `school.lesson_restored`), unless it was made up, moved, paid back, its booking was the parent's cancellation, or the time is taken.
+- Money back (job `refunds-due`, after the term): once per individual lesson cancelled by teacher or school with no make-up that took place: current price of year and course // lessons of the billed weekday (`billing_weekday`, else `weekday`) in the term. Nothing for lessons dated on or after the enrolment's `end_date`. Waits while the make-up is unmarked or the price is unset.
+- A bulk cancellation cancels scheduled lessons of the days that staff have not marked (started ones only with `include_started`), cancels the trials not yet started and withdraws open make-up times; refused whole if a month in the range is closed.
 - Only a cancelled group lesson is moved, once (to-move list: those of groups with members). A moved lesson and a new make-up time must be ahead, inside a term and on no holiday or break; adding a break withdraws the open make-up times in it.
 - Re-enrolment: the previous term is the latest ending before the next starts. Opening (or moving the deadline, inclusive, before the term) makes a pending confirmation for every active enrolment of it, copying group slots; enrolments made during an open round get one too. Confirming makes an enrolment from the term's start, with lessons.
 
@@ -202,15 +205,39 @@ identity: accounts, sessions, sign-in links. school: school years, terms, breaks
 | `GET /lessons?from&to&teacher_id&room_id&building_id` (at most 400 days; a teacher from the current school year) | office, teacher |
 | `PUT /lessons/{id}/marks` `{students:[{student_id,mark,note?}]}` | office, teacher |
 | `POST /lessons/{id}/cancel` `{by: teacher\|school, note?}` (a teacher: started lesson, `by=teacher`) | office, teacher |
-| `POST /cancellations` `{from,to,by,teacher_id?}` (`by=teacher` needs `teacher_id`) -> `{cancelled,withdrawn}` | office |
+| `POST /cancellations` `{from,to,by,teacher_id?,include_started?}` (`by=teacher` needs `teacher_id`) -> `{cancelled,withdrawn,trials,started_skipped}` | office |
+| `POST /lessons/{id}/excuse` `{student_id}` (the parent's excuse, same 24 h rule) | office |
+| `GET /trials?from&to&teacher_id&room_id&building_id` (filters as for lessons) | office, teacher |
+| `GET /attention` -> `{inactive_teacher[], clashes[]}` | office |
 | `GET /lessons/to-move`; `POST /lessons/{id}/move` `{date,start,room_id}` | office |
 | `GET /teaching/students` (name, parents' phone and email, notes) | teacher |
 | `GET /makeup-times`, `POST /makeup-times` `{date,start,minutes,room_id,teacher_id?}`, `DELETE /makeup-times/{id}` | office, teacher |
 | `GET /family/lessons` (`{blocked, lessons, entitlements with bookable times}`), `POST /family/lessons/{id}/excuse` `{student_id}`, `POST /family/makeups` `{lesson_id,makeup_time_id}`, `POST /family/makeups/{lesson_id}/cancel` | parent |
 | `GET /family/reenrolments`, `POST /family/reenrolments/{enrolment_id}/confirm\|decline` | parent |
-| `GET`/`PUT /reenrolments/{term_id}` `{deadline}`; `POST /reenrolments/{enrolment_id}/confirm\|decline` | office |
+| `GET`/`PUT /reenrolments/{term_id}` `{deadline}` (answer has `notified_at`); `POST /reenrolments/{enrolment_id}/confirm\|decline` | office |
+| `POST /reenrolments/{term_id}/notify` -> `{families}` | office |
+| `POST /enrolments/{id}/change`, `POST /groups/{id}/change` `{from,teacher_id,room_id,weekday,start}` -> `{from,...}`; `POST /enrolments/{id}/end` `{from}` -> `{end_date,...}` | office |
 
 **Codes:** `lesson_not_found`, `makeup_time_not_found`, `reenrolment_not_found` (404); `month_closed`, `lesson_not_started`, `lesson_started`, `already_excused`, `lesson_is_makeup`, `lesson_cancelled`, `makeup_booked`, `booking_cancelled`, `makeup_time_taken`, `too_late`, `no_entitlement`, `family_blocked`, `not_movable`, `reenrolment_closed`, `month_unmarked`, `month_not_ended` (409); `makeup_after_term`, `deadline_invalid`, `no_previous_term`, `range_invalid` (422).
+
+## Placement changes and audit rules (audit batch A)
+
+**Entities** (`school`, migration `0007`): `past_slots` (`enrolment_id` xor `group_id`, `until`, teacher, room, weekday, time), `lesson_clashes` (enrolment, date, code; once per enrolment and date), `enrolments.billing_weekday` (weekday billing counts on, set by the first change) and `end_date` (first day without lessons), `lessons.released` (unique make-up per source counts only unreleased scheduled ones), `reenrolment_rounds.notified_at`.
+
+**Placement** (`app/placement.py`, under `timetable.lock`; slot rules pure in `lesson_rules`):
+
+- The enrolment or group row holds the latest weekly time; the time of a date is the first `past_slots` row with `until` after it, else the row. A group member's time and history are the group's.
+- A change keeps the enrolment id, price and counts. Effective date: `from`, if in that week neither the old nor the new day lies before it or has started, else the next Monday. Lessons ahead move within their week by updating their rows; cancelled ones stay. Billing counts and refunds stay on `billing_weekday`.
+- A group change moves the group and its active members, is refused while it has an open offer or a trial ahead, and moves an unused next-term copy if free. Offers into a changed group start no earlier than its latest `until`.
+- Ending sets `end_date` (`sync` removes later lessons nobody on the staff has marked); `status` turns `ended` once the date arrives; make-ups of earlier lessons stay; no money back (A6).
+- Clashes: a regular date that clashes is made as a lesson cancelled by the school (families told) and recorded in `lesson_clashes`. A group member busy elsewhere while the group's lesson can take place is only recorded.
+- Bulk cancellation and a new break cancel trials not yet started and publish `school.lesson_cancelled` (`lesson_id` = trial id).
+
+**Edits of rooms, courses and opening hours** run inside `edits.guarded`: refused with `change_blocked` (`params.lessons[{kind lesson|trial|makeup_time|offer|group|concert, date, weekday, start, teacher, room, course}]`, at most 20, and `params.total`) if they newly break something booked ahead.
+
+**Other rules:** re-enrolment checks the group's age range on the next term's first day; a trial into a group counts seats and that date's trials against min(size limit, room capacity); breaks of a year do not overlap; an accepted offer starts no earlier than today (tomorrow if today's lesson began).
+
+**Codes:** `change_date_invalid` (422); `enrolment_not_found` (404); `enrolment_ended`, `enrolment_in_group`, `nothing_changes`, `no_lessons_left`, `group_has_offers`, `restore_office_only`, `change_blocked`, `break_overlap`, `no_recipients` (409).
 
 ## Invoices and payments (set by story 5)
 
@@ -287,7 +314,7 @@ identity: accounts, sessions, sign-in links. school: school years, terms, breaks
 - Nothing is sent from a handler or an endpoint: a message is first a row (`delivery.queue`), with id = uuid5(event or bulk id, `<channel>:<family id>`), insert-or-nothing, so it is never queued or written twice. A new kind of message needs its text in `rules`, its kind in the web dictionaries and, only if A21 lists it, a switch in `rules.CHOICES`.
 - Job `send` (every second, also `python -m app.cli send`) delivers up to 50 due rows, longest waiting first. A send that raises is logged by exception type only and tried again after 1, 2, 4 ... 60 s, without limit; only a sign-in link past `expires_at` is given up (`expired`).
 - A sign-in link's body is erased once sent or expired, and the API never returns or searches it.
-- Kinds: `signin_link`, `trial_invitation`, `place_offer`, `invoice`, `reminder`, `lesson_cancellation`, `lesson_moved`, `makeup_booking`, `announcement`. Switchable (A21), checked when queueing: email `place_offer`, `lesson_cancellation`, `makeup_booking`, `announcement`; SMS `lesson_cancellation`. Everything else always goes.
+- Kinds: `signin_link`, `trial_invitation`, `place_offer`, `invoice`, `reminder`, `lesson_cancellation`, `lesson_moved`, `makeup_booking`, `announcement`, `placement_change`, `lesson_restored`, `reenrolment_opened`. Switchable (A21), checked when queueing: email `place_offer`, `lesson_cancellation`, `makeup_booking`, `announcement`; SMS `lesson_cancellation`. Everything else always goes.
 - A handler whose family has no contact yet raises: the event is retried and nothing of it is queued. A lesson event makes one message per family, naming all its children. SMS only for a same-day cancellation and a family with a phone number.
 - "The parents of": families with an active enrolment (of that teacher or course) in a term not ended, the family not left; each once.
 - `contacts`, `enrolments`, `switched_off`, `messages` and the outbox files hold family data (erasure: "Numbers, personal data and concerts"). A sign-in row has the family of its event, but its id does not include it.
@@ -329,8 +356,8 @@ Backups age out within 30 days (A20, story 9). Teachers and staff are not erased
 
 **Concerts** (`school`, migration `0006`): `concerts` (date, start, minutes, hall, title, planned|cancelled), `concert_items` (position, student, piece, teacher), `concert_cancellations` (concert, lesson).
 
-- A planned concert takes the hall and the program's teachers (30-minute building move included). `timetable._bookings` counts it for one-off things only (trial, make-up time and booking, moved and restored lesson). Weekly offers, groups and re-enrolment ignore it; a lesson generated onto the evening is cancelled by school at once. Opening hours and availability are not asked of a concert.
-- Planning is refused by another concert or a trial, and by a clashing lesson that has started. It cancels clashing scheduled lessons (hall, or a program teacher) through `lessons.cancel(.., "school")` and withdraws clashing open make-up times; `cancel_lesson_ids` must equal what would be cancelled now.
+- A planned concert takes the hall, the program's teachers and its performers (30-minute building move included); a clashing lesson, a group lesson included, is cancelled whole. `timetable._bookings` counts it for one-off things only (trial, make-up time and booking, moved and restored lesson). Weekly offers, groups and re-enrolment ignore it; a lesson generated onto the evening is cancelled by school at once. Opening hours and availability are not asked of a concert.
+- Planning is refused by another concert or a trial, and by a clashing lesson that has started. It cancels clashing scheduled lessons (hall, a program teacher or a performer) through `lessons.cancel(.., "school")` and withdraws clashing open make-up times; `cancel_lesson_ids` must equal what would be cancelled now.
 - Cancelling a concert that has not begun frees the time; its lessons stay cancelled and are listed in the answer.
 
 | Endpoint (behind `/api/school`) | Roles |
@@ -338,6 +365,7 @@ Backups age out within 30 days (A20, story 9). Teachers and staff are not erased
 | `GET /numbers` | office |
 | `GET /family/export`; `GET /family/concerts` (coming ones with an own child; whole program) | parent |
 | `GET /concerts` (office: all, with photo consent and cancelled lessons; teacher: coming ones with own entries) | office, teacher |
+| `POST /concerts/{id}/preview` `{items}`; `PUT /concerts/{id}` `{title,items,cancel_lesson_ids}` (planned, not started; date, time and hall stay; cancelled lessons stay cancelled) | office |
 | `GET /concerts/options`; `POST /concerts/preview` `{date,start,minutes,room_id,items[{student_id,piece,teacher_id}]}` -> `{lessons, makeup_times}`; `POST /concerts` (the same and `title`, `cancel_lesson_ids`); `POST /concerts/{id}/cancel` | office |
 
 **Codes:** `concert_not_found` (404); `concert_changed`, `concert_cancelled`, `lesson_started`, `family_left`, `room_busy`, `teacher_busy` (409); `room_not_suitable` (not a hall), `date_in_past`, `outside_hours` (past midnight), `teacher_not_suitable` (422).

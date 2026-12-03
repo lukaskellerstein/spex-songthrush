@@ -18,13 +18,18 @@ from . import joining, lesson_rules, lessons, makeups, timetable
 from .api import Office, WallClock
 from .forms import FreeText
 from .models import (
+    Application,
+    ClassGroup,
     Course,
     Enrolment,
     Family,
     Lesson,
     LessonStudent,
+    Room,
     Student,
+    Teacher,
     Term,
+    Trial,
 )
 
 router = APIRouter()
@@ -77,6 +82,9 @@ def _staff_row(session: Session, lesson: Lesson, principal: Principal, locked: s
     return {
         **lessons.row(session, lesson),
         "locked": lesson_rules.month_of(lesson.date) in locked,
+        "teacher_active": session.get(Teacher, lesson.teacher_id).active,
+        # Whether an excuse made now would count as excused (A11).
+        "excuse_in_time": lesson_rules.in_time(lesson.date, lesson.starts_at, clock.now()),
         "students": [
             {
                 **_contacts(session, entry, principal),
@@ -128,6 +136,63 @@ def timetable_of(
     return rows
 
 
+def _trials(session: Session, *where):
+    """(trial, application, student, family) of trials that are on, erased families out."""
+    return session.execute(
+        select(Trial, Application, Student, Family)
+        .join(Application, Application.id == Trial.application_id)
+        .join(Student, Student.id == Application.student_id)
+        .join(Family, Family.id == Student.family_id)
+        .where(Trial.cancelled.is_(False), Family.erased_at.is_(None), *where)
+        .order_by(Trial.date, Trial.starts_at, Trial.room_id, Trial.id)
+    ).all()
+
+
+@router.get("/trials")
+def trials_of(
+    session: SessionDep,
+    first: date = Query(alias="from"),
+    last: date = Query(alias="to"),
+    teacher_id: uuid.UUID | None = None,
+    room_id: uuid.UUID | None = None,
+    building_id: uuid.UUID | None = None,
+    principal: Principal = Depends(staff),
+):
+    """Trial lessons, shown in the timetable beside the lessons."""
+    _check_range(first, last)
+    if principal.role == "teacher":
+        teacher_id = principal.id
+        first = max(first, current_year_start(session))
+    where = [Trial.date >= first, Trial.date <= last]
+    if teacher_id is not None:
+        where.append(Trial.teacher_id == teacher_id)
+    if room_id is not None:
+        where.append(Trial.room_id == room_id)
+    result = []
+    for trial, application, student, family in _trials(session, *where):
+        course = session.get(Course, application.course_id) if application.course_id else None
+        shown = {
+            "student_id": str(student.id),
+            "name": student.name,
+            "phone": family.phone,
+            "email": family.email,
+        }
+        if principal.role != "teacher":
+            shown["family_id"] = str(family.id)
+        row = {
+            **joining.trial_row(session, trial),
+            "course": joining.course_brief(course),
+            "course_name": joining.course_name(course, application.instrument, "cs"),
+            "student": shown,
+            "started": lesson_rules.has_started(trial.date, trial.starts_at, clock.now()),
+        }
+        row["building_id"] = str(session.get(Room, trial.room_id).building_id)
+        result.append(row)
+    if building_id is not None:
+        result = [row for row in result if row["building_id"] == str(building_id)]
+    return result
+
+
 @router.get("/teaching/students")
 def my_students(session: SessionDep, principal: Principal = Depends(teaching)):
     """Students with a lesson with this teacher now ahead or in the current school year."""
@@ -149,6 +214,20 @@ def my_students(session: SessionDep, principal: Principal = Depends(teaching)):
             students[entry.student_id] = {**_contacts(session, entry, principal), "notes": []}
         if entry.note:
             students[entry.student_id]["notes"].append({"date": lesson.date, "note": entry.note})
+    for _, _, student, family in _trials(
+        session,
+        Trial.teacher_id == principal.id,
+        Trial.date >= current_year_start(session),
+    ):
+        if student.id not in students:
+            students[student.id] = {
+                "student_id": str(student.id),
+                "name": student.name,
+                "phone": family.phone,
+                "email": family.email,
+                "notes": [],
+                "trial": True,  # known from a trial lesson only
+            }
     return sorted(students.values(), key=lambda s: (s["name"], s["student_id"]))
 
 
@@ -175,6 +254,7 @@ class BulkCancelBody(BaseModel):
     last: date = Field(alias="to")
     by: Literal["teacher", "school"]
     teacher_id: uuid.UUID | None = None
+    include_started: bool = False  # also lessons already begun and not marked
 
     @model_validator(mode="after")
     def _teacher_named(self):
@@ -193,7 +273,33 @@ def mark_lesson(
     """Marking a cancelled lesson that has started makes it take place again."""
     timetable.lock(session)
     lesson = lessons.found(session, lesson_id, _own(principal))
-    lessons.mark(session, lesson, [(s.student_id, s.mark, s.note) for s in body.students])
+    lessons.mark(
+        session,
+        lesson,
+        [(s.student_id, s.mark, s.note) for s in body.students],
+        office=principal.role != "teacher",
+    )
+    return _one(session, lesson, principal)
+
+
+class ExcuseBody(BaseModel):
+    student_id: uuid.UUID
+
+
+@router.post("/lessons/{lesson_id}/excuse")
+def excuse_for_parent(
+    lesson_id: uuid.UUID,
+    body: ExcuseBody,
+    session: SessionDep,
+    principal: Principal = Depends(require("office")),
+):
+    """A parent who phones: the same rules and effects as the parent's own excuse."""
+    timetable.lock(session)
+    lesson = lessons.found(session, lesson_id)
+    entry = session.get(LessonStudent, (lesson.id, body.student_id))
+    if entry is None or lessons.erased(session, body.student_id):
+        raise ApiError(404, "student_not_found", "No such student in this lesson")
+    lessons.excuse(session, lesson, entry)
     return _one(session, lesson, principal)
 
 
@@ -221,7 +327,8 @@ def cancel_lesson(
 def cancel_range(body: BulkCancelBody, session: SessionDep):
     """A teacher's illness, or the school closing: every lesson of those days at once.
 
-    Lessons that staff have marked stay. Open make-up times of the days are withdrawn.
+    Lessons that staff have marked stay, and ones already begun unless asked for. Trials
+    not yet begun are cancelled too, and open make-up times of the days withdrawn.
     """
     _check_range(body.first, body.last)
     timetable.lock(session)
@@ -235,15 +342,24 @@ def cancel_range(body: BulkCancelBody, session: SessionDep):
     )
     if body.teacher_id is not None:
         query = query.where(Lesson.teacher_id == body.teacher_id)
-    cancelled = 0
+    cancelled = started_skipped = 0
     for lesson in session.scalars(query).all():
         if any(e.marked_by == "staff" for e in lessons.students_of(session, lesson.id)):
             continue
+        if not body.include_started and lessons.has_started(lesson):
+            started_skipped += 1
+            continue
         lessons.cancel(session, lesson, body.by)
         cancelled += 1
+    trials = joining.cancel_trials_ahead(session, body.first, body.last, body.teacher_id)
     # After the lessons: a time a parent gave up earlier is open again and goes too.
     withdrawn = makeups.withdraw_times(session, body.first, body.last, body.teacher_id)
-    return {"cancelled": cancelled, "withdrawn": withdrawn}
+    return {
+        "cancelled": cancelled,
+        "withdrawn": withdrawn,
+        "trials": trials,
+        "started_skipped": started_skipped,
+    }
 
 
 # --- group lessons to move ---------------------------------------------------------------
@@ -305,6 +421,9 @@ def move_lesson(
     makeups.check_future_teaching_day(session, body.date, body.start)
     lessons.check_open(session, source.date, body.date)
 
+    # The group's teacher on the new date: it may have changed since.
+    group = session.get(ClassGroup, source.group_id)
+    teacher_id = timetable.slot_on(session, group, body.date).teacher_id
     # The students of the cancelled lesson who stay, and members who started by then.
     theirs = [e.enrolment_id for e in lessons.students_of(session, source.id)]
     members = session.scalars(
@@ -313,6 +432,7 @@ def move_lesson(
             Enrolment.group_id == source.group_id,
             Enrolment.status == "active",
             Enrolment.id.in_(theirs) | (Enrolment.start_date <= body.date),
+            Enrolment.end_date.is_(None) | (Enrolment.end_date > body.date),
         )
         .order_by(Enrolment.created_at, Enrolment.id)
     ).all()
@@ -323,7 +443,7 @@ def move_lesson(
     teacher, room = timetable.place(
         session,
         timetable.Needs(course.kind, course.instrument, course.size_limit),
-        teacher_id=source.teacher_id,
+        teacher_id=teacher_id,
         room_id=body.room_id,
         start=body.start,
         minutes=source.minutes,

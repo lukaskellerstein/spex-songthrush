@@ -7,13 +7,13 @@ from datetime import date
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from songthrush_common import clock, outbox
 from songthrush_common.db import SessionDep
 from songthrush_common.errors import ApiError
 
-from . import joining, lessons, reenrolment, rules, timetable
+from . import joining, lessons, placement, reenrolment, rules, timetable
 from .api import Office, Weekday, WallClock, _found
 from .forms import BirthDate, ChildBody, Contacts, PersonName, Wishes
 from .models import (
@@ -24,6 +24,7 @@ from .models import (
     Enrolment,
     Family,
     Offer,
+    Room,
     SchoolBreak,
     SchoolYear,
     Student,
@@ -154,6 +155,8 @@ def invite_to_trial(application_id: uuid.UUID, body: TrialBody, session: Session
         trial=True,
         replaces_trials_of=application.id,
     )
+    if course is not None:
+        _check_trial_seat(session, application, course, body)
     # Every earlier invitation still ahead is replaced.
     joining.cancel_future_trials(session, application.id)
     trial = Trial(
@@ -184,6 +187,39 @@ def invite_to_trial(application_id: uuid.UUID, body: TrialBody, session: Session
         },
     )
     return _one(session, application)
+
+
+def _check_trial_seat(session, application: Application, course, body: TrialBody) -> None:
+    """A trial that joins a group needs a seat: those taken that day and the other trials
+    of that date stay below the size limit and the room's capacity."""
+    group_id = timetable.joined_group(
+        timetable.group_shapes(session),
+        course.id,
+        body.date,
+        body.start,
+        timetable.end_time(body.start, body.minutes),
+        body.teacher_id,
+        body.room_id,
+    )
+    if group_id is None:
+        return
+    others = session.scalar(
+        select(func.count(Trial.id))
+        .join(Application, Application.id == Trial.application_id)
+        .where(
+            Trial.cancelled.is_(False),
+            Trial.application_id != application.id,
+            Trial.date == body.date,
+            Trial.starts_at == body.start,
+            Trial.minutes == body.minutes,
+            Trial.teacher_id == body.teacher_id,
+            Trial.room_id == body.room_id,
+            Application.course_id == course.id,
+        )
+    )
+    limit = min(course.size_limit, session.get(Room, body.room_id).capacity)
+    if joining.seats_taken(session, group_id, on=body.date) + others >= limit:
+        raise ApiError(409, "group_full", "The group is full")
 
 
 def _offer_term(session, start_date: date) -> Term:
@@ -234,6 +270,11 @@ def offer_place(application_id: uuid.UUID, body: OfferBody, session: SessionDep)
         teacher_id, room_id = body.teacher_id, body.room_id
 
     term = _offer_term(session, body.start_date)
+    if group is not None:
+        # The group's time shown applies from its latest change on.
+        changed = [until for until, _ in timetable.past_slots(session, group_id=group.id)]
+        if changed and body.start_date < max(changed):
+            raise ApiError(422, "start_date_invalid", "The group's time changes later")
     if group is not None and term.id != group.term_id:
         raise ApiError(422, "start_date_invalid", "The start date is not in the group's term")
     dates = _lesson_dates(session, term, weekday, body.start_date)
@@ -404,6 +445,53 @@ def delete_group(group_id: uuid.UUID, session: SessionDep):
     session.delete(group)
 
 
+class ChangeBody(BaseModel):
+    """Another teacher, room or weekly time from a date."""
+
+    since: date = Field(alias="from")
+    teacher_id: uuid.UUID
+    room_id: uuid.UUID
+    weekday: Weekday
+    start: WallClock
+
+    def change(self) -> placement.Change:
+        return placement.Change(
+            self.since, self.teacher_id, self.room_id, self.weekday, self.start
+        )
+
+
+class EndBody(BaseModel):
+    since: date = Field(alias="from")
+
+
+@router.post("/groups/{group_id}/change", dependencies=Office)
+def change_group(group_id: uuid.UUID, body: ChangeBody, session: SessionDep):
+    """The group and every member move; the answer says from which day."""
+    effective = placement.change_group(session, group_id, body.change())
+    group = session.get(ClassGroup, group_id)
+    return {"from": effective, "group": joining.group_row(session, group, _year_names(session))}
+
+
+@router.post("/enrolments/{enrolment_id}/change", dependencies=Office)
+def change_enrolment(enrolment_id: uuid.UUID, body: ChangeBody, session: SessionDep):
+    effective = placement.change_enrolment(session, enrolment_id, body.change())
+    enrolment = session.get(Enrolment, enrolment_id)
+    return {"from": effective, "enrolment": joining.weekly_row(session, enrolment)}
+
+
+@router.post("/enrolments/{enrolment_id}/end", dependencies=Office)
+def end_enrolment(enrolment_id: uuid.UUID, body: EndBody, session: SessionDep):
+    since = placement.end_enrolment(session, enrolment_id, body.since)
+    enrolment = session.get(Enrolment, enrolment_id)
+    return {"end_date": since, "enrolment": joining.weekly_row(session, enrolment)}
+
+
+@router.get("/attention", dependencies=Office)
+def attention(session: SessionDep):
+    """Lessons of teachers who no longer teach, and dates that clashed."""
+    return placement.attention(session)
+
+
 @router.get("/waiting-lists", dependencies=Office)
 def waiting_lists(session: SessionDep):
     """Per instrument or group course, first come first served by application time."""
@@ -553,8 +641,9 @@ def mark_left(family_id: uuid.UUID, session: SessionDep):
                 )
             ):
                 enrolment.status = "ended"
-        lessons.sync_family(session, family.id)
+        # First: `sync` withdraws what an end date would otherwise keep.
         joining.change_family(session, family, {"status": "left", "left_at": clock.now()})
+        lessons.sync_family(session, family.id)
     return joining.family_detail(session, family)
 
 

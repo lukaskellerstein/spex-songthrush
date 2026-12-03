@@ -234,18 +234,7 @@ def excuse(
     if entry is None or student.family_id != family.id:
         raise ApiError(404, "lesson_not_found", "No such lesson")
     lesson = session.get(Lesson, lesson_id)
-    lessons.check_open(session, lesson.date)
-    if lesson.status == "cancelled":
-        raise ApiError(409, "lesson_cancelled", "The lesson is cancelled")
-    if lessons.has_started(lesson):
-        raise ApiError(409, "lesson_started", "The lesson has started")
-    if entry.mark is not None:
-        raise ApiError(409, "already_excused", "Excused already")
-    now = clock.now()
-    if lesson.origin == "makeup" and lesson_rules.in_time(lesson.date, lesson.starts_at, now):
-        raise ApiError(409, "lesson_is_makeup", "Cancel the booking instead")
-    entry.mark = lesson_rules.excuse_mark(lesson.date, lesson.starts_at, now)
-    entry.marked_by, entry.excused_at = "parent", now
+    lessons.excuse(session, lesson, entry)
     return _own_row(session, lesson, student.id)
 
 

@@ -401,6 +401,121 @@ def makeup_email(
     )
 
 
+def placement_email(
+    language: str,
+    name: str,
+    *,
+    change: str,
+    pupils: list[tuple[str, str]],
+    since: date,
+    teacher_name: str,
+    weekday: int,
+    time: str,
+    room: str,
+    building: str,
+    url: str,
+) -> tuple[str, str]:
+    """`change` is "moved" (a new weekly time from `since`) or "ended"."""
+    language = language_of(language)
+    who = "\n".join(_pupils(pupils))
+    day, teacher = _WEEKDAYS[language][weekday], _line(teacher_name)
+    time, room, building = _line(time), _line(room), _line(building)
+    czech = language == "cs"
+    link = "Podrobnosti najdete v rodinném účtu:" if czech else (
+        "You find the details in your family account:"
+    )
+    if change == "ended":
+        if czech:
+            subject = "Konec lekcí"
+            intro = f"od {day_text(since)} už tyto lekce nebudou."
+        else:
+            subject = "Your lessons end"
+            intro = f"from {day_text(since)} these lessons no longer take place."
+        return subject, _letter(language, _line(name), intro, who, link, url)
+    if czech:
+        return "Změna rozvrhu", _letter(
+            language,
+            _line(name),
+            f"od {day_text(since)} se mění pravidelné lekce.",
+            f"{who}\nKaždý týden: {day} v {time}\nUčitel: {teacher}\n"
+            f"Místo: {building}, učebna {room}",
+            link,
+            url,
+        )
+    return "Timetable change", _letter(
+        language,
+        _line(name),
+        f"the weekly lessons change from {day_text(since)}.",
+        f"{who}\nEvery week: {day} at {time}\nTeacher: {teacher}\n"
+        f"Where: {building}, room {room}",
+        link,
+        url,
+    )
+
+
+def restored_email(
+    language: str,
+    name: str,
+    *,
+    pupils: list[tuple[str, str]],
+    teacher_name: str,
+    starts_at: datetime,
+    url: str,
+) -> tuple[str, str]:
+    """A cancellation by the school was taken back: the lesson counts as held."""
+    language = language_of(language)
+    _, day, _ = _moment(starts_at, language)
+    when, who = _when(starts_at, language), "\n".join(_pupils(pupils))
+    if language == "cs":
+        return f"Zrušení lekce {day} neplatí", _letter(
+            language,
+            _line(name),
+            "zrušení této lekce neplatí, lekce se počítá jako proběhlá.",
+            f"{who}\nTermín: {when}\nUčitel: {_line(teacher_name)}",
+            "Podrobnosti najdete v rodinném účtu:",
+            url,
+        )
+    return f"The lesson of {day} was not cancelled", _letter(
+        language,
+        _line(name),
+        "the cancellation of this lesson no longer applies; the lesson counts as held.",
+        f"{who}\nWhen: {when}\nTeacher: {_line(teacher_name)}",
+        "You find the details in your family account:",
+        url,
+    )
+
+
+def reenrolment_email(
+    language: str,
+    name: str,
+    *,
+    pupils: list[tuple[str, str]],
+    deadline: date,
+    url: str,
+) -> tuple[str, str]:
+    language = language_of(language)
+    who = "\n".join(_pupils(pupils))
+    if language == "cs":
+        return "Potvrďte místo na další pololetí", _letter(
+            language,
+            _line(name),
+            "potvrďte prosím, zda budete v dalším pololetí pokračovat.",
+            who,
+            f"Potvrďte do {day_text(deadline)}. Nepotvrzené místo se potom uvolní.",
+            "Potvrdit nebo odmítnout můžete v rodinném účtu:",
+            url,
+        )
+    return "Confirm your place for next term", _letter(
+        language,
+        _line(name),
+        "please tell us whether you go on next term.",
+        who,
+        f"Confirm by {day_text(deadline)}. After that an unconfirmed place is freed.",
+        "Confirm or decline in your family account:",
+        url,
+    )
+
+
 # The same words as the invoice on screen (web, `invoice.line.*`).
 _INVOICE_LINES = {
     "cs": {

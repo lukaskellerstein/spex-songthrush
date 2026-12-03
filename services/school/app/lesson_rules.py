@@ -12,6 +12,8 @@ from datetime import UTC, date, datetime, time, timedelta
 
 from songthrush_common import clock
 
+from . import rules
+
 NOTICE = timedelta(hours=24)
 
 _MONTH = re.compile(r"[0-9]{4}-(0[1-9]|1[0-2])")
@@ -37,6 +39,81 @@ def in_time(day: date, start: time, now: datetime) -> bool:
 
 def excuse_mark(day: date, start: time, now: datetime) -> str:
     return "excused" if in_time(day, start, now) else "not_excused"
+
+
+# --- weekly times that change ------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Slot:
+    """A weekly time: with whom, where and when."""
+
+    teacher_id: uuid.UUID
+    room_id: uuid.UUID
+    weekday: int
+    start: time
+
+
+# The weekly times that applied before a date, as (until, slot).
+Past = Sequence[tuple[date, Slot]]
+
+
+def week_of(day: date) -> date:
+    """The Monday of the date's ISO week."""
+    return day - timedelta(days=day.weekday())
+
+
+def slot_on(day: date, past: Past, current: Slot) -> Slot:
+    """The weekly time that applies on `day`: the first past one that lasts beyond it."""
+    for until, slot in sorted(past, key=lambda entry: entry[0]):
+        if day < until:
+            return slot
+    return current
+
+
+def slot_dates(
+    first: date,
+    last: date,
+    breaks: Sequence[tuple[date, date]],
+    past: Past,
+    current: Slot,
+) -> dict[date, Slot]:
+    """The lesson dates from `first` to `last`, each with the weekly time of that date."""
+    found = {}
+    for weekday in {slot.weekday for slot in (current, *(s for _, s in past))}:
+        for day in rules.lesson_dates(first, last, weekday, breaks):
+            slot = slot_on(day, past, current)
+            if slot.weekday == weekday:
+                found[day] = slot
+    return dict(sorted(found.items()))
+
+
+def effective_date(since: date, old: Slot, new: Slot, now: datetime) -> date:
+    """From when a change asked for `since` applies.
+
+    `since` itself if in its week both the old and the new day are still to come;
+    otherwise that whole week keeps the old time and the change starts next Monday, so a
+    week never has two lessons or none.
+    """
+    monday = week_of(since)
+    for slot in (old, new):
+        day = monday + timedelta(days=slot.weekday)
+        if day < since or has_started(day, slot.start, now):
+            return monday + timedelta(days=7)
+    return since
+
+
+def releases(
+    *, origin: str, mark: str | None, source_status: str, source_cancelled_by: str | None
+) -> bool:
+    """Whether a marked make-up leaves the entitlement: it was excused and what it makes
+    up was cancelled by the teacher or the school. Attended and not excused use it up."""
+    return (
+        origin == "makeup"
+        and mark == "excused"
+        and source_status == "cancelled"
+        and source_cancelled_by in ("teacher", "school")
+    )
 
 
 # --- months ------------------------------------------------------------------------------

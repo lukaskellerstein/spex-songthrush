@@ -49,7 +49,7 @@ No deployment, hosting account, domain, real payment / mail / SMS provider, VAT,
 
 ### Lessons
 - **A11 Excuse** counts as excused when made ≥ 24 h before the lesson start (Europe/Prague). The teacher may still mark attended if the child came.
-- **A12 Make-up** length equals the missed lesson's. A teacher offers free times (date, start, length, room) checked like any lesson. Excused entitlement: one per course per term. Cancelled-by-teacher/school entitlement: always. A booked make-up that the teacher or school cancels returns the entitlement. One that is attended, excused or not excused uses it up. A parent can cancel a booking ≥ 24 h before, which returns the entitlement.
+- **A12 Make-up** length equals the missed lesson's. A teacher offers free times (date, start, length, room) checked like any lesson. Excused entitlement: one per course per term. Cancelled-by-teacher/school entitlement: always. A booked make-up that the teacher or school cancels returns the entitlement. One that is attended or not excused uses it up; one that is excused uses it up too, except the make-up of a lesson cancelled by the teacher or school, which then returns the entitlement (amended 2026-12-03, audit finding 8). A parent can cancel a booking ≥ 24 h before, which returns the entitlement.
 - **A13 Group lessons:** attendance is per student; there are no make-ups or money back. A cancelled group lesson waits on the office's "to move" list until moved to a new date.
 - **A14 Re-enrolment.** The office opens confirmation for the next term with a date. Confirmed students keep teacher, time and room. After the date, unconfirmed places are freed.
 - **A15 A change of holidays or breaks** after lessons exist removes untouched future lessons that now fall on a free day and adds missing ones; marked, cancelled and make-up lessons are never silently changed.
@@ -66,6 +66,15 @@ No deployment, hosting account, domain, real payment / mail / SMS provider, VAT,
 
 ### Concerts
 - **A24** Two per year is the norm, not a limit. Planning one books the hall and each teacher in the program for its time; clashing lessons are previewed, then cancelled "by the school".
+
+### Changes after the audit (2026-12-03; owners should confirm)
+- **A25 Change of a placement** (teacher, room, weekly time) keeps the enrolment, price and lesson counts; course and length cannot change. If one of the two days of the chosen week has passed, it starts on the next Monday. A group changes for all members at once and not while it has an open offer or trial. The family is always told by email.
+- **A26 Ending an enrolment** removes lessons from the date and cannot be taken back. Earlier lessons, their make-ups and money back stay; nothing is returned automatically.
+- **A27 Clashing lesson dates** appear as lessons cancelled by the school. A group member who alone is busy elsewhere is only listed for the office.
+- **A28 Bulk cancellation** leaves started lessons unless the office asks for them; it and a new break cancel trials not yet started.
+- **A29 Restoring and re-enrolment mail** (a cancellation by the school taken back; a round opened) always goes; parents cannot switch it off.
+- **A30 Concerts:** a group lesson that clashes for one performer is cancelled whole. Editing changes title and program, not date, time or hall.
+- **A31 A teacher who left:** the office is shown their lessons ahead; a placement change also cancels (by the school) the family's make-up bookings with that teacher.
 
 ## Success measures (OKR)
 

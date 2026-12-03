@@ -245,6 +245,31 @@ class Enrolment(Weekly, Base):
     lessons_generated: Mapped[bool] = mapped_column(default=False)
     event_version: Mapped[int] = mapped_column(default=0)  # of school.enrolment_changed
     published: Mapped[dict | None] = mapped_column(JSONB)  # the last such event
+    # Set by the first change of weekly time: billing keeps counting on the old weekday.
+    billing_weekday: Mapped[int | None]
+    end_date: Mapped[date | None]  # the first day without lessons
+
+
+class PastSlot(Base):
+    """A weekly time that applied before `until`, of an individual enrolment or a group.
+
+    The enrolment or group row holds the latest one.
+    """
+
+    __tablename__ = "past_slots"
+
+    id: Mapped[UuidPk]
+    enrolment_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("enrolments.id"), index=True
+    )
+    group_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("class_groups.id", ondelete="CASCADE"), index=True
+    )
+    until: Mapped[date]
+    teacher_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("teachers.id"))
+    room_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rooms.id"))
+    weekday: Mapped[int]
+    starts_at: Mapped[time]
 
 
 class ApplyAttempt(Base):
@@ -292,6 +317,24 @@ class Lesson(Slotted, Base):
         ForeignKey("lessons.id", ondelete="SET NULL")
     )
     makeup_time_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("makeup_times.id"))
+    # A make-up of a lesson the teacher or school cancelled, marked excused: it is no
+    # longer a booking of that lesson.
+    released: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(default=clock.now)
+
+
+class LessonClash(Base):
+    """A date of an enrolment that clashed when its lessons were made, for the office."""
+
+    __tablename__ = "lesson_clashes"
+    __table_args__ = (
+        UniqueConstraint("enrolment_id", "date", name="uq_lesson_clashes_enrolment_id"),
+    )
+
+    id: Mapped[UuidPk]
+    enrolment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("enrolments.id"))
+    date: Mapped[Day]
+    code: Mapped[str]  # teacher_busy | room_busy | student_busy
     created_at: Mapped[datetime] = mapped_column(default=clock.now)
 
 
@@ -350,6 +393,7 @@ class ReenrolmentRound(Base):
     term_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("terms.id"), primary_key=True)
     deadline: Mapped[date]
     opened_at: Mapped[datetime] = mapped_column(default=clock.now)
+    notified_at: Mapped[datetime | None]  # when the families were last written to
 
 
 class Confirmation(Base):

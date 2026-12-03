@@ -9,6 +9,7 @@ import { useLoad } from "../../components/useLoad";
 import { useI18n } from "../../i18n";
 import { TextField } from "../joining/fields";
 import { LessonCard } from "./LessonCard";
+import { AttentionList, TrialCard } from "./Trials";
 
 export function TimetablePage({ role }: { role: "office" | "teacher" }) {
   const { t, language } = useI18n();
@@ -16,7 +17,14 @@ export function TimetablePage({ role }: { role: "office" | "teacher" }) {
   const [filters, setFilters] = useState<Filters>({});
   const load = useCallback(() => lessons.timetable(week, addDays(week, 6), filters), [week, filters]);
   const { data, error, reload } = useLoad(load);
-  const days = [...new Set(data?.map((lesson) => lesson.date))];
+  const loadTrials = useCallback(() => lessons.trials(week, addDays(week, 6), filters), [week, filters]);
+  const trials = useLoad(loadTrials);
+  // Lessons and trials of a day together, by the time they start.
+  const entries = [
+    ...(data ?? []).map((lesson) => ({ date: lesson.date, start: lesson.start, lesson, trial: undefined })),
+    ...(trials.data ?? []).map((trial) => ({ date: trial.date, start: trial.start, lesson: undefined, trial })),
+  ].sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
+  const days = [...new Set(entries.map((entry) => entry.date))];
   return (
     <>
       <h1>{t("timetable.title")}</h1>
@@ -37,23 +45,28 @@ export function TimetablePage({ role }: { role: "office" | "teacher" }) {
         />
       </div>
       {role === "office" && <OfficeFilters value={filters} onChange={setFilters} />}
-      <ErrorMessage error={error} />
+      {role === "office" && <AttentionList />}
+      <ErrorMessage error={error ?? trials.error} />
       {data === null && !error && <p>{t("app.loading")}</p>}
-      {data?.length === 0 && <p className="muted">{t("timetable.empty")}</p>}
+      {data?.length === 0 && entries.length === 0 && <p className="muted">{t("timetable.empty")}</p>}
       {days.map((day) => (
         <div key={day}>
           <h2>{formatDate(day, language)}</h2>
-          {data!
-            .filter((lesson) => lesson.date === day)
-            .map((lesson) => (
-              <LessonCard
-                // A cancelled or restored lesson gets a fresh form.
-                key={`${lesson.id} ${lesson.status}`}
-                lesson={lesson}
-                role={role}
-                onChanged={reload}
-              />
-            ))}
+          {entries
+            .filter((entry) => entry.date === day)
+            .map(({ lesson, trial }) =>
+              lesson ? (
+                <LessonCard
+                  // A cancelled or restored lesson gets a fresh form.
+                  key={`${lesson.id} ${lesson.status}`}
+                  lesson={lesson}
+                  role={role}
+                  onChanged={reload}
+                />
+              ) : (
+                <TrialCard key={trial.id} trial={trial} />
+              ),
+            )}
         </div>
       ))}
     </>

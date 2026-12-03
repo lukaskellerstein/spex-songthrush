@@ -10,6 +10,7 @@ import { useSubmit } from "../../components/useSubmit";
 import { useI18n } from "../../i18n";
 import { ApplicationCard, loadSetup, type Setup } from "./ApplicationCard";
 import { Check, ContactFields, emptyWishes, TextField, WishFields, wishes } from "./fields";
+import { OfficePlaces } from "./Placements";
 
 export function FamilyDetailPage() {
   const { t } = useI18n();
@@ -84,6 +85,7 @@ function Detail({
           <ChildForm familyId={family.id} onSaved={onChanged} />
         </details>
       )}
+      <OfficePlaces places={detail.enrolments ?? []} setup={setup} onChanged={onChanged} />
       <h2>{t("family.applications")}</h2>
       {applications.length === 0 && <p className="muted">{t("applications.empty")}</p>}
       {applications.map((application) => (

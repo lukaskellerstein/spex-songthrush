@@ -1,16 +1,18 @@
 """The family area: a parent reads and changes only their own family (INV-4)."""
 
 import uuid
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends
 
+from songthrush_common import clock
 from songthrush_common.auth import Principal, require
 from songthrush_common.db import SessionDep
 from songthrush_common.errors import ApiError
 
-from . import joining, lessons, reenrolment, timetable
+from . import joining, lesson_rules, lessons, reenrolment, timetable
 from .forms import ChildBody, Contacts
-from .models import Application, Enrolment, Family, Offer, Student
+from .models import Application, Enrolment, Family, Offer, Student, Term
 
 router = APIRouter()
 
@@ -74,10 +76,29 @@ def _own_open_offer(session: SessionDep, principal: Principal, offer_id: uuid.UU
     return offer, application
 
 
+def _first_day(session: SessionDep, offer: Offer) -> date:
+    """The offer's start date, or today if that has passed (tomorrow once today's lesson
+    has begun); `no_lessons_left` if the term has no lesson from then."""
+    today = clock.today()
+    start = max(offer.start_date, today)
+    if (
+        start == today
+        and start.weekday() == offer.weekday
+        and lesson_rules.has_started(start, offer.starts_at, clock.now())
+    ):
+        start += timedelta(days=1)
+    term = session.get(Term, offer.term_id)
+    if not timetable.weekly_dates(session, term, offer.weekday, start):
+        raise ApiError(409, "no_lessons_left", "No lesson left in the term")
+    return start
+
+
 @router.post("/family/offers/{offer_id}/accept")
 def accept_offer(offer_id: uuid.UUID, session: SessionDep, principal: Principal = Depends(parent)):
-    """The offer has held the slot, so nothing is checked again; the lessons are made."""
+    """The offer has held the slot, so no clash is checked again; the lessons are made.
+    An offer accepted late starts with the first lesson still to come."""
     offer, application = _own_open_offer(session, principal, offer_id)
+    start = _first_day(session, offer)
     offer.status = "accepted"
     application.status = "accepted"
     enrolment = Enrolment(
@@ -91,7 +112,7 @@ def accept_offer(offer_id: uuid.UUID, session: SessionDep, principal: Principal 
         weekday=offer.weekday,
         starts_at=offer.starts_at,
         minutes=offer.minutes,
-        start_date=offer.start_date,
+        start_date=start,
         status="active",
     )
     session.add(enrolment)

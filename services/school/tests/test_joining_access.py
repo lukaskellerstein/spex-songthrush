@@ -21,6 +21,7 @@ PARENT = [
 OFFICE = [
     ("DELETE", "/groups/{group_id}"),
     ("GET", "/applications"),
+    ("GET", "/attention"),
     ("GET", "/families"),
     ("GET", "/families/{family_id}"),
     ("GET", "/groups"),
@@ -35,12 +36,22 @@ OFFICE = [
     ("POST", "/families/{family_id}/return"),
     ("POST", "/families/{family_id}/students"),
     ("POST", "/groups"),
+    ("POST", "/groups/{group_id}/change"),
+    ("POST", "/enrolments/{enrolment_id}/change"),
+    ("POST", "/enrolments/{enrolment_id}/end"),
     ("POST", "/offers/{offer_id}/withdraw"),
     ("PUT", "/families/{family_id}"),
     ("PUT", "/students/{student_id}"),
 ]
 # Valid bodies, so that nothing but the access decides the answer.
+CHANGE = {
+    "from": "2026-09-01", "teacher_id": str(uuid.uuid4()), "room_id": str(uuid.uuid4()),
+    "weekday": 0, "start": "15:00",
+}
 BODIES = {
+    ("POST", "/groups/{group_id}/change"): CHANGE,
+    ("POST", "/enrolments/{enrolment_id}/change"): CHANGE,
+    ("POST", "/enrolments/{enrolment_id}/end"): {"from": "2026-09-01"},
     ("PUT", "/family"): {
         "parent_name": "A", "email": "a@b.cz", "phone": "1", "language": "cs",
     },

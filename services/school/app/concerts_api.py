@@ -37,6 +37,19 @@ class ItemBody(BaseModel):
     teacher_id: uuid.UUID
 
 
+def _items(bodies: list[ItemBody]) -> list[concerts.Item]:
+    return [concerts.Item(i.student_id, i.piece, i.teacher_id) for i in bodies]
+
+
+class ProgramBody(BaseModel):
+    items: list[ItemBody] = Field(min_length=1, max_length=100)
+
+
+class EditBody(ProgramBody):
+    title: Name
+    cancel_lesson_ids: list[uuid.UUID] = Field(max_length=500)
+
+
 class PlanBody(BaseModel):
     date: date
     start: WallClock
@@ -45,8 +58,9 @@ class PlanBody(BaseModel):
     items: list[ItemBody] = Field(min_length=1, max_length=100)
 
     def plan(self) -> concerts.Plan:
-        items = [concerts.Item(i.student_id, i.piece, i.teacher_id) for i in self.items]
-        return concerts.Plan(self.date, self.start, self.minutes, self.room_id, items)
+        return concerts.Plan(
+            self.date, self.start, self.minutes, self.room_id, _items(self.items)
+        )
 
 
 class ConcertBody(PlanBody):
@@ -105,8 +119,16 @@ def _program(session: Session, concert: Concert) -> list[tuple[Student, dict]]:
 
 def _office_concert(session: Session, concert: Concert) -> dict:
     program = [
-        {**shown, "photo_consent": student.photo_consent}
-        for student, shown in _program(session, concert)
+        {
+            **shown,
+            # What the edit form is filled with.
+            "student_id": str(student.id),
+            "teacher_id": str(item.teacher_id),
+            "photo_consent": student.photo_consent,
+        }
+        for (item, _), (student, shown) in zip(
+            concerts.items_of(session, concert.id), _program(session, concert), strict=True
+        )
     ]
     return {
         **_concert(session, concert, program),
@@ -162,14 +184,32 @@ def options(session: SessionDep):
     }
 
 
-@router.post("/concerts/preview", dependencies=Office)
-def preview(body: PlanBody, session: SessionDep):
-    """Writes nothing."""
-    clashing = concerts.check(session, body.plan())
+def _preview(session: Session, clashing: concerts.Clashing) -> dict:
     return {
         "lessons": [_lesson(session, lesson) for lesson in clashing.lessons],
         "makeup_times": [_makeup_time(session, t) for t in clashing.makeup_times],
     }
+
+
+@router.post("/concerts/preview", dependencies=Office)
+def preview(body: PlanBody, session: SessionDep):
+    """Writes nothing."""
+    return _preview(session, concerts.check(session, body.plan()))
+
+
+@router.post("/concerts/{concert_id}/preview", dependencies=Office)
+def preview_edit(concert_id: uuid.UUID, body: ProgramBody, session: SessionDep):
+    """Writes nothing."""
+    _, clashing = concerts.check_edit(session, concert_id, _items(body.items))
+    return _preview(session, clashing)
+
+
+@router.put("/concerts/{concert_id}", dependencies=Office)
+def edit_concert(concert_id: uuid.UUID, body: EditBody, session: SessionDep):
+    concert = concerts.edit_concert(
+        session, concert_id, _items(body.items), body.title, body.cancel_lesson_ids
+    )
+    return _office_concert(session, concert)
 
 
 @router.post("/concerts", status_code=201, dependencies=Office)

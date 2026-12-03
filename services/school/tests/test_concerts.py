@@ -290,6 +290,8 @@ OFFICE = [
     ("POST", "/concerts"),
     ("POST", "/concerts/preview"),
     ("POST", "/concerts/{concert_id}/cancel"),
+    ("POST", "/concerts/{concert_id}/preview"),
+    ("PUT", "/concerts/{concert_id}"),
 ]
 STAFF = [("GET", "/concerts")]
 

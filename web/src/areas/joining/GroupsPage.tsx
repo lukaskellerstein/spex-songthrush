@@ -2,12 +2,14 @@ import { useState } from "react";
 
 import { joining, type GroupSlot } from "../../api/joining";
 import { school, type Weekday, type Year } from "../../api/school";
+import { formatDate } from "../../components/format";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { useLoad } from "../../components/useLoad";
 import { useSubmit } from "../../components/useSubmit";
 import { useI18n } from "../../i18n";
 import { loadSetup, TeacherAndRoom, useGroupLabel, WeekdaySelect, type Setup } from "./ApplicationCard";
 import { TextField, useCourseName } from "./fields";
+import { ChangeForm } from "./Placements";
 
 /** The weekly slot of each group course in a term. */
 export function GroupsPage() {
@@ -22,15 +24,23 @@ export function GroupsPage() {
       {(setup.data === null || years.data === null) && !error && <p>{t("app.loading")}</p>}
       {setup.data?.groups.length === 0 && <p className="muted">{t("groups.empty")}</p>}
       {setup.data?.groups.map((group) => (
-        <GroupCard key={group.id} group={group} onChanged={setup.reload} />
+        <GroupCard key={group.id} group={group} setup={setup.data!} onChanged={setup.reload} />
       ))}
       {setup.data && years.data && <GroupForm setup={setup.data} years={years.data} onSaved={setup.reload} />}
     </>
   );
 }
 
-function GroupCard({ group, onChanged }: { group: GroupSlot; onChanged: () => Promise<void> }) {
-  const { t } = useI18n();
+function GroupCard({
+  group,
+  setup,
+  onChanged,
+}: {
+  group: GroupSlot;
+  setup: Setup;
+  onChanged: () => Promise<void>;
+}) {
+  const { t, language } = useI18n();
   const courseName = useCourseName();
   const label = useGroupLabel();
   const removal = useSubmit();
@@ -48,6 +58,20 @@ function GroupCard({ group, onChanged }: { group: GroupSlot; onChanged: () => Pr
     <section className="card" aria-label={name}>
       <h2>{name}</h2>
       <p>{label(group)}</p>
+      {group.from && <p>{t("groups.from", { date: formatDate(group.from, language) })}</p>}
+      <details>
+        <summary>{t("placement.change")}</summary>
+        <ChangeForm
+          name={name}
+          setup={setup}
+          initial={group}
+          onChange={async (change) => {
+            const answer = await joining.changeGroup(group.id, change);
+            await onChanged();
+            return answer;
+          }}
+        />
+      </details>
       <button type="button" className="secondary" disabled={removal.busy} onClick={remove}>
         {t("common.delete")}
       </button>

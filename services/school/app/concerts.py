@@ -18,6 +18,7 @@ from songthrush_common.errors import ApiError
 
 from . import lesson_rules, lessons, timetable
 from .models import (
+    Application,
     Concert,
     ConcertCancellation,
     ConcertItem,
@@ -70,8 +71,9 @@ def _check_program(session: Session, items: Sequence[Item]) -> None:
             raise ApiError(422, "teacher_not_suitable", "The teacher does not teach now")
 
 
-def check(session: Session, plan: Plan) -> Clashing:
-    """Refuse a concert that cannot be, and say what it would cancel and withdraw."""
+def check(session: Session, plan: Plan, ignore: uuid.UUID | None = None) -> Clashing:
+    """Refuse a concert that cannot be, and say what it would cancel and withdraw.
+    `ignore` is the concert being edited."""
     timetable.lock(session)
     room = session.get(Room, plan.room_id)
     if room is None:
@@ -89,9 +91,13 @@ def check(session: Session, plan: Plan) -> Clashing:
         timetable.Booking(plan.date, plan.start, end, teacher, room.id, room.building_id)
         for teacher in {item.teacher_id for item in plan.items}
     ]
+    wanted += [
+        timetable.Booking(plan.date, plan.start, end, None, None, room.building_id, student)
+        for student in {item.student_id for item in plan.items}
+    ]
     buildings = dict(session.execute(select(Room.id, Room.building_id)).all())
 
-    def booking(row) -> timetable.Booking:
+    def booking(row, student=None) -> timetable.Booking:
         return timetable.Booking(
             plan.date,
             row.starts_at,
@@ -99,24 +105,35 @@ def check(session: Session, plan: Plan) -> Clashing:
             row.teacher_id,
             row.room_id,
             buildings[row.room_id],
+            student,
         )
 
     # Other concerts and trials are not cancelled for a concert: they refuse it.
-    fixed = timetable.concert_bookings(session, [plan.date])
-    trials = select(Trial).where(Trial.date == plan.date, Trial.cancelled.is_(False))
-    fixed += [booking(trial) for trial in session.scalars(trials)]
+    fixed = timetable.concert_bookings(session, [plan.date], ignore)
+    trials = (
+        select(Trial, Application.student_id)
+        .join(Application, Application.id == Trial.application_id)
+        .where(Trial.date == plan.date, Trial.cancelled.is_(False))
+    )
+    fixed += [booking(trial, student) for trial, student in session.execute(trials).all()]
     if problem := timetable.first_clash(wanted, fixed):
         raise ApiError(409, problem, "Already taken at this time")
 
-    def clashes(row) -> bool:
-        return timetable.first_clash(wanted, [booking(row)]) is not None
+    def clashes(row, students=(None,)) -> bool:
+        theirs = [booking(row, student) for student in students]
+        return timetable.first_clash(wanted, theirs) is not None
 
     scheduled = session.scalars(
         select(Lesson)
         .where(Lesson.date == plan.date, Lesson.status == "scheduled")
         .order_by(Lesson.starts_at, Lesson.room_id, Lesson.id)
     )
-    cancelled = [lesson for lesson in scheduled if clashes(lesson)]
+    # A group lesson with one performer in it is cancelled whole.
+    cancelled = [
+        lesson
+        for lesson in scheduled
+        if clashes(lesson, [e.student_id for e in lessons.students_of(session, lesson.id)])
+    ]
     if any(lessons.has_started(lesson) for lesson in cancelled):
         raise ApiError(409, "lesson_started", "A clashing lesson has started")
     open_times = session.scalars(
@@ -145,6 +162,14 @@ def plan_concert(
     )
     session.add(concert)
     session.flush()
+    _write_program(session, concert, plan.items, clashing)
+    return concert, clashing
+
+
+def _write_program(
+    session: Session, concert: Concert, items: Sequence[Item], clashing: Clashing
+) -> None:
+    """Add the entries and take away what they clash with."""
     session.add_all(
         ConcertItem(
             concert_id=concert.id,
@@ -153,20 +178,20 @@ def plan_concert(
             piece=item.piece,
             teacher_id=item.teacher_id,
         )
-        for position, item in enumerate(plan.items, start=1)
+        for position, item in enumerate(items, start=1)
     )
+    session.flush()
     for lesson in clashing.lessons:
         lessons.cancel(session, lesson, "school")
-        session.add(ConcertCancellation(concert_id=concert.id, lesson_id=lesson.id))
+        lessons.record_concert_cancellation(session, concert.id, lesson.id)
     # After the lessons: a cancelled make-up leaves its time withdrawn already.
     for offered in clashing.makeup_times:
         offered.status = "withdrawn"
     session.flush()
-    return concert, clashing
 
 
-def cancel_concert(session: Session, concert_id: uuid.UUID) -> Concert:
-    """Release the hall and the teachers. What was cancelled for it stays cancelled."""
+def _changeable(session: Session, concert_id: uuid.UUID) -> Concert:
+    """A planned concert that has not begun."""
     timetable.lock(session)
     concert = session.get(Concert, concert_id)
     if concert is None:
@@ -175,6 +200,40 @@ def cancel_concert(session: Session, concert_id: uuid.UUID) -> Concert:
         raise ApiError(409, "concert_cancelled", "The concert is cancelled")
     if lesson_rules.has_started(concert.date, concert.starts_at, clock.now()):
         raise ApiError(422, "date_in_past", "The concert has begun")
+    return concert
+
+
+def check_edit(session: Session, concert_id: uuid.UUID, items: Sequence[Item]):
+    """A new program for the same evening and hall: (concert, what it would take away)."""
+    concert = _changeable(session, concert_id)
+    plan = Plan(concert.date, concert.starts_at, concert.minutes, concert.room_id, items)
+    return concert, check(session, plan, ignore=concert.id)
+
+
+def edit_concert(
+    session: Session,
+    concert_id: uuid.UUID,
+    items: Sequence[Item],
+    title: str,
+    expected: Collection[uuid.UUID],
+) -> Concert:
+    """Replace the title and the program. What was cancelled before stays cancelled."""
+    concert, clashing = check_edit(session, concert_id, items)
+    if set(expected) != {lesson.id for lesson in clashing.lessons}:
+        raise ApiError(409, "concert_changed", "The lessons it would cancel have changed")
+    concert.title = title
+    for entry in session.scalars(
+        select(ConcertItem).where(ConcertItem.concert_id == concert.id)
+    ):
+        session.delete(entry)
+    session.flush()
+    _write_program(session, concert, items, clashing)
+    return concert
+
+
+def cancel_concert(session: Session, concert_id: uuid.UUID) -> Concert:
+    """Release the hall and the teachers. What was cancelled for it stays cancelled."""
+    concert = _changeable(session, concert_id)
     concert.status = "cancelled"
     session.flush()
     return concert

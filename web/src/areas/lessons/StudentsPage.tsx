@@ -16,7 +16,10 @@ export function StudentsPage() {
       {data?.length === 0 && <p className="muted">{t("students.empty")}</p>}
       {data?.map((student) => (
         <section className="card" aria-label={student.name} key={student.student_id}>
-          <h2>{student.name}</h2>
+          <h2>
+            {student.name}
+            {student.trial && <span className="badge"> {t("students.trial")}</span>}
+          </h2>
           <p>
             <a href={`tel:${student.phone}`}>{student.phone}</a> ·{" "}
             <a href={`mailto:${student.email}`}>{student.email}</a>

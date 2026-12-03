@@ -76,6 +76,7 @@ def _round(session: Session, term: Term) -> dict:
     return {
         "term_id": str(term.id),
         "deadline": current.deadline if current else None,
+        "notified_at": current.notified_at if current else None,
         "rows": [
             {
                 **reenrolment.row(session, confirmation),
@@ -100,6 +101,14 @@ def open_round(term_id: uuid.UUID, body: RoundBody, session: SessionDep):
     term = _found(session, Term, term_id, "term_not_found")
     reenrolment.open_round(session, term, body.deadline)
     return _round(session, term)
+
+
+@router.post("/reenrolments/{term_id}/notify", dependencies=Office)
+def notify_families(term_id: uuid.UUID, session: SessionDep):
+    """One email to each family with a place to confirm, naming the date."""
+    timetable.lock(session)
+    term = _found(session, Term, term_id, "term_not_found")
+    return {"families": reenrolment.notify(session, term)}
 
 
 def _decide(session: Session, enrolment_id: uuid.UUID, action) -> dict:

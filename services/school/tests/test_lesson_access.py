@@ -22,7 +22,9 @@ OFFICE = [
     ("GET", "/lessons/to-move"),
     ("GET", "/reenrolments/{term_id}"),
     ("POST", "/cancellations"),
+    ("POST", "/lessons/{lesson_id}/excuse"),
     ("POST", "/lessons/{lesson_id}/move"),
+    ("POST", "/reenrolments/{term_id}/notify"),
     ("POST", "/reenrolments/{enrolment_id}/confirm"),
     ("POST", "/reenrolments/{enrolment_id}/decline"),
     ("PUT", "/reenrolments/{term_id}"),
@@ -31,6 +33,7 @@ STAFF = [
     ("DELETE", "/makeup-times/{time_id}"),
     ("GET", "/lessons"),
     ("GET", "/makeup-times"),
+    ("GET", "/trials"),
     ("POST", "/lessons/{lesson_id}/cancel"),
     ("POST", "/makeup-times"),
     ("PUT", "/lessons/{lesson_id}/marks"),
@@ -45,6 +48,7 @@ BODIES = {
     "/family/makeups": {"lesson_id": ID, "makeup_time_id": ID},
     "/cancellations": {"from": "2026-09-01", "to": "2026-09-01", "by": "school"},
     "/lessons/{lesson_id}/move": {"date": "2026-09-09", "start": "15:00", "room_id": ID},
+    "/lessons/{lesson_id}/excuse": {"student_id": ID},
     "/reenrolments/{term_id}": {"deadline": "2027-01-15"},
     "/lessons/{lesson_id}/cancel": {"by": "teacher"},
     "/lessons/{lesson_id}/marks": {"students": [{"student_id": ID, "mark": "attended"}]},
@@ -56,7 +60,7 @@ def request(town, role, method, template, user_id=None):
     path = concrete(template)
     if "{month}" in template:
         path = "/internal/months/2026-07/close"
-    if template == "/lessons":
+    if template in ("/lessons", "/trials"):
         path += "?from=2026-09-01&to=2026-09-30"
     body = BODIES.get(template) if method in ("POST", "PUT") else None
     return town.call(role, method, path, user_id, json=body)

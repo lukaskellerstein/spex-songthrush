@@ -7,6 +7,9 @@ export interface Entry {
   teacher_name: string;
   /** For the office only. */
   photo_consent?: boolean;
+  /** For the office only: what the edit form is filled with. */
+  student_id?: string;
+  teacher_id?: string;
   /** For a parent: a child of their own. */
   own?: boolean;
 }
@@ -67,6 +70,9 @@ export const concerts = {
   plan: (body: PlanBody & { title: string; cancel_lesson_ids: string[] }) =>
     post<OfficeConcert>("/concerts", body),
   cancel: (id: string) => post<OfficeConcert>(`/concerts/${id}/cancel`),
+  previewEdit: (id: string, items: PlanBody["items"]) => post<Preview>(`/concerts/${id}/preview`, { items }),
+  edit: (id: string, body: { title: string; items: PlanBody["items"]; cancel_lesson_ids: string[] }) =>
+    api<OfficeConcert>(`/school/concerts/${id}`, { method: "PUT", body }),
   // teacher and parent
   teaching: () => get<Concert[]>("/concerts"),
   mine: () => get<Concert[]>("/family/concerts"),

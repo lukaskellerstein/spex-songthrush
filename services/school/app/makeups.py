@@ -91,13 +91,14 @@ def offer_time(
 def bookable_times(
     session: Session, lesson: Lesson, enrolment: Enrolment, term: Term
 ) -> list[MakeupTime]:
-    """Open times of the child's own teacher that would do for this missed lesson."""
+    """Open times that would do for this missed lesson, of the child's own teacher on the
+    time's date."""
     course = session.get(Course, lesson.course_id)
+    past, current = timetable.history_of(session, enrolment)
     times = session.scalars(
         select(MakeupTime)
         .where(
             MakeupTime.status == "open",
-            MakeupTime.teacher_id == enrolment.teacher_id,
             MakeupTime.minutes == lesson.minutes,
             MakeupTime.date >= clock.today(),
             MakeupTime.date <= term.ends_on,
@@ -107,7 +108,8 @@ def bookable_times(
     return [
         t
         for t in times
-        if lesson_rules.in_time(t.date, t.starts_at, clock.now())
+        if t.teacher_id == lesson_rules.slot_on(t.date, past, current).teacher_id
+        and lesson_rules.in_time(t.date, t.starts_at, clock.now())
         and rules.room_suits(course, session.get(Room, t.room_id))
     ]
 
@@ -160,7 +162,7 @@ def book(session: Session, family: Family, lesson_id: uuid.UUID, time_id: uuid.U
     offered = session.get(MakeupTime, time_id)
     if (
         offered is None
-        or offered.teacher_id != enrolment.teacher_id
+        or offered.teacher_id != timetable.slot_on(session, enrolment, offered.date).teacher_id
         or offered.minutes != missed.minutes
     ):
         raise ApiError(404, "makeup_time_not_found", "No such make-up time")
@@ -247,7 +249,8 @@ def refunds_due(session: Session) -> None:
     """The `refunds-due` job: `school.refund_due` once for each lesson never made up.
 
     Individual lessons cancelled by the teacher or the school, after their term. A lesson
-    waits while its make-up is not marked or the course has no price.
+    waits while its make-up is not marked or the course has no price. A make-up marked
+    excused does not count, and a lesson from the day its enrolment ended gives nothing.
     """
     timetable.lock(session)
     rows = session.execute(
@@ -256,8 +259,10 @@ def refunds_due(session: Session) -> None:
         .join(Term, Term.id == Lesson.term_id)
         .join(Student, Student.id == LessonStudent.student_id)
         .join(Family, Family.id == Student.family_id)
+        .join(Enrolment, Enrolment.id == LessonStudent.enrolment_id)
         .where(
             Family.erased_at.is_(None),
+            Enrolment.end_date.is_(None) | (Lesson.date < Enrolment.end_date),
             Lesson.kind == "individual",
             Lesson.origin == "regular",
             Lesson.status == "cancelled",
@@ -276,7 +281,10 @@ def refunds_due(session: Session) -> None:
         if price is None:
             continue
         enrolment = session.get(Enrolment, entry.enrolment_id)
-        total = len(timetable.weekly_dates(session, term, enrolment.weekday, term.starts_on))
+        weekday = enrolment.billing_weekday
+        if weekday is None:
+            weekday = enrolment.weekday
+        total = len(timetable.weekly_dates(session, term, weekday, term.starts_on))
         if total == 0:
             continue
         student = session.get(Student, entry.student_id)

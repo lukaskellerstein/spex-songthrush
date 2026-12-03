@@ -149,7 +149,7 @@ describe("office", () => {
   it("cancels a teacher's days in one step", async () => {
     const calls = fakeApi(me("office"), {
       ...setup,
-      "POST /school/cancellations": { body: { cancelled: 4, withdrawn: 1 } },
+      "POST /school/cancellations": { body: { cancelled: 4, withdrawn: 1, trials: 0, started_skipped: 0 } },
     });
     const confirm = confirmed();
     renderAt("/office/cancellations");
@@ -161,7 +161,13 @@ describe("office", () => {
     await userEvent.click(bulk.getByRole("button", { name: "Zrušit lekce" }));
     expect((await bulk.findByRole("status")).textContent).toContain("Zrušeno lekcí: 4");
     expect(confirm.mock.calls[0][0]).toContain("Petr Dvořák");
-    expect(changes(calls)[0].body).toEqual({ by: "teacher", teacher_id: "t1", from: "2026-09-07", to: "2026-09-08" });
+    expect(changes(calls)[0].body).toEqual({
+      by: "teacher",
+      teacher_id: "t1",
+      from: "2026-09-07",
+      to: "2026-09-08",
+      include_started: false,
+    });
   });
 
   it("moves a waiting group lesson, but not one of a closed month", async () => {

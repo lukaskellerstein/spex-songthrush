@@ -106,10 +106,37 @@ export interface Application {
   enrolment: (WeeklyPlace & { status: "active" | "ended" }) | null;
 }
 
+export interface WeeklySlot extends Place {
+  weekday: Weekday;
+  start: string;
+}
+
+/** A current enrolment of a family, with a change or an end that is ahead. */
+export interface EnrolmentPlace extends WeeklyPlace {
+  status: "active" | "ended";
+  student_id: string;
+  student_name: string;
+  term: { number: 1 | 2; start: string; end: string };
+  /** While a change is ahead: from when the time above applies, and the one until then. */
+  from: string | null;
+  previous: WeeklySlot | null;
+  /** The first day without lessons. */
+  end_date: string | null;
+}
+
 export interface FamilyDetail {
   family: Family;
   students: Student[];
   applications: Application[];
+  enrolments?: EnrolmentPlace[];
+}
+
+export interface PlacementChange {
+  from: string;
+  teacher_id: string;
+  room_id: string;
+  weekday: Weekday;
+  start: string;
 }
 
 export interface TrialData {
@@ -144,6 +171,8 @@ export interface GroupSlot extends Place {
   size_limit: number | null;
   taken: number;
   free: number | null;
+  /** While a change is ahead: from when the time shown applies. */
+  from?: string | null;
 }
 
 export interface WaitingList {
@@ -188,6 +217,10 @@ export const joining = {
   saveChild: (id: string, child: ChildData) => put<Student>(`/students/${id}`, child),
   addApplication: (familyId: string, application: Wishes & { student_id: string }) =>
     post<Application>(`/families/${familyId}/applications`, application),
+  changeEnrolment: (id: string, change: PlacementChange) =>
+    post<{ from: string }>(`/enrolments/${id}/change`, change),
+  endEnrolment: (id: string, from: string) => post<{ end_date: string }>(`/enrolments/${id}/end`, { from }),
+  changeGroup: (id: string, change: PlacementChange) => post<{ from: string }>(`/groups/${id}/change`, change),
   markLeft: (id: string) => post<FamilyDetail>(`/families/${id}/left`),
   markReturned: (id: string) => post<FamilyDetail>(`/families/${id}/return`),
 };
