@@ -23,6 +23,9 @@ BILLING_FACTS = "songthrush.school.billing_facts"
 # The oldest unpaid due date of a family, from billing to school: {family_id, oldest_due}.
 BILLING_DEBT = "songthrush.billing.family_debt"
 
+# A closed month, from school to billing: {year, month, closed_at, teachers}; see school/months.py.
+MONTH_CLOSED = "songthrush.school.month_closed"
+
 # Billing settings for instruments, with no screen to change them. School checks that a
 # return keeps no more than the deposit.
 RENT_CZK = 900  # for each term

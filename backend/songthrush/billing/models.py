@@ -2,7 +2,7 @@ from datetime import date
 from datetime import date as Day
 from typing import Any
 
-from sqlalchemy import JSON, BigInteger, Date, ForeignKey, Integer, String
+from sqlalchemy import JSON, BigInteger, Date, Float, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from songthrush.common.db import Base
@@ -133,3 +133,39 @@ class DepositPaidBack(Base):
     rental_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     amount: Mapped[int] = mapped_column(Integer)  # whole CZK
     paid_on: Mapped[Day] = mapped_column(Date)
+
+
+class TeacherRate(Base):
+    """A teacher's rates for one hour, as set at a time. The latest are in force."""
+
+    __tablename__ = "teacher_rates"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    teacher_id: Mapped[str] = mapped_column(String(36))  # the account id
+    individual: Mapped[int] = mapped_column(Integer)  # whole CZK
+    group: Mapped[int] = mapped_column("group_rate", Integer)
+    set_at: Mapped[float] = mapped_column(Float(precision=53))
+
+
+class PayMonth(Base):
+    """A month that school closed."""
+
+    __tablename__ = "pay_months"
+
+    year: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    month: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+
+
+class PayRow(Base):
+    """A teacher's hours and rates in a closed month. They never change once both are set."""
+
+    __tablename__ = "pay_rows"
+
+    year: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    month: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    teacher_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    teacher: Mapped[str] = mapped_column(String(200))  # the name then
+    individual_minutes: Mapped[int] = mapped_column(Integer)
+    group_minutes: Mapped[int] = mapped_column(Integer)
+    individual_rate: Mapped[int | None] = mapped_column(Integer)
+    group_rate: Mapped[int | None] = mapped_column(Integer)

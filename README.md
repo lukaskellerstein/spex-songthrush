@@ -184,6 +184,19 @@ the director's password.
 - The deposits to pay back are listed under "Platby", with whether the family paid them.
   Send the money from the bank, then press "Odesláno z banky".
 
+## Teachers' pay
+
+- The **director** sets each teacher's rate for one hour of individual and of group lessons,
+  under "Sazby učitelů".
+- When a month is over and every lesson of it is marked, the **office** closes it under
+  "Mzdy učitelů". This cannot be undone: its marks and cancellations can no longer change.
+- The office then downloads the month's file (CSV) with each teacher's hours and pay for
+  the accountant. Later changes of rates leave it as it is. If a teacher had no rates yet,
+  the file waits until the director sets them.
+- Attended, excused, not excused, make-up and trial lessons count; cancelled ones do not.
+  A trial lesson counts even though nobody marks it, so plan a trial that cannot take
+  place to another date **before** its day.
+
 ## Messages
 
 - The **office** writes one email under "Napsat rodičům": to the parents of one teacher's

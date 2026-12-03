@@ -26,7 +26,9 @@ import { Payments } from './pages/Payments'
 import { Prices } from './pages/Prices'
 import { Rentals } from './pages/Rentals'
 import { SchoolYears } from './pages/SchoolYears'
+import { TeacherRates } from './pages/TeacherRates'
 import { Teachers } from './pages/Teachers'
+import { TeachersPay } from './pages/TeachersPay'
 import { Timetable } from './pages/Timetable'
 import { WriteParents } from './pages/WriteParents'
 
@@ -62,6 +64,7 @@ export const SCREENS: Screen[] = [
   { path: '/next-term', label: 'nav.confirmation', roles: ['office'], render: () => <NextTerm /> },
   { path: '/invoices', label: 'nav.invoices', roles: ['office'], render: () => <Invoices /> },
   { path: '/payments', label: 'nav.payments', roles: ['office'], render: () => <Payments /> },
+  { path: '/pay', label: 'nav.pay', roles: ['office'], render: () => <TeachersPay /> },
   { path: '/rentals', label: 'nav.rentals', roles: ['office'], render: () => <Rentals /> },
   { path: '/families', label: 'nav.families', roles: ['office'], render: () => <Families /> },
   { path: '/write', label: 'nav.write', roles: ['office'], render: () => <WriteParents /> },
@@ -70,6 +73,7 @@ export const SCREENS: Screen[] = [
   { path: '/years', label: 'nav.years', roles: ['office'], render: () => <SchoolYears /> },
   { path: '/courses', label: 'nav.courses', roles: ['office'], render: () => <Courses /> },
   { path: '/prices', label: 'nav.prices', roles: ['director'], render: () => <Prices /> },
+  { path: '/rates', label: 'nav.rates', roles: ['director'], render: () => <TeacherRates /> },
   { path: '/my-timetable', label: 'nav.myTimetable', roles: ['teacher'], render: () => <MyTimetable /> },
   { path: '/attendance', label: 'nav.attendance', roles: ['teacher'], render: () => <Attendance /> },
   { path: '/lessons', label: 'nav.lessons', roles: ['parent'], render: () => <ChildLessons /> },

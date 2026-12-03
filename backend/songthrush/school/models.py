@@ -334,3 +334,24 @@ class Rental(Base):
     returned_condition: Mapped[str | None] = mapped_column(String(10))
     keep: Mapped[int | None] = mapped_column(Integer)  # of the deposit, in CZK
     reason: Mapped[str] = mapped_column(String(500))
+
+
+class ClosedMonth(Base):
+    """A month whose lessons were counted for teachers' pay. Its lessons stay as they are."""
+
+    __tablename__ = "closed_months"
+
+    year: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    month: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+
+
+class PastTrial(Base):
+    """A trial lesson that took place before a later one replaced it on the application."""
+
+    __tablename__ = "past_trials"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    teacher_id: Mapped[str] = mapped_column(ForeignKey("staff.id"))
+    date: Mapped[Day] = mapped_column(Date)
+    start: Mapped[str] = mapped_column(String(5))
+    end: Mapped[str] = mapped_column(String(5))

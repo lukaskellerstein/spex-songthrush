@@ -368,5 +368,20 @@
   "error.number_taken": "Nástroj s tímto číslem už je.",
   "error.in_repair": "Nástroj je v opravě.",
   "error.already_rented": "Nástroj je už půjčený.",
-  "error.already_returned": "Nástroj už byl vrácen."
+  "error.already_returned": "Nástroj už byl vrácen.",
+  "nav.pay": "Mzdy učitelů",
+  "nav.rates": "Sazby učitelů",
+  "rates.individual": "Individuální hodiny, 1 hodina",
+  "rates.group": "Skupinové hodiny, 1 hodina",
+  "pay.month": "Měsíc",
+  "pay.close": "Uzavřít měsíc",
+  "pay.confirmClose": "Opravdu uzavřít měsíc? Nelze to vrátit.",
+  "pay.download": "Stáhnout soubor",
+  "pay.preparing": "Soubor se připravuje, otevřete stránku znovu.",
+  "pay.noRate": "Ředitel musí nastavit sazby pro",
+  "error.not_over": "Měsíc ještě neskončil.",
+  "error.unmarked": "Některá hodina tohoto měsíce nemá docházku.",
+  "error.already_closed": "Měsíc už je uzavřený.",
+  "error.month_closed": "Měsíc je uzavřený a nelze ho měnit.",
+  "error.no_rate": "Některý učitel ještě nemá sazby."
 }

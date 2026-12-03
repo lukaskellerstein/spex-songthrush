@@ -368,5 +368,20 @@
   "error.number_taken": "An instrument with this number already exists.",
   "error.in_repair": "The instrument is in repair.",
   "error.already_rented": "The instrument is already rented.",
-  "error.already_returned": "The instrument was already returned."
+  "error.already_returned": "The instrument was already returned.",
+  "nav.pay": "Teachers' pay",
+  "nav.rates": "Teachers' rates",
+  "rates.individual": "Individual lessons, 1 hour",
+  "rates.group": "Group lessons, 1 hour",
+  "pay.month": "Month",
+  "pay.close": "Close the month",
+  "pay.confirmClose": "Really close the month? It cannot be undone.",
+  "pay.download": "Download the file",
+  "pay.preparing": "The file is being prepared; open this page again.",
+  "pay.noRate": "The director has to set rates for",
+  "error.not_over": "The month is not over yet.",
+  "error.unmarked": "A lesson of this month is not marked.",
+  "error.already_closed": "The month is already closed.",
+  "error.month_closed": "The month is closed and cannot change.",
+  "error.no_rate": "A teacher has no rates yet."
 }

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from songthrush.common import auth, clock, events
 from songthrush.common.db import get_db
 from songthrush.common.fields import MESSAGE_REQUESTED, Clock
-from songthrush.school import planning
+from songthrush.school import months, planning
 from songthrush.school.models import (
     Family,
     Lesson,
@@ -202,6 +202,7 @@ def mark_lesson(
         raise HTTPException(422, "not_yet")
     if lesson.status == "cancelled_school":
         raise HTTPException(409, "cancelled_by_school")
+    months.refuse_closed(db, lesson.date)
     rows = {row.student_id: row for row in _rows(db, lesson.id)}
     for given in body.students:
         row = rows.get(given.student_id)
@@ -271,6 +272,7 @@ def cancel_days(body: Days, db: Session = Depends(get_db)) -> Cancelled:
         lesson = _locked(db, lesson_id)
         if lesson.status != "planned":
             continue
+        months.refuse_closed(db, lesson.date)
         lesson.status = CANCELLED
         for row in _rows(db, lesson.id):
             _set_mark(db, lesson, row, CANCELLED)
@@ -320,6 +322,7 @@ def move(lesson_id: int, body: NewTime, db: Session = Depends(get_db)) -> Taught
         raise HTTPException(409, "group_only")
     if lesson.status == "planned":
         raise HTTPException(409, "not_cancelled")
+    months.refuse_closed(db, lesson.date)
     if body.date == lesson.date:
         raise HTTPException(422, "invalid")
     if planning.moment(body.date, body.start) <= clock.now():

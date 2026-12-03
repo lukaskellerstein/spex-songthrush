@@ -22,6 +22,7 @@ from songthrush.school.models import (
     FreedPlace,
     GroupCourse,
     Instrument,
+    PastTrial,
     Room,
     SchoolYear,
     Staff,
@@ -414,6 +415,16 @@ def invite(application_id: int, body: TrialData, db: Session = Depends(get_db)) 
     if slot == (row.trial_date, row.trial_start, row.trial_teacher_id, row.trial_room_id):
         return _view(db, row)  # nothing new to tell
     end = planning.check_trial(db, year, row, body.date, body.start, body.teacher_id, body.room_id)
+    # A trial that took place still counts for the teacher's pay.
+    if row.trial_date is not None and planning.moment(row.trial_date, row.trial_end) <= clock.now():
+        db.add(
+            PastTrial(
+                teacher_id=row.trial_teacher_id,
+                date=row.trial_date,
+                start=row.trial_start,
+                end=row.trial_end,
+            )
+        )
     row.trial_date, row.trial_start, row.trial_end = body.date, body.start, end
     row.trial_teacher_id, row.trial_room_id = body.teacher_id, body.room_id
     student, family = _student(db, row)
