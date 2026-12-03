@@ -87,6 +87,7 @@ class Bus:
         self.service, self.url, self.handlers = service, url, handlers
         self.tasks: list[asyncio.Task] = []
         self.nc = None
+        self.stopping = False
 
     async def start(self) -> None:
         self.nc = await nats.connect(self.url, max_reconnect_attempts=-1)
@@ -98,13 +99,17 @@ class Bus:
         self.tasks = [asyncio.create_task(self._publisher()), asyncio.create_task(self._consumer())]
 
     async def stop(self) -> None:
-        for task in self.tasks:
-            task.cancel()
+        # Let the event in hand finish; the loops end at their next turn.
+        self.stopping = True
+        if self.tasks:
+            _, late = await asyncio.wait(self.tasks, timeout=8)
+            for task in late:
+                task.cancel()
         if self.nc:
             await self.nc.close()
 
     async def _publisher(self) -> None:
-        while True:
+        while not self.stopping:
             try:
                 rows = await asyncio.to_thread(_pending)
                 for seq, event_id, type, data in rows:
@@ -124,7 +129,7 @@ class Bus:
         # Every service listens for account status, so that a removed account is locked out.
         types = sorted(set(self.handlers) | {"identity.account.status"})
         subscription = None
-        while True:
+        while not self.stopping:
             try:
                 if subscription is None:
                     subscription = await self.js.pull_subscribe(
@@ -134,7 +139,7 @@ class Bus:
                         ),
                     )
                 try:
-                    messages = await subscription.fetch(1, timeout=5)
+                    messages = await subscription.fetch(1, timeout=2)
                 except nats.errors.TimeoutError:
                     continue
                 for message in messages:

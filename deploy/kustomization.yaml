@@ -1,0 +1,35 @@
+# Songthrush on Kubernetes. Read README.md ("Deploying") before using it.
+#   kubectl apply -k deploy
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: songthrush
+resources:
+  - k8s/namespace.yaml
+  - k8s/databases.yaml
+  - k8s/nats.yaml
+  - k8s/services.yaml
+  - k8s/gateway.yaml
+  - k8s/backup.yaml
+  - k8s/network.yaml
+configMapGenerator:
+  - name: settings
+    literals:
+      # The address people use. Links in emails point here.
+      - BASE_URL=https://songthrush.example
+      - SCHOOL_NAME=Songthrush, hudební škola
+      - SCHOOL_ADDRESS=Brno
+      - SCHOOL_COMPANY_ID=
+      - SCHOOL_BANK_ACCOUNT=000000-0000000000/0000
+  - name: backup-script
+    files: [backup.sh]
+secretGenerator:
+  # Copy secrets.env.example to secrets.env and fill it in. Never commit secrets.env.
+  - name: secrets
+    envs: [secrets.env]
+# Where you pushed the images that `docker compose build` makes.
+images:
+  - { name: songthrush-identity, newName: registry.example.com/songthrush-identity, newTag: "1" }
+  - { name: songthrush-school, newName: registry.example.com/songthrush-school, newTag: "1" }
+  - { name: songthrush-billing, newName: registry.example.com/songthrush-billing, newTag: "1" }
+  - { name: songthrush-messages, newName: registry.example.com/songthrush-messages, newTag: "1" }
+  - { name: songthrush-gateway, newName: registry.example.com/songthrush-gateway, newTag: "1" }

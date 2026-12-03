@@ -1,0 +1,49 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+spec:
+  selector: { app: gateway }
+  ports: [{ port: 80, targetPort: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: gateway }
+  template:
+    metadata:
+      labels: { app: gateway }
+    spec:
+      containers:
+        - name: gateway
+          image: songthrush-gateway
+          ports: [{ containerPort: 8080 }]
+          env:
+            # Full names: nginx's resolver does not use the cluster's search domains.
+            - { name: IDENTITY_UPSTREAM, value: "identity.songthrush.svc.cluster.local:8000" }
+            - { name: SCHOOL_UPSTREAM, value: "school.songthrush.svc.cluster.local:8000" }
+            - { name: BILLING_UPSTREAM, value: "billing.songthrush.svc.cluster.local:8000" }
+            - { name: MESSAGES_UPSTREAM, value: "messages.songthrush.svc.cluster.local:8000" }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: songthrush
+spec:
+  # Set your host name, your ingress class and the certificate. Sign-in needs HTTPS.
+  tls:
+    - hosts: [songthrush.example]
+      secretName: songthrush-tls
+  rules:
+    - host: songthrush.example
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: gateway, port: { number: 80 } } }

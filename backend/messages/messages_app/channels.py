@@ -1,6 +1,7 @@
 """Email and text messages, each behind one interface. The only implementations write
 files into the outbox folder; a real mail or SMS service implements the same methods."""
 from datetime import UTC, datetime
+from email import policy
 from email.message import EmailMessage
 from pathlib import Path
 from typing import Protocol
@@ -48,10 +49,11 @@ class FileEmailSender(_Folder):
     def send(self, key: str, to: str, subject: str, body: str) -> None:
         message = EmailMessage()
         message["From"] = env("MAIL_FROM", "Songthrush <skola@songthrush.example>")
-        message["To"] = to
-        message["Subject"] = subject
+        # A header is one line, whatever a name that somebody typed contains.
+        message["To"] = "".join(to.split())
+        message["Subject"] = " ".join(subject.split())
         message.set_content(body, cte="8bit")
-        self.write(key, message.as_bytes().decode("utf-8", errors="replace"))
+        self.write(key, message.as_bytes(policy=policy.default.clone(utf8=True)).decode("utf-8", "replace"))
 
 
 class FileSmsSender(_Folder):

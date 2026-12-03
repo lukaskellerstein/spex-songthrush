@@ -438,7 +438,7 @@ def waitlist(application_id: str, db: Session = DB) -> dict:
 def close(application_id: str, db: Session = DB) -> dict:
     app = timetable.get(db, Application, application_id)
     if app.status in ("offered", "accepted"):
-        raise AppError("application_not_open", status=app.status)
+        raise AppError("application_not_open", state=app.status)
     app.status, app.closed_at = "closed", clock.now()
     return {}
 

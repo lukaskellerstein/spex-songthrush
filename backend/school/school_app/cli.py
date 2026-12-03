@@ -148,10 +148,13 @@ def build(db) -> None:
         timetable.generate(db, slot)
         group_slots.append(slot)
 
+    load = defaultdict(int)  # students per teacher, to share them out
+
     def individual(child, instrument, duration) -> bool:
         options = [(t, d, s) for t in teachers if instrument in t.teaches for d in range(6)
                    for s in range(9 * H, 20 * H, 15)]
         chance.shuffle(options)
+        options.sort(key=lambda o: load[o[0].id])  # the teacher with the fewest students first
         for teacher, weekday, start in options:
             for room in rooms:
                 if instrument == "drums" and not room.drum_room or instrument == "piano" and not room.has_piano:
@@ -166,6 +169,7 @@ def build(db) -> None:
                 db.add(slot)
                 db.flush()
                 joining.enrol(db, child, slot, term.start_date)
+                load[teacher.id] += 1
                 return True
         return False
 

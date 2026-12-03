@@ -1,0 +1,191 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity
+spec:
+  selector: { app: identity }
+  ports: [{ port: 8000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity
+spec:
+  replicas: 1 # one publisher of the outbox: do not raise without changing st_common/events.py
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: identity }
+  template:
+    metadata:
+      labels: { app: identity }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001 }
+      containers:
+        - name: identity
+          image: songthrush-identity
+          ports: [{ containerPort: 8000 }]
+          env:
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: secrets, key: IDENTITY_DB_PASSWORD } }
+            - { name: DATABASE_URL, value: "postgresql+psycopg://identity:$(DB_PASSWORD)@identity-db/identity" }
+            - { name: NATS_URL, value: "nats://nats:4222" }
+            - name: AUTH_SECRET
+              valueFrom: { secretKeyRef: { name: secrets, key: AUTH_SECRET } }
+            - name: BASE_URL
+              valueFrom: { configMapKeyRef: { name: settings, key: BASE_URL } }
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 90
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: school
+spec:
+  selector: { app: school }
+  ports: [{ port: 8000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: school
+spec:
+  replicas: 1 # one publisher of the outbox: do not raise without changing st_common/events.py
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: school }
+  template:
+    metadata:
+      labels: { app: school }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001 }
+      containers:
+        - name: school
+          image: songthrush-school
+          ports: [{ containerPort: 8000 }]
+          env:
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: secrets, key: SCHOOL_DB_PASSWORD } }
+            - { name: DATABASE_URL, value: "postgresql+psycopg://school:$(DB_PASSWORD)@school-db/school" }
+            - { name: NATS_URL, value: "nats://nats:4222" }
+            - name: AUTH_SECRET
+              valueFrom: { secretKeyRef: { name: secrets, key: AUTH_SECRET } }
+            - name: BASE_URL
+              valueFrom: { configMapKeyRef: { name: settings, key: BASE_URL } }
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 90
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: billing
+spec:
+  selector: { app: billing }
+  ports: [{ port: 8000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: billing
+spec:
+  replicas: 1 # one publisher of the outbox: do not raise without changing st_common/events.py
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: billing }
+  template:
+    metadata:
+      labels: { app: billing }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001 }
+      containers:
+        - name: billing
+          image: songthrush-billing
+          ports: [{ containerPort: 8000 }]
+          env:
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: secrets, key: BILLING_DB_PASSWORD } }
+            - { name: DATABASE_URL, value: "postgresql+psycopg://billing:$(DB_PASSWORD)@billing-db/billing" }
+            - { name: NATS_URL, value: "nats://nats:4222" }
+            - name: AUTH_SECRET
+              valueFrom: { secretKeyRef: { name: secrets, key: AUTH_SECRET } }
+            - name: BASE_URL
+              valueFrom: { configMapKeyRef: { name: settings, key: BASE_URL } }
+            - { name: CARD_PROVIDER, value: test } # no money moves; see README
+            - name: SCHOOL_NAME
+              valueFrom: { configMapKeyRef: { name: settings, key: SCHOOL_NAME } }
+            - name: SCHOOL_ADDRESS
+              valueFrom: { configMapKeyRef: { name: settings, key: SCHOOL_ADDRESS } }
+            - name: SCHOOL_COMPANY_ID
+              valueFrom: { configMapKeyRef: { name: settings, key: SCHOOL_COMPANY_ID } }
+            - name: SCHOOL_BANK_ACCOUNT
+              valueFrom: { configMapKeyRef: { name: settings, key: SCHOOL_BANK_ACCOUNT } }
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 90
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: messages
+spec:
+  selector: { app: messages }
+  ports: [{ port: 8000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: messages
+spec:
+  replicas: 1 # one publisher of the outbox: do not raise without changing st_common/events.py
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: messages }
+  template:
+    metadata:
+      labels: { app: messages }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001 }
+      containers:
+        - name: messages
+          image: songthrush-messages
+          ports: [{ containerPort: 8000 }]
+          env:
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: secrets, key: MESSAGES_DB_PASSWORD } }
+            - { name: DATABASE_URL, value: "postgresql+psycopg://messages:$(DB_PASSWORD)@messages-db/messages" }
+            - { name: NATS_URL, value: "nats://nats:4222" }
+            - name: AUTH_SECRET
+              valueFrom: { secretKeyRef: { name: secrets, key: AUTH_SECRET } }
+            - name: BASE_URL
+              valueFrom: { configMapKeyRef: { name: settings, key: BASE_URL } }
+            - { name: OUTBOX_DIR, value: /outbox }
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 90
+            periodSeconds: 20
+          volumeMounts: [{ name: outbox, mountPath: /outbox }]
+      volumes: [{ name: outbox, persistentVolumeClaim: { claimName: outbox } }]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: outbox
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 1Gi } }

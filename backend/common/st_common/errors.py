@@ -3,8 +3,8 @@ from fastapi import HTTPException
 
 
 class AppError(HTTPException):
-    def __init__(self, code: str, status: int = 409, **params):
-        super().__init__(status_code=status, detail={"code": code, "params": params})
+    def __init__(self, code: str, http_status: int = 409, /, **params):
+        super().__init__(status_code=http_status, detail={"code": code, "params": params})
         self.code = code
         self.params = params
 

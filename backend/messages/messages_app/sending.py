@@ -20,6 +20,7 @@ def message_id(source: str, recipient: str, channel: str) -> str:
 
 def email(db: Session, source: str, family_id: str | None, to: str, category: str, subject: str,
           body: str) -> None:
+    subject = " ".join(subject.split())[:300]
     id = message_id(source, to, "email")
     if db.get(Message, id):
         return

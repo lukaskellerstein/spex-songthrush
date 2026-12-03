@@ -1,0 +1,167 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity-db
+spec:
+  clusterIP: None
+  selector: { app: identity-db }
+  ports: [{ port: 5432 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: identity-db
+spec:
+  serviceName: identity-db
+  replicas: 1
+  selector:
+    matchLabels: { app: identity-db }
+  template:
+    metadata:
+      labels: { app: identity-db }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          ports: [{ containerPort: 5432 }]
+          env:
+            - { name: POSTGRES_USER, value: identity }
+            - { name: POSTGRES_DB, value: identity }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: secrets, key: IDENTITY_DB_PASSWORD } }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          readinessProbe:
+            exec: { command: [pg_isready, -h, 127.0.0.1, -U, identity] }
+            periodSeconds: 5
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 5Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: school-db
+spec:
+  clusterIP: None
+  selector: { app: school-db }
+  ports: [{ port: 5432 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: school-db
+spec:
+  serviceName: school-db
+  replicas: 1
+  selector:
+    matchLabels: { app: school-db }
+  template:
+    metadata:
+      labels: { app: school-db }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          ports: [{ containerPort: 5432 }]
+          env:
+            - { name: POSTGRES_USER, value: school }
+            - { name: POSTGRES_DB, value: school }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: secrets, key: SCHOOL_DB_PASSWORD } }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          readinessProbe:
+            exec: { command: [pg_isready, -h, 127.0.0.1, -U, school] }
+            periodSeconds: 5
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 5Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: billing-db
+spec:
+  clusterIP: None
+  selector: { app: billing-db }
+  ports: [{ port: 5432 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: billing-db
+spec:
+  serviceName: billing-db
+  replicas: 1
+  selector:
+    matchLabels: { app: billing-db }
+  template:
+    metadata:
+      labels: { app: billing-db }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          ports: [{ containerPort: 5432 }]
+          env:
+            - { name: POSTGRES_USER, value: billing }
+            - { name: POSTGRES_DB, value: billing }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: secrets, key: BILLING_DB_PASSWORD } }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          readinessProbe:
+            exec: { command: [pg_isready, -h, 127.0.0.1, -U, billing] }
+            periodSeconds: 5
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 5Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: messages-db
+spec:
+  clusterIP: None
+  selector: { app: messages-db }
+  ports: [{ port: 5432 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: messages-db
+spec:
+  serviceName: messages-db
+  replicas: 1
+  selector:
+    matchLabels: { app: messages-db }
+  template:
+    metadata:
+      labels: { app: messages-db }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          ports: [{ containerPort: 5432 }]
+          env:
+            - { name: POSTGRES_USER, value: messages }
+            - { name: POSTGRES_DB, value: messages }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: secrets, key: MESSAGES_DB_PASSWORD } }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          readinessProbe:
+            exec: { command: [pg_isready, -h, 127.0.0.1, -U, messages] }
+            periodSeconds: 5
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 5Gi } }

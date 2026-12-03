@@ -328,7 +328,7 @@ def rent(body: NewRental, user: User = Office, db: Session = DB) -> dict:
     child = get(db, Child, body.child_id)
     get(db, Term, body.term_id)
     if item.status != "available":
-        raise AppError("instrument_not_available", status=item.status)
+        raise AppError("instrument_not_available", state=item.status)
     rental = Rental(instrument_id=item.id, instrument=item, family_id=child.family_id, child_id=child.id,
                     child_name=child.name, term_id=body.term_id, rented_on=clock.today())
     item.status = "rented"

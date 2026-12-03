@@ -50,7 +50,7 @@ def link_family(db: Session, app: Application) -> Child:
 
 def _open(app: Application) -> None:
     if app.status not in OPEN:
-        raise AppError("application_not_open", status=app.status)
+        raise AppError("application_not_open", state=app.status)
 
 
 def to_waiting_list(db: Session, app: Application) -> None:

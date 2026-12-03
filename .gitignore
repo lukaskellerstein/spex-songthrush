@@ -29,3 +29,4 @@ __pycache__/
 # Songthrush: what the running system writes
 /outbox/
 /backups/
+/deploy/secrets.env

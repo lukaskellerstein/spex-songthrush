@@ -86,4 +86,6 @@ def get_db() -> Iterator[Session]:
 
 def lock(db: Session, key: int) -> None:
     """Serialise writers until the end of the transaction (timetable, invoice numbers)."""
+    if db.get_bind().dialect.name != "postgresql":
+        return  # the tests' SQLite allows one writer at a time anyway
     db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": key})

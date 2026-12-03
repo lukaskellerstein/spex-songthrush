@@ -1,0 +1,46 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: backups
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 20Gi } }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup
+spec:
+  schedule: "0 2 * * *"
+  timeZone: Europe/Prague
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 43200
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      template:
+        metadata:
+          labels: { app: backup }
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: backup
+              image: postgres:17
+              command: [bash, /ops/backup.sh, now]
+              env:
+                - { name: TZ, value: Europe/Prague }
+                - name: IDENTITY_DB_PASSWORD
+                  valueFrom: { secretKeyRef: { name: secrets, key: IDENTITY_DB_PASSWORD } }
+                - name: SCHOOL_DB_PASSWORD
+                  valueFrom: { secretKeyRef: { name: secrets, key: SCHOOL_DB_PASSWORD } }
+                - name: BILLING_DB_PASSWORD
+                  valueFrom: { secretKeyRef: { name: secrets, key: BILLING_DB_PASSWORD } }
+                - name: MESSAGES_DB_PASSWORD
+                  valueFrom: { secretKeyRef: { name: secrets, key: MESSAGES_DB_PASSWORD } }
+              volumeMounts:
+                - { name: backups, mountPath: /backups }
+                - { name: script, mountPath: /ops }
+          volumes:
+            - { name: backups, persistentVolumeClaim: { claimName: backups } }
+            - { name: script, configMap: { name: backup-script } }

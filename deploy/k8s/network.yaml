@@ -1,0 +1,55 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: identity-db
+spec:
+  # Only its own service, the backup and a restore reach this database.
+  podSelector:
+    matchLabels: { app: identity-db }
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: identity } }
+        - podSelector: { matchLabels: { app: backup } }
+      ports: [{ port: 5432 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: school-db
+spec:
+  # Only its own service, the backup and a restore reach this database.
+  podSelector:
+    matchLabels: { app: school-db }
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: school } }
+        - podSelector: { matchLabels: { app: backup } }
+      ports: [{ port: 5432 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: billing-db
+spec:
+  # Only its own service, the backup and a restore reach this database.
+  podSelector:
+    matchLabels: { app: billing-db }
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: billing } }
+        - podSelector: { matchLabels: { app: backup } }
+      ports: [{ port: 5432 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: messages-db
+spec:
+  # Only its own service, the backup and a restore reach this database.
+  podSelector:
+    matchLabels: { app: messages-db }
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: messages } }
+        - podSelector: { matchLabels: { app: backup } }
+      ports: [{ port: 5432 }]

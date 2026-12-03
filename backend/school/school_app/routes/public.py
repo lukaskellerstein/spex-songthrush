@@ -2,7 +2,7 @@
 from datetime import date
 
 from fastapi import APIRouter
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -16,12 +16,15 @@ router = APIRouter()
 
 
 class NewApplication(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     parent_name: str = Field(min_length=1, max_length=200)
     email: str = Field(max_length=200, pattern=r"^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$")
     phone: str = Field(min_length=5, max_length=50)
     language: str = Field("cs", pattern="^(cs|en)$")
-    first_name: str = Field(min_length=1, max_length=100)
-    last_name: str = Field(min_length=1, max_length=100)
+    # The full name (first, space, last) must fit where 200 characters are kept.
+    first_name: str = Field(min_length=1, max_length=99)
+    last_name: str = Field(min_length=1, max_length=99)
     birth_date: date
     instrument: str | None = None
     duration: int | None = None

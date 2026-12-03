@@ -172,7 +172,7 @@ services:
       BILLING_DB_PASSWORD: ${BILLING_DB_PASSWORD:-billing}
       MESSAGES_DB_PASSWORD: ${MESSAGES_DB_PASSWORD:-messages}
     volumes:
-      - ./ops/backup.sh:/ops/backup.sh:ro
+      - ./deploy/backup.sh:/ops/backup.sh:ro
       - ${BACKUP_PATH:-./backups}:/backups
     networks: [identity-db-net, school-db-net, billing-db-net, messages-db-net]
     depends_on:

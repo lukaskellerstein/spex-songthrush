@@ -1,0 +1,200 @@
+# Songthrush
+
+The system of the Songthrush music school: for parents, teachers, the office and the
+director. What it does is described in [IDEA.md](IDEA.md).
+
+## Start it
+
+You need Docker (Docker Desktop on a Mac or Windows). In this folder:
+
+```sh
+docker compose up -d --build
+```
+
+Then open <http://localhost:8080>. It is reachable from this computer only.
+`docker compose down` stops it; the data stays.
+
+The same commands, and the others below, are also in the helper script `./songthrush`
+(run it without arguments for the list).
+
+## Try it with made-up data
+
+On a new, empty system:
+
+```sh
+./songthrush sample-data
+```
+
+It makes the two buildings and 11 rooms, 22 teachers, 40 families, the price table and
+the school year 2026/27, and prints one password for all the sample staff accounts:
+
+| Who | Sign in with |
+|:--|:--|
+| Director | `reditel@songthrush.example` |
+| Office | `kancelar1@songthrush.example`, `kancelar2@songthrush.example` |
+| Teachers | `ucitel01@songthrush.example` … `ucitel22@songthrush.example` |
+| A parent | `rodina01@priklad.example` … `rodina40@priklad.example`, by email link |
+
+The sample data never loads by itself, and the command refuses if there is school data
+already. To throw everything away and start again (this deletes all data):
+`docker compose down -v`.
+
+## Set up the real school
+
+1. The first director account, once:
+   `./songthrush create-director reditel@vase-skola.cz "Jméno Příjmení"`
+2. The director signs in, makes the two office accounts, and sets the prices for the
+   school year and later each teacher's hourly rates.
+3. The office enters the buildings and rooms, the two terms and the breaks (Czech public
+   holidays are already known), makes the teacher accounts, enters what each teacher
+   teaches and when, and makes the group courses and their weekly times.
+
+Parents sign in with a link sent to their email. Staff sign in with email and password.
+A forgotten staff password: the director resets the office's, the office resets the
+teachers', and for the director run `./songthrush reset-password <email>`.
+
+### The school's details on invoices
+
+Put them in a file named `.env` in this folder, then run `docker compose up -d`:
+
+```sh
+SCHOOL_NAME=Songthrush, hudební škola
+SCHOOL_ADDRESS=Ulice 1, 602 00 Brno
+SCHOOL_COMPANY_ID=12345678
+SCHOOL_BANK_ACCOUNT=123456789/0100
+```
+
+Until then invoices carry a placeholder bank account. Invoices show no VAT.
+`SONGTHRUSH_PORT` changes the port.
+
+## Emails, text messages and card payments are not real yet
+
+- Every email is written as a file into `outbox/email/`, every text message into
+  `outbox/sms/`. **Nothing is sent.** A parent's sign-in link is in the newest file in
+  `outbox/email/`.
+- Card payment is a **test mode**: a page with "Pay" and "Decline" buttons. No money
+  moves, and "Pay" marks the invoice as paid. Do not put this in front of real families
+  until a real provider has replaced it.
+
+Each is behind one interface, so a real service replaces one file:
+`backend/messages/messages_app/channels.py` and `backend/billing/billing_app/cards.py`
+(a real card provider also needs a route that receives its confirmations).
+
+## Backups
+
+Every night at 02:00 each of the four databases is copied into `backups/<date_time>/`,
+and copies are kept for 30 days. If the computer was off at night, the copy is made when
+it starts. A copy now: `./songthrush backup`.
+
+**The `backups` folder is on the same computer as the data.** A broken or stolen disk
+takes both. Copy the folder somewhere else regularly (an external disk, another
+computer). Work done after the last copy cannot be brought back.
+
+### Restoring a backup
+
+```sh
+./songthrush restore 2026-12-03_020000
+```
+
+Run `./songthrush restore` without a name to see the list. It asks you to type `yes`,
+stops the system, saves a safety copy of the present data (named `…-before-restore`),
+puts all four databases back as they were, and starts again. Everything entered after
+that backup is gone; to undo the restore, restore the `before-restore` copy.
+
+**Česky:** v této složce spusťte `./songthrush restore` – vypíše seznam záloh. Potom
+`./songthrush restore <název zálohy>` a napište `yes`. Vše zapsané po vybrané záloze se
+ztratí; současný stav se předtím sám uloží jako záloha s koncovkou `before-restore`.
+
+Files already in `outbox/` are not touched by a restore. A family whose data was deleted
+and comes back with an old backup is deleted again by the next daily run.
+
+## What happens by itself
+
+Once a day: payment reminders (7 days after the due date), the list of unpaid invoices and
+the block on make-up bookings (30 days), places not confirmed by the date are released,
+and families that left a year ago are deleted (invoices stay for ten years).
+`./songthrush daily` runs it now.
+
+The office does the rest by hand: issuing the term's invoices (the screen suggests the
+date two weeks before the term), loading the bank statement, asking students whether they
+go on, and closing a month for teachers' pay.
+
+## How some rules are applied — please check these
+
+Where the idea left room, the system does this:
+
+- **Money back for first-term lessons arrives in September.** It is due only if no
+  make-up lesson took place by the end of the term, and the second term's invoice goes
+  out before the first term ends. The office sees the amounts under "money back owed" and
+  can pay them by hand instead.
+- Money back is the **list price** of one lesson, also for a child who had the 10 %
+  discount.
+- The number of lessons in a term differs by weekday (for example 18 on Fridays, 20 on
+  Tuesdays in the first term of 2026/27), so the value of one lesson differs too.
+- With the discount, the amount to pay rounds down (the discount rounds up).
+- Instrument rent is charged for every term while the instrument is out, in full, until
+  its return is recorded.
+- A student who stops in the middle of a term gets no money back automatically.
+- Reminders and the booking block know only the payments loaded so far. **Load the bank
+  statement every week**, or a family that has paid can get a reminder.
+- Excusing a make-up lesson does not give another one.
+- A free trial lesson counts for the teacher's pay.
+- An application sent with the email of an existing family is added to that family once
+  the office acts on it. The public form does not check that the sender owns the address,
+  so look before you offer a place.
+- A wrong invoice is cancelled, not deleted: it keeps its number, and its items can be
+  billed again. An invoice with a payment on it cannot be cancelled.
+
+## How it is built
+
+| Part | What it does |
+|:--|:--|
+| `gateway` | nginx: the web UI (`web/`, React and TypeScript) and the way to the services |
+| `identity` | accounts, roles, sign-in |
+| `school` | rooms, school year, families, teachers, joining, timetable, lessons, attendance, make-ups, concerts |
+| `billing` | prices, invoices, payments, bank import, instruments, teachers' pay |
+| `messages` | email, text messages, the parents' choices |
+| `*-db` | one PostgreSQL for each service; only that service and the backup can reach it |
+| `nats` | events between the services |
+| `backup` | the nightly copies |
+
+The services are Python with FastAPI and never read each other's databases. Each keeps
+the copy it needs from the others' events. An event is saved in the sender's database in
+the same transaction as the change and delivered through NATS at least once; receivers
+ignore repeats. So a screen may lag a second or two behind another service. If handling
+an event keeps failing, the receiver retries it and handles nothing newer until it
+succeeds; look for `ERROR` in `docker compose logs`.
+
+## Deploying to Kubernetes
+
+The files are in `deploy/`. They have been rendered with `kubectl kustomize` but
+**never applied to a cluster**.
+
+1. `docker compose build`, then tag and push the five `songthrush-*` images to your
+   registry.
+2. In `deploy/kustomization.yaml` set the image names, `BASE_URL` and the school's
+   details. In `deploy/k8s/gateway.yaml` set the host name and TLS.
+3. `cp deploy/secrets.env.example deploy/secrets.env` and fill it in. Keep it private.
+4. `kubectl apply -k deploy`
+5. `kubectl -n songthrush exec -it deploy/identity -- python -m identity_app.cli create-director --email … --name …`
+
+Backups run as a CronJob into the `backups` volume; copy them out of the cluster.
+Restore: `deploy/restore-k8s.sh` (without a name it lists the backups). NetworkPolicies
+need a network plugin that enforces them. Before real use: HTTPS, real mail, SMS and card
+providers (in the cluster the "outbox" is only a volume).
+
+## Development
+
+```sh
+# Rules and cross-service flows, in-process, no Docker needed
+cd backend && uv run --no-project --python 3.13 --with-requirements requirements-dev.txt pytest
+
+# The whole system in Docker, as a separate project that leaves your data alone
+e2e/run.sh
+
+# The web UI with live reload against a running system
+cd web && npm install && npm run dev
+```
+
+A change of a database model needs a new Alembic revision in that service's
+`migrations/versions`; services apply new revisions when they start.
