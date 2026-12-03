@@ -1,13 +1,19 @@
 import { Route, Routes } from "react-router";
 
 import { Layout } from "../../components/Layout";
-import { Welcome } from "../../components/Welcome";
+import { FamilyPage } from "./FamilyPage";
 
 export function FamilyArea() {
   return (
-    <Layout languages nav={[{ to: "/family", label: "nav.home" }]}>
+    <Layout
+      languages
+      nav={[
+        { to: "/family", label: "nav.home" },
+        { to: "/apply", label: "nav.apply" },
+      ]}
+    >
       <Routes>
-        <Route path="*" element={<Welcome title="family.title" empty />} />
+        <Route path="*" element={<FamilyPage />} />
       </Routes>
     </Layout>
   );

@@ -1,12 +1,13 @@
 """This service's own tables (AD-1), beyond the shared outbox and inbox."""
 
 import uuid
-from datetime import date, time
+from datetime import date, datetime, time
 
-from sqlalchemy import ForeignKey, Text, UniqueConstraint
+from sqlalchemy import ForeignKey, Integer, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
+from songthrush_common import clock
 from songthrush_common.db import Base, UuidPk
 
 
@@ -126,3 +127,124 @@ class Availability(Base):
     weekday: Mapped[int]
     starts_at: Mapped[time]
     ends_at: Mapped[time]
+
+
+# --- joining (migration 0003) ------------------------------------------------------------
+
+
+class Family(Base):
+    __tablename__ = "families"
+
+    id: Mapped[UuidPk]
+    name: Mapped[str]
+    parent_name: Mapped[str]
+    email: Mapped[str] = mapped_column(unique=True)  # always lower-case
+    phone: Mapped[str]
+    language: Mapped[str]  # cs | en
+    address: Mapped[str]
+    status: Mapped[str] = mapped_column(default="active")  # active | left
+    left_at: Mapped[datetime | None]
+    version: Mapped[int] = mapped_column(default=0)  # of school.family_changed
+    created_at: Mapped[datetime] = mapped_column(default=clock.now)
+
+
+class Student(Base):
+    __tablename__ = "students"
+
+    id: Mapped[UuidPk]
+    family_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("families.id"), index=True)
+    name: Mapped[str]
+    birth_date: Mapped[date]
+    adult_self: Mapped[bool] = mapped_column(default=False)
+    photo_consent: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(default=clock.now)
+
+
+class Application(Base):
+    """For an instrument (individual lessons) or a group course, never both."""
+
+    __tablename__ = "applications"
+
+    id: Mapped[UuidPk]
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("students.id"), index=True)
+    instrument: Mapped[str | None]
+    course_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("courses.id"))
+    minutes: Mapped[int | None]  # the length the family would like
+    days: Mapped[list[int]] = mapped_column(ARRAY(Integer), default=list)
+    times: Mapped[str] = mapped_column(Text, default="")
+    experience: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(default="new")  # new|waiting|offered|accepted|closed
+    created_at: Mapped[datetime] = mapped_column(default=clock.now)  # the queue order
+
+
+class Slotted:
+    """Teacher, room and time of day of something that occupies them."""
+
+    teacher_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("teachers.id"))
+    room_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rooms.id"))
+    starts_at: Mapped[time]
+    minutes: Mapped[int]
+
+
+# `Trial.date` would hide the type inside the class.
+Day = date
+
+
+class Trial(Slotted, Base):
+    __tablename__ = "trials"
+
+    id: Mapped[UuidPk]
+    application_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("applications.id"), index=True)
+    date: Mapped[Day] = mapped_column(index=True)
+    cancelled: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(default=clock.now)
+
+
+class Weekly(Slotted):
+    """A weekly time within one term."""
+
+    course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("courses.id"))
+    term_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("terms.id"))
+    weekday: Mapped[int]
+
+
+class ClassGroup(Weekly, Base):
+    """The weekly slot of a group course in one term."""
+
+    __tablename__ = "class_groups"
+
+    id: Mapped[UuidPk]
+
+
+class Offer(Weekly, Base):
+    __tablename__ = "offers"
+
+    id: Mapped[UuidPk]
+    application_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("applications.id"), index=True)
+    group_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("class_groups.id"))
+    start_date: Mapped[date]
+    status: Mapped[str] = mapped_column(default="open")  # open|accepted|declined|withdrawn
+    was_waiting: Mapped[bool]  # where a withdrawn offer returns the application
+    created_at: Mapped[datetime] = mapped_column(default=clock.now)
+
+
+class Enrolment(Weekly, Base):
+    __tablename__ = "enrolments"
+
+    id: Mapped[UuidPk]
+    application_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("applications.id"), index=True)
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("students.id"), index=True)
+    group_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("class_groups.id"))
+    start_date: Mapped[date]
+    status: Mapped[str] = mapped_column(default="active")  # active | ended
+    created_at: Mapped[datetime] = mapped_column(default=clock.now)
+
+
+class ApplyAttempt(Base):
+    """One accepted public application from an address, for the rate limit."""
+
+    __tablename__ = "apply_attempts"
+
+    id: Mapped[UuidPk]
+    address: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(default=clock.now)

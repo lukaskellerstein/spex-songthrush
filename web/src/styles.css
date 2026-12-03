@@ -39,7 +39,7 @@ form {
 h1 { font-size: 1.5rem; }
 h2 { font-size: 1.15rem; margin-top: 0; }
 label { display: block; margin-bottom: 0.75rem; font-weight: 600; }
-input, select {
+input, select, textarea {
   display: block;
   width: 100%;
   margin-top: 0.25rem;
@@ -84,6 +84,12 @@ input[type="checkbox"] { display: inline-block; width: 1.25rem; height: 1.25rem;
 .rows { list-style: none; padding: 0; }
 .rows li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.25rem 0; border-bottom: 1px solid var(--line); }
 .dates { columns: 11rem; padding-left: 1.25rem; }
+
+input[type="radio"] { display: inline-block; width: 1.25rem; height: 1.25rem; margin: 0; }
+textarea { min-height: 4rem; resize: vertical; }
+.card { overflow-wrap: anywhere; }
+.badge { display: inline-block; padding: 0 0.5rem; border-radius: 999px; background: var(--accent); color: #fff; font-size: 0.85rem; }
+.queue { padding-left: 1.5rem; }
 
 @media (max-width: 40rem) {
   /* A time field needs about half a phone's width: the weekday goes above the pair. */

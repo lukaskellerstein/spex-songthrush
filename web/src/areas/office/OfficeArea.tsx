@@ -6,6 +6,11 @@ import { Welcome } from "../../components/Welcome";
 import { AccountsPage } from "../accounts/AccountsPage";
 import { BuildingsPage } from "../buildings/BuildingsPage";
 import { CoursesPage } from "../courses/CoursesPage";
+import { ApplicationsPage } from "../joining/ApplicationsPage";
+import { FamiliesPage } from "../joining/FamiliesPage";
+import { FamilyDetailPage } from "../joining/FamilyDetailPage";
+import { GroupsPage } from "../joining/GroupsPage";
+import { WaitingPage } from "../joining/WaitingPage";
 import { TeachersPage } from "../teachers/TeachersPage";
 import { YearPage } from "../year/YearPage";
 
@@ -13,6 +18,10 @@ export function OfficeArea() {
   const { user } = useSession();
   const nav: NavItem[] = [
     { to: "/office", label: "nav.home" },
+    { to: "/office/applications", label: "nav.applications" },
+    { to: "/office/waiting", label: "nav.waiting" },
+    { to: "/office/groups", label: "nav.groups" },
+    { to: "/office/families", label: "nav.families" },
     { to: "/office/year", label: "nav.year" },
     { to: "/office/buildings", label: "nav.buildings" },
     { to: "/office/courses", label: "nav.courses" },
@@ -24,6 +33,11 @@ export function OfficeArea() {
   return (
     <Layout nav={nav}>
       <Routes>
+        <Route path="applications" element={<ApplicationsPage />} />
+        <Route path="waiting" element={<WaitingPage />} />
+        <Route path="groups" element={<GroupsPage />} />
+        <Route path="families" element={<FamiliesPage />} />
+        <Route path="families/:familyId" element={<FamilyDetailPage />} />
         <Route path="year" element={<YearPage />} />
         <Route path="buildings" element={<BuildingsPage />} />
         <Route path="courses" element={<CoursesPage />} />

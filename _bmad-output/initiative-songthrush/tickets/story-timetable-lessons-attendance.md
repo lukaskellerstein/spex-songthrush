@@ -81,3 +81,4 @@ Enrolments produce dated lessons; teachers mark and note them; parents read, exc
 ## Notes
 
 - Decision: 2026-12-03 the web screens for these criteria are part of this story, with automated tests of the domain rules and of access control.
+- From ticket 3: enrolments exist without lessons or school.enrolment_changed (also those made before story 4, so backfill; 'ended' ones come from a family marked left, which published only school.family_changed); lessons must go through school timetable.place and replace the on-the-fly expansion in timetable._bookings (class_groups, open offers, active enrolments, trials); setup edits (breaks, hours, availability, rooms, teachers) do not re-check what is already placed; a group slot cannot be edited, and a group slot, offer or enrolment lasts one term.

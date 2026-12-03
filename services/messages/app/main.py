@@ -14,6 +14,6 @@ def build_app(settings: Settings | None = None) -> FastAPI:
     return create_app(
         settings,
         routers=[api.router],
-        subscriptions=subscriptions(make_sender(settings)),
+        subscriptions=subscriptions(make_sender(settings), settings.public_url),
         jobs=JOBS,
     )

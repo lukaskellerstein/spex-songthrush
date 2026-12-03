@@ -57,7 +57,8 @@ Docker build context is the repository root so services can install `libs/common
 | school.family_erased | family_id | identity, billing, messages |
 | school.enrolment_changed | enrolment_id, family_id, student_id, student_name, term_id, term_name, term_start, term_end, course_id, course_name, kind(individual/group), teacher_id, term_price, lessons_total, lessons_billable, status(active/ended) | billing, messages |
 | school.refund_due | refund_id, lesson_id, family_id, student_name, course_name, lesson_date, amount, term_id | billing |
-| school.place_offered | family_id, student_name, course_name, teacher_name, weekday, time, room, building | messages |
+| school.place_offered | offer_id, family_id, student_name, course_name, teacher_name, weekday, time, start_date, room, building | messages (from story 7) |
+| school.trial_invited | trial_id, family_id, student_name, course_name, teacher_name, starts_at, minutes, room, building | messages |
 | school.lesson_cancelled | lesson_id, family_ids with student_name, course_name, starts_at, teacher_name, same_day | messages |
 | school.lesson_moved | lesson_id, family_ids with student_name, course_name, old_starts_at, new_starts_at, room | messages |
 | school.makeup_booked | family_id, student_name, teacher_name, starts_at, room, building | messages |
@@ -65,7 +66,7 @@ Docker build context is the repository root so services can install `libs/common
 | billing.reminder_due | invoice_id, number, family_id, total, outstanding, due_date, variable_symbol | messages |
 | billing.family_block_changed | family_id, blocked | school |
 
-Values: ids are UUID strings, times ISO 8601 with offset, `language` is `cs` or `en`, `family_id` of `identity.account_changed` is null for staff. identity names a parent account `parent_name` (else `name`), applies only a higher `version`, and keeps the account active when `status` is `left`.
+Values: ids are UUID strings, times ISO 8601 with offset, `weekday` 0 is Monday, `time` is `HH:MM` Prague wall-clock, `course_name` is in the family's language (the instrument's name when there is no course), `language` is `cs` or `en`, `family_id` of `identity.account_changed` is null for staff. identity names a parent account `parent_name` (else `name`), applies only a higher `version`, and keeps the account active when `status` is `left`.
 
 ## Synchronous calls (internal network, `/internal/...`, authorised by a service JWT `role=service`)
 
@@ -141,3 +142,27 @@ identity: accounts, sessions, sign-in links. school: school years, terms, breaks
 | `PUT /teachers/{id}/availability` `{availability:[{building_id,weekday,from,to}]}` (replaces all) | office; teacher with own id |
 
 **Codes:** `terms_invalid`, `break_invalid`, `hours_invalid`, `course_invalid`, `availability_outside_hours`, `availability_overlap` (422); `year_exists`, `year_overlap`, `name_taken`, `no_previous_prices` (409); `year_not_found`, `break_not_found`, `building_not_found`, `room_not_found`, `course_not_found`, `teacher_not_found` (404).
+
+## Joining (set by story 3)
+
+**Entities** (`school`, migration `0003`): `families` (name, parent_name, email lower-case and unique, phone, language, address, status active/left, left_at, version; a new family's name is parent_name), `students` (family, name, birth_date, adult_self, photo_consent default false), `applications` (student; `instrument` xor group `course_id`; optional minutes, days, times, experience; status new/waiting/offered/accepted/closed; `created_at` is the queue order), `trials` (application, date, time, minutes, teacher, room, cancelled), `class_groups` (group course, term, teacher, room, weekday, time, minutes), `offers` (application, course, term, group?, teacher, room, weekday, time, minutes, start_date, status open/accepted/declined/withdrawn, was_waiting; one open offer per application), `enrolments` (application, student, course, term, group?, teacher, room, weekday, time, minutes, start_date, status active/ended), `apply_attempts` (rate limit, forgotten by the job `forget-apply-attempts`).
+
+**Placement** (`services/school/app/timetable.py`, AD-8): everything that occupies a teacher, room or student calls `place(session, needs, teacher_id, room_id, start, minutes, dates, ...)` before writing, in the same transaction. It takes the advisory lock `school:timetable`, then checks teacher (active, teaches the instrument), room (`rules.room_suits`), opening hours, availability (touching slots count as one), then overlap and the 30-minute building move (teacher and student), date by date. Its checks are pure (`placement_problem`, `clashes`, `first_clash`, `joined_group`). Changes of application, offer and family-left state take the same lock first (`timetable.lock`). Story 4 adds lessons to what `_bookings` reads.
+
+**Occupancy.** There are no lesson rows yet: class groups (whole term), open offers and active enrolments (from start_date to term end) are expanded with `rules.lesson_dates`, trials are one date. Members of one class group share its booking (no teacher or room clash among them; one student twice is `student_busy`). A trial for a group course at exactly that group's date, time, teacher and room joins it. An offer's term is the first term (of any year) ending on or after the start date. Offers do not expire (A17); accepting checks nothing again.
+
+**Rules.** Applications change: new/waiting -> trial (no state change), offered, closed; new/closed -> waiting; offered -> accepted, closed (declined), or back to new/waiting (withdrawn). Nothing is queued, offered, invited or added by the office for a family that has left; the public form still takes its application and changes nothing about the family. Whoever applies for themselves is at least 18. Marking left withdraws open offers, closes open applications, ends enrolments and cancels future trials.
+
+**Endpoints** (behind `/api/school`; "office" includes the director; teachers have none):
+
+| Endpoint | Roles |
+|---|---|
+| `GET /apply/options`, `POST /apply` (201 `{"status":"received"}` for new and known emails; at most 20 per `X-Real-IP` in 15 min) | public |
+| `GET /family`, `PUT /family` `{parent_name,email,phone,language,address}`, `PUT /family/students/{id}` `{name,birth_date,photo_consent}`, `POST /family/offers/{id}/accept`, `.../decline` | parent, own `family_id` only |
+| `GET /applications`; `POST /applications/{id}/trial` `{date,start,minutes,teacher_id,room_id}`; `POST /applications/{id}/offer` `{start_date, group_id}` or `{start_date,course_id,teacher_id,room_id,weekday,start}`; `POST /applications/{id}/queue`, `.../close`; `POST /offers/{id}/withdraw` | office |
+| `GET /waiting-lists`; `GET /groups`; `POST /groups` `{course_id,term_id,teacher_id,room_id,weekday,start}`; `DELETE /groups/{id}` | office |
+| `GET /families?q=`, `POST /families`, `GET`/`PUT /families/{id}`, `POST /families/{id}/students`, `PUT /students/{id}`, `POST /families/{id}/applications`, `POST /families/{id}/left`, `.../return` | office |
+
+**Codes:** `not_teaching_day`, `date_in_past`, `outside_availability`, `outside_hours`, `room_not_suitable`, `teacher_not_suitable`, `start_date_invalid`, `course_mismatch`, `age_not_allowed` (422); `teacher_busy`, `room_busy`, `student_busy`, `application_state`, `group_full`, `group_in_use`, `offer_closed`, `family_email_taken`, `family_left` (409); `family_not_found`, `student_not_found`, `application_not_found`, `offer_not_found`, `group_not_found`, `term_not_found` (404); `too_many_attempts` (429).
+
+**messages** (migration `0002`): `contacts` (family_id, email, parent's name, language, version), fed by `school.family_changed` (higher version only). A handler that needs a contact not yet there raises, so the event is retried.

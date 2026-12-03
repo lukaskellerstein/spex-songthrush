@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Navigate } from "react-router";
+import { Link, Navigate } from "react-router";
 
 import { ApiError } from "../../api/client";
 import { identity } from "../../api/identity";
@@ -16,6 +16,9 @@ export function SignInPage() {
   return (
     <Layout languages>
       <h1>{t("signin.title")}</h1>
+      <p>
+        <Link to="/apply">{t("signin.apply")}</Link>
+      </p>
       <div className="columns">
         <LinkRequest />
         <PasswordSignIn />

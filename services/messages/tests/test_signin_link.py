@@ -45,7 +45,7 @@ def files(settings):
 )
 def test_file_in_the_family_language_with_the_link(db, settings, language, subject, phrase):
     message = event(language)
-    testing.deliver(db, subscriptions(make_sender(settings)), message)
+    testing.deliver(db, subscriptions(make_sender(settings), settings.public_url), message)
     [path] = files(settings)
     assert path.name == f"{message.occurred_at:%Y%m%dT%H%M%SZ}-{message.id}.eml"
     raw = path.read_bytes().decode("utf-8")
@@ -60,7 +60,7 @@ def test_file_in_the_family_language_with_the_link(db, settings, language, subje
 
 
 def test_czech_name_stays_readable_and_odd_names_are_safe(db, settings):
-    handlers = subscriptions(make_sender(settings))
+    handlers = subscriptions(make_sender(settings), settings.public_url)
     testing.deliver(db, handlers, event(name="Jana Nováková"))
     testing.deliver(db, handlers, event(name='Eva "E," <x@y.test>\r\nBcc: spy@evil.test'))
     texts = [path.read_bytes().decode() for path in files(settings)]
@@ -72,7 +72,7 @@ def test_czech_name_stays_readable_and_odd_names_are_safe(db, settings):
 
 
 def test_redelivery_leaves_one_file(db, settings):
-    handlers = subscriptions(make_sender(settings))
+    handlers = subscriptions(make_sender(settings), settings.public_url)
     message = event()
     assert testing.deliver(db, handlers, message) is True
     assert testing.deliver(db, handlers, message) is False
@@ -89,8 +89,9 @@ def test_failure_to_write_is_not_recorded_as_handled(db, settings, tmp_path):
     broken = Settings(**{**settings.model_dump(), "outbox_dir": str(tmp_path / "blocked")})
     message = event()
     with pytest.raises(OSError):
-        testing.deliver(db, subscriptions(make_sender(broken)), message)
-    assert testing.deliver(db, subscriptions(make_sender(settings)), message) is True
+        testing.deliver(db, subscriptions(make_sender(broken), broken.public_url), message)
+    handlers = subscriptions(make_sender(settings), settings.public_url)
+    assert testing.deliver(db, handlers, message) is True
 
 
 def test_unknown_language_falls_back_to_czech():

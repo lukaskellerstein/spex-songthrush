@@ -8,3 +8,9 @@ export function formatDate(iso: string, language: "cs" | "en"): string {
     timeZone: "UTC",
   }).format(new Date(`${iso}T00:00:00Z`));
 }
+
+/** The date on the school's wall clock of a moment such as "2026-09-01T22:30:00Z". */
+export function formatMomentDate(moment: string, language: "cs" | "en"): string {
+  // en-CA writes YYYY-MM-DD.
+  return formatDate(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Prague" }).format(new Date(moment)), language);
+}

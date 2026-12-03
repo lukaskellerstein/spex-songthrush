@@ -1,10 +1,11 @@
-"""School setup rules as pure functions (AD-13): calendar, hours, availability, rooms.
+"""School rules as pure functions (AD-13): calendar, hours, availability, rooms, families.
 
 Dates and times are Prague wall-clock `date` / `time` (AD-6). Weekdays are 0 (Monday) to
 6 (Sunday). Date ranges include both ends; time ranges are half open, so 13:00-15:00 and
 15:00-17:00 do not overlap.
 """
 
+import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from datetime import date, time, timedelta
 from typing import Hashable, Protocol
@@ -195,3 +196,60 @@ def room_suits(course: CourseNeeds, room: RoomEquipment) -> bool:
     if course.instrument == "drums":
         return room.drum_kit
     return True
+
+
+# --- families and applications -----------------------------------------------------------
+
+LANGUAGES = ("cs", "en")
+ADULT_AGE = 18
+MAX_AGE = 120
+APPLY_WINDOW = timedelta(minutes=15)
+APPLIES_PER_ADDRESS = 20
+# Course names for applications and trials that name an instrument only.
+INSTRUMENT_NAMES = {
+    "piano": {"cs": "Klavír", "en": "Piano"},
+    "violin": {"cs": "Housle", "en": "Violin"},
+    "cello": {"cs": "Violoncello", "en": "Cello"},
+    "guitar": {"cs": "Kytara", "en": "Guitar"},
+    "flute": {"cs": "Flétna", "en": "Flute"},
+    "drums": {"cs": "Bicí", "en": "Drums"},
+    "singing": {"cs": "Zpěv", "en": "Singing"},
+}
+
+# The same as identity's, which makes the parent account from this address.
+_EMAIL = re.compile(r"^[^@\s,;<>\"()]+@[^@\s,;<>\"()]+\.[^@\s,;<>\"()]+$")
+
+
+def normalise_email(email: str) -> str:
+    return email.strip().lower()
+
+
+def is_email(email: str) -> bool:
+    return len(email) <= 254 and email.isprintable() and _EMAIL.match(email) is not None
+
+
+def age_on(birth_date: date, day: date) -> int:
+    """Completed years; born on 29 February, a year completes on 1 March."""
+    before_birthday = (day.month, day.day) < (birth_date.month, birth_date.day)
+    return day.year - birth_date.year - before_birthday
+
+
+def birth_date_valid(birth_date: date, today: date) -> bool:
+    return birth_date <= today and age_on(birth_date, today) <= MAX_AGE
+
+
+def age_allowed(age: int, min_age: int | None, max_age: int | None) -> bool:
+    """Both ends included; an end that is not set does not limit."""
+    return (min_age is None or age >= min_age) and (max_age is None or age <= max_age)
+
+
+def one_target(instrument: str | None, course_id: object | None) -> bool:
+    """An application names an instrument or a group course, exactly one of them."""
+    return (instrument is None) != (course_id is None)
+
+
+def same_child(name: str, birth_date: date, other_name: str, other_birth_date: date) -> bool:
+    def plain(value: str) -> str:
+        return " ".join(value.split()).casefold()
+
+    return birth_date == other_birth_date and plain(name) == plain(other_name)
