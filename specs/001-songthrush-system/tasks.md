@@ -321,7 +321,7 @@ school rules, including their boundaries.
 
 ### Tests for User Story 9 (write first, see them fail)
 
-- [ ] T134 [P] [US9] Access tests calling every endpoint in contracts/http-api.md as the wrong family, wrong teacher and wrong role in `e2e/tests/us9-access.spec.ts`
+- [X] T134 [P] [US9] Access tests calling every endpoint in contracts/http-api.md as the wrong family, wrong teacher and wrong role in `e2e/tests/us9-access.spec.ts`
 - [X] T135 [P] [US9] Tests in `services/school/tests/integration/test_export_erasure.py`: export has data of all four services; erasure at one year, not a day earlier; unsuccessful applications deleted one year after closing; after erasure no name, email or phone of the family is left in any table except invoices, their snapshots and matched bank rows; streams have the age limits of R18; family with money owed either way is listed, not erased
 
 ### Implementation for User Story 9

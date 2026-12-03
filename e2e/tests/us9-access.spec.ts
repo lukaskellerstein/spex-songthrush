@@ -1,6 +1,6 @@
 // US9: every endpoint refuses the wrong role, the wrong family and the wrong teacher.
 import { expect, test, type Page } from "@playwright/test";
-import { PASSWORD, signIn, signOut } from "./helpers";
+import { DIRECTOR, PASSWORD, signIn, signOut } from "./helpers";
 import { asOffice, asParent, call, family, isoDay, smallSchool } from "./school";
 
 type Who = "nobody" | "parent" | "teacher" | "office";
@@ -95,6 +95,15 @@ const ENDPOINTS: [string, string, Who[]][] = [
   ["DELETE", `school/concerts/${X}`, ["office"]],
   ["POST", `school/concerts/${X}/preview`, ["office"]],
   ["POST", `school/concerts/${X}/confirm`, ["office"]],
+  // Staff read the set-up (contracts/http-api.md).
+  ...["buildings", "opening-hours", "rooms", "years", "terms", "closed-days", "courses", "availability"].map((p): [string, string, Who[]] => ["GET", `school/${p}`, ["office", "teacher"]]),
+  ["PUT", `school/students/${X}/photo-consent`, ["office", "parent"]],
+  ["GET", `school/families/${X}`, ["office", "parent"]],
+  ["PUT", `school/families/${X}`, ["office", "parent"]],
+  ["POST", `school/makeup-offers/${X}/withdraw`, ["office", "teacher"]],
+  ["GET", `billing/invoices/${X}/document`, ["office", "parent"]],
+  ["GET", `billing/test-card/${X}`, ["parent"]],
+  ...["identity", "school", "billing", "messages"].map((s): [string, string, Who[]] => ["GET", `${s}/lagging`, ["office"]]),
   ["GET", "messages/system-status", ["office"]],
   ["GET", "messages/my/preferences", ["parent"]],
   ["PUT", "messages/my/preferences", ["parent"]],
@@ -137,6 +146,22 @@ test("no cross-role, cross-family or cross-teacher request succeeds", async ({ p
   await refusals(page, "office");
   await signOut(page);
 
+  // The other family gets a real invoice, to be asked for by the wrong parent.
+  await signIn(page, DIRECTOR.email, DIRECTOR.password);
+  await call(page, "billing/school-details", { name: "Zkušební škola", address: "Smyšlená 1", company_id: "00000000", bank_account: "000000/0000" }, "PUT");
+  await expect.poll(async () => (await call<{ courses: { id: string }[] }>(page, "billing/catalog")).courses.map((c) => c.id)).toContain(school.course.id);
+  const year = (await call<{ school_year_id: string }[]>(page, "school/terms"))[0].school_year_id;
+  for (const course of await call<{ id: string }[]>(page, "school/courses")) {
+    await call(page, "billing/prices", { school_year_id: year, course_id: course.id, amount: 7800 }, "PUT");
+  }
+  await expect.poll(async () => {
+    const preview = await call<{ invoices: { family_id: string }[] }>(page, "billing/invoice-runs/preview", { term_id: term.id });
+    return preview.invoices.map((i) => i.family_id);
+  }, { timeout: 30_000 }).toContain(theirs.familyId);
+  await call(page, "billing/invoice-runs", { term_id: term.id });
+  const foreign = (await call<{ id: string; family_id: string }[]>(page, "billing/invoices")).find((i) => i.family_id === theirs.familyId)!.id;
+  await signOut(page);
+
   const parent = await (await browser.newContext()).newPage();
   await asParent(parent, mine.email);
   await refusals(parent, "parent");
@@ -147,6 +172,16 @@ test("no cross-role, cross-family or cross-teacher request succeeds", async ({ p
     ["POST", `school/participants/${lesson.students[0].participant_id}/excuse`],
   ] as const) {
     expect((await send(parent, method, path, data)).status(), `${method} ${path}`).toBe(404);
+  }
+  // Another family's invoice and card payment look as if they did not exist.
+  for (const [method, path] of [
+    ["GET", `billing/invoices/${foreign}/document`],
+    ["POST", `billing/invoices/${foreign}/card-payments`],
+  ] as const) {
+    expect((await send(parent, method, path)).status(), `${method} ${path}`).toBe(404);
+  }
+  for (const service of ["identity", "school", "billing", "messages"]) {
+    expect((await send(parent, "GET", `${service}/internal/pending`)).status(), `${service} internal`).toBe(404);
   }
   const seen = await (await send(parent, "GET", `school/lessons?first=${isoDay(0)}&last=${isoDay(60)}`)).text();
   expect(seen).not.toContain(theirs.id);
