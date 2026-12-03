@@ -3,7 +3,7 @@ title: 'A family applies, tries a lesson and gets a place'
 type: feature
 ticket: '3'
 created: '2026-12-03'
-status: built
+status: done
 baseline_revision: '0b0aa0235605a616c5d1b90f088deeca640e2567'
 route: 'full'
 route_source: 'auto'
