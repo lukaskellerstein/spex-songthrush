@@ -3,7 +3,7 @@ title: 'The owners can run, back up, restore and try the system'
 type: feature
 ticket: '9'
 created: '2026-12-03'
-status: built
+status: done
 baseline_revision: 'b6c3625fe7d25a30e310cbb4b350bfb2eccdd45d'
 route: 'full'
 route_source: 'auto'
