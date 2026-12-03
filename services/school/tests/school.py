@@ -111,8 +111,6 @@ class School:
         return self.post("/groups", **body)
 
     def lessons(self, headers=OFFICE) -> list[dict]:
-        answer = self.client.get(
-            f"/lessons?first={self.first}&last={self.last}", headers=headers
-        )
+        answer = self.client.get(f"/lessons?first={self.first}&last={self.last}", headers=headers)
         assert answer.status_code == 200, answer.text
         return answer.json()
