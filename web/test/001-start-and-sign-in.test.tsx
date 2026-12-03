@@ -54,6 +54,7 @@ describe('A8 each role sees only its own screens', () => {
         'Zrušené hodiny',
         'Přihlášky',
         'Další pololetí',
+        'Faktury',
         'Rodiny',
         'Napsat rodičům',
         'Učitelé',
@@ -65,10 +66,10 @@ describe('A8 each role sees only its own screens', () => {
     ],
     [
       'office',
-      ['Přehled', 'Účty učitelů', 'Rozvrh', 'Zrušené hodiny', 'Přihlášky', 'Další pololetí', 'Rodiny', 'Napsat rodičům', 'Učitelé', 'Budovy a učebny', 'Školní roky', 'Kurzy'],
+      ['Přehled', 'Účty učitelů', 'Rozvrh', 'Zrušené hodiny', 'Přihlášky', 'Další pololetí', 'Faktury', 'Rodiny', 'Napsat rodičům', 'Učitelé', 'Budovy a učebny', 'Školní roky', 'Kurzy'],
     ],
     ['teacher', ['Přehled', 'Můj rozvrh', 'Docházka', 'Náhradní termíny', 'Moje hodiny']],
-    ['parent', ['Přehled', 'Rozvrh', 'Náhradní hodiny', 'Nabídky', 'Potvrzení míst', 'Naše rodina', 'Zprávy']],
+    ['parent', ['Přehled', 'Rozvrh', 'Náhradní hodiny', 'Nabídky', 'Potvrzení míst', 'Faktury', 'Naše rodina', 'Zprávy']],
   ]
 
   it.each(menus)('a8 menu of the %s', async (role, expected) => {

@@ -190,9 +190,20 @@ def save(db: Session, weekly: WeeklyLesson, body: WeeklyData) -> None:
             place.starts_on = max(data.starts_on, first)
     for place in present.values():
         db.delete(place)
+    touched = set(ids) | set(present)
     if len(body.students) < taken:
         planning.free(db, weekly)
     planning.sync(db, weekly, since=None if new else planning.today())
+    _tell_billing(db, touched)
+
+
+def _tell_billing(db: Session, student_ids: set[int]) -> None:
+    """A new charge is invoiced at once."""
+    # Imported here: the billing news uses the make-up rules, which use this module.
+    from songthrush.school import billing_feed
+
+    db.flush()
+    billing_feed.tell(db, billing_feed.families_of(db, student_ids))
 
 
 def join(db: Session, slot: WeeklyLesson, student_id: int, starts_on: date) -> None:
@@ -285,7 +296,9 @@ def remove_weekly(weekly_id: int, db: Session = Depends(get_db)) -> None:
     weekly = _weekly(db, weekly_id)
     planning.lock_year(db, weekly.year)
     _refuse_if_held(db, weekly)
+    students = {place.student_id for place in planning.places_of(db, weekly.id)}
     planning.remove(db, weekly)
+    _tell_billing(db, students)
     db.commit()
 
 

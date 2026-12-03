@@ -17,6 +17,9 @@ MESSAGE_REQUESTED = "songthrush.message.requested"
 # How to reach a family: {account_id, email, name, phone, language}.
 FAMILY_SAVED = "songthrush.school.family_saved"
 
+# A family's courses and money back, from school to billing; see school/billing_feed.py.
+BILLING_FACTS = "songthrush.school.billing_facts"
+
 # Events about accounts, between school and identity.
 ACCOUNT_REQUESTED = "songthrush.school.account_requested"  # {account_id, email, name, role}
 ACCOUNT_SAVED = "songthrush.identity.account_saved"  # {id, email, name, role, active}

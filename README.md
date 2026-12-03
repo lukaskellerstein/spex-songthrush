@@ -126,6 +126,28 @@ the director's password.
 - Until the date, a place with no answer is held. After it, or when declined, it is free:
   the page and the waiting list say who is first.
 
+## Invoices
+
+- Before the first invoices, the **office** sets under "Faktury" the school's name, address,
+  company number and bank account (made up until then) and, to go on after handwritten
+  invoices, the next number of the year. The number can be changed only while the year has
+  no invoice.
+- The **director** sets the prices of the school year. A family whose course has no price
+  gets its invoice as soon as the price is set; "Faktury" says which prices are missing.
+- The **office** sends the term invoices with one button, from 14 days before the term.
+  Each family gets one, due in 14 days, with an email. Press it only for a term that was
+  not invoiced by hand.
+- A course added after that makes a further invoice at once. Give a student who joins
+  late a start date in "Rozvrh"; without one, a new lesson is charged for the whole term. Stopping a course gives no
+  money back. Changing the time or length of a course makes no new charge; to correct a
+  sent invoice, cancel it.
+- A cancelled invoice keeps its number. A new one is made at once from the timetable as it
+  is then. Ask the accountant whether this way of correcting is right.
+- Money back for lessons of a finished term comes off the family's next invoice, only for
+  courses that were invoiced here.
+- **Parents** see their invoices under "Faktury" ("Invoices") and download them as PDF.
+  Invoices show no VAT.
+
 ## Messages
 
 - The **office** writes one email under "Napsat rodičům": to the parents of one teacher's

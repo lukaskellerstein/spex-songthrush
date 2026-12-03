@@ -275,3 +275,24 @@ class ConfirmationAnswer(Base):
     weekly_id: Mapped[int] = mapped_column(Integer)  # of the term before; it may go later
     student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
     confirmed: Mapped[bool] = mapped_column(Boolean)
+
+
+class InvoiceRun(Base):
+    """A term whose invoices the office has sent."""
+
+    __tablename__ = "invoice_runs"
+
+    year: Mapped[int] = mapped_column(ForeignKey("school_years.year"), primary_key=True)
+    term: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    sent_on: Mapped[date] = mapped_column(Date)
+
+
+class BillingTold(Base):
+    """What billing was last told about a family."""
+
+    __tablename__ = "billing_told"
+
+    family_id: Mapped[int] = mapped_column(
+        ForeignKey("families.id"), primary_key=True, autoincrement=False
+    )
+    facts: Mapped[dict[str, Any]] = mapped_column(JSON)

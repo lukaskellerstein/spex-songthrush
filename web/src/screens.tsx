@@ -12,10 +12,12 @@ import { Courses } from './pages/Courses'
 import { Families } from './pages/Families'
 import { FreeTimes } from './pages/FreeTimes'
 import { Home } from './pages/Home'
+import { Invoices } from './pages/Invoices'
 import { MakeUps } from './pages/MakeUps'
 import { MyConfirmations } from './pages/MyConfirmations'
 import { MyFamily } from './pages/MyFamily'
 import { MyHours } from './pages/MyHours'
+import { MyInvoices } from './pages/MyInvoices'
 import { MyMessages } from './pages/MyMessages'
 import { MyOffers } from './pages/MyOffers'
 import { MyTimetable } from './pages/MyTimetable'
@@ -56,6 +58,7 @@ export const SCREENS: Screen[] = [
   { path: '/cancellations', label: 'nav.cancellations', roles: ['office'], render: () => <Cancellations /> },
   { path: '/applications', label: 'nav.applications', roles: ['office'], render: () => <Applications /> },
   { path: '/next-term', label: 'nav.confirmation', roles: ['office'], render: () => <NextTerm /> },
+  { path: '/invoices', label: 'nav.invoices', roles: ['office'], render: () => <Invoices /> },
   { path: '/families', label: 'nav.families', roles: ['office'], render: () => <Families /> },
   { path: '/write', label: 'nav.write', roles: ['office'], render: () => <WriteParents /> },
   { path: '/teachers', label: 'nav.teachers', roles: ['office'], render: () => <Teachers /> },
@@ -71,6 +74,7 @@ export const SCREENS: Screen[] = [
   { path: '/confirm', label: 'nav.confirmations', roles: ['parent'], render: () => <MyConfirmations /> },
   { path: '/free-times', label: 'nav.freeTimes', roles: ['teacher'], render: () => <FreeTimes /> },
   { path: '/my-hours', label: 'nav.myHours', roles: ['teacher'], render: () => <MyHours /> },
+  { path: '/my-invoices', label: 'nav.myInvoices', roles: ['parent'], render: () => <MyInvoices /> },
   { path: '/family', label: 'nav.family', roles: ['parent'], render: () => <MyFamily /> },
   { path: '/messages', label: 'nav.messages', roles: ['parent'], render: () => <MyMessages /> },
 ]

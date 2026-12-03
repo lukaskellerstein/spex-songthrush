@@ -7,7 +7,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from songthrush.billing.models import Price
+from songthrush.billing import invoicing
+from songthrush.billing.models import Payer, Price
 from songthrush.common import auth
 from songthrush.common.db import get_db
 
@@ -45,5 +46,9 @@ def set_prices(year: Year, body: NewPrices, db: Session = Depends(get_db)) -> Pr
     """Set the prices that are named; the others stay."""
     for item, czk in body.prices.items():
         db.merge(Price(year=year, item=item, czk=czk))
+    db.flush()
+    # Invoices that waited for a price are made now.
+    for family_id in db.scalars(select(Payer.family_id).order_by(Payer.family_id)).all():
+        invoicing.reconcile(db, family_id)
     db.commit()
     return _prices(db, year)

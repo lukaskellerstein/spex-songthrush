@@ -6,6 +6,7 @@ from songthrush.common.fields import ACCOUNT_SAVED
 from songthrush.school import (
     api,
     attendance,
+    billing_feed,
     confirmation,
     families,
     joining,
@@ -30,7 +31,8 @@ def build(settings: Settings) -> FastAPI:
             attendance.router,
             makeups.router,
             confirmation.router,
+            billing_feed.router,
         ],
-        jobs=[makeups.settle, confirmation.release],
+        jobs=[makeups.settle, confirmation.release, billing_feed.refresh],
         subscriptions={ACCOUNT_SAVED: teachers.on_account_saved},
     )
