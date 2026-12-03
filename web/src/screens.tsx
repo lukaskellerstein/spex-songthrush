@@ -8,12 +8,14 @@ import { Attendance } from './pages/Attendance'
 import { Buildings } from './pages/Buildings'
 import { Cancellations } from './pages/Cancellations'
 import { ChildLessons } from './pages/ChildLessons'
+import { Concerts } from './pages/Concerts'
 import { Courses } from './pages/Courses'
 import { Families } from './pages/Families'
 import { FreeTimes } from './pages/FreeTimes'
 import { Home } from './pages/Home'
 import { Invoices } from './pages/Invoices'
 import { MakeUps } from './pages/MakeUps'
+import { MyConcerts } from './pages/MyConcerts'
 import { MyConfirmations } from './pages/MyConfirmations'
 import { MyFamily } from './pages/MyFamily'
 import { MyHours } from './pages/MyHours'
@@ -62,6 +64,7 @@ export const SCREENS: Screen[] = [
   { path: '/numbers', label: 'nav.numbers', roles: ['office'], render: () => <Numbers /> },
   { path: '/timetable', label: 'nav.timetable', roles: ['office'], render: () => <Timetable /> },
   { path: '/cancellations', label: 'nav.cancellations', roles: ['office'], render: () => <Cancellations /> },
+  { path: '/concerts', label: 'nav.concerts', roles: ['office'], render: () => <Concerts /> },
   { path: '/applications', label: 'nav.applications', roles: ['office'], render: () => <Applications /> },
   { path: '/next-term', label: 'nav.confirmation', roles: ['office'], render: () => <NextTerm /> },
   { path: '/invoices', label: 'nav.invoices', roles: ['office'], render: () => <Invoices /> },
@@ -79,6 +82,7 @@ export const SCREENS: Screen[] = [
   { path: '/my-timetable', label: 'nav.myTimetable', roles: ['teacher'], render: () => <MyTimetable /> },
   { path: '/attendance', label: 'nav.attendance', roles: ['teacher'], render: () => <Attendance /> },
   { path: '/lessons', label: 'nav.lessons', roles: ['parent'], render: () => <ChildLessons /> },
+  { path: '/my-concerts', label: 'nav.concerts', roles: ['parent'], render: () => <MyConcerts /> },
   { path: '/make-ups', label: 'nav.makeups', roles: ['parent'], render: () => <MakeUps /> },
   { path: '/offers', label: 'nav.offers', roles: ['parent'], render: () => <MyOffers /> },
   { path: '/confirm', label: 'nav.confirmations', roles: ['parent'], render: () => <MyConfirmations /> },

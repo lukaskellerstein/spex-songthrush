@@ -14,6 +14,8 @@ from songthrush.common import auth
 from songthrush.common.db import Base, get_db
 from songthrush.school.models import (
     Application,
+    Concert,
+    ConcertItem,
     ConfirmationAnswer,
     ConfirmationRound,
     Debt,
@@ -143,6 +145,26 @@ def _rentals(db: Session, ids: list[int]) -> list[dict[str, Any]]:
     ]
 
 
+def _concerts(db: Session, ids: list[int]) -> list[dict[str, Any]]:
+    query = (
+        select(ConcertItem, Concert)
+        .join(Concert, Concert.id == ConcertItem.concert_id)
+        .where(ConcertItem.student_id.in_(ids))
+        .order_by(Concert.date, ConcertItem.position)
+    )
+    return [
+        {
+            "student_id": item.student_id,
+            "date": concert.date,
+            "start": concert.start,
+            "end": concert.end,
+            "piece": item.piece,
+            "teacher": _name(db, Staff, item.teacher_id),
+        }
+        for item, concert in db.execute(query).all()
+    ]
+
+
 def _school_data(db: Session, family: Family) -> dict[str, Any]:
     students = list(
         db.scalars(select(Student).where(Student.family_id == family.id).order_by(Student.id))
@@ -171,6 +193,7 @@ def _school_data(db: Session, family: Family) -> dict[str, Any]:
         "applications": _applications(db, ids),
         "confirmations": _confirmations(db, ids),
         "rentals": _rentals(db, ids),
+        "concerts": _concerts(db, ids),
         "money_back": [
             {"student_id": row.student_id, "lesson_date": lesson.date} for row, lesson in money_back
         ],

@@ -412,5 +412,17 @@
   "numbers.invoice": "Faktura",
   "numbers.family": "Rodina",
   "numbers.due": "Splatnost",
-  "numbers.stillOwed": "Zbývá zaplatit"
+  "numbers.stillOwed": "Zbývá zaplatit",
+  "nav.concerts": "Koncerty",
+  "concerts.new": "Nový koncert",
+  "concerts.date": "Datum",
+  "concerts.end": "Konec",
+  "concerts.hall": "Sál",
+  "concerts.program": "Program",
+  "concerts.student": "Žák",
+  "concerts.piece": "Skladba",
+  "concerts.addPiece": "Přidat skladbu",
+  "concerts.confirm": "Opravdu naplánovat koncert? Hodiny, které se s ním kryjí, se zruší a rodiče o tom dostanou zprávu.",
+  "concerts.none": "Žádné koncerty.",
+  "error.trial_there": "V tu dobu je zkušební hodina. Nejdřív ji přeplánujte."
 }

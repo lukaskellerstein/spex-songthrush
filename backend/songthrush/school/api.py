@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from songthrush.common import auth
 from songthrush.common.db import Base, get_db
 from songthrush.common.fields import Clock, Name
-from songthrush.school import calendar, planning
+from songthrush.school import calendar, concerts, planning
 from songthrush.school.models import Building, GroupCourse, Instrument, Room, SchoolYear
 
 router = APIRouter(prefix="/api/school", dependencies=[Depends(auth.require("office"))])
@@ -249,6 +249,7 @@ def change_year(year: int, body: YearData, db: Session = Depends(get_db)) -> Yea
     for key, value in _year_values(body).items():
         setattr(row, key, value)
     planning.calendar_changed(db, row)
+    concerts.cancel_clashing(db)
     db.commit()
     return _year(row)
 

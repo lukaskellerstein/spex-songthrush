@@ -338,6 +338,31 @@ class Rental(Base):
     reason: Mapped[str] = mapped_column(String(500))
 
 
+class Concert(Base):
+    """A student concert. It books its hall and the program's teachers and students."""
+
+    __tablename__ = "concerts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    date: Mapped[Day] = mapped_column(Date)
+    start: Mapped[str] = mapped_column(String(5))
+    end: Mapped[str] = mapped_column(String(5))
+    room_id: Mapped[int] = mapped_column(ForeignKey("rooms.id"))  # the hall
+
+
+class ConcertItem(Base):
+    """One piece of a concert's program."""
+
+    __tablename__ = "concert_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    concert_id: Mapped[int] = mapped_column(ForeignKey("concerts.id"))
+    position: Mapped[int] = mapped_column(Integer)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
+    piece: Mapped[str] = mapped_column(String(200))
+    teacher_id: Mapped[str] = mapped_column(ForeignKey("staff.id"))
+
+
 class ClosedMonth(Base):
     """A month whose lessons were counted for teachers' pay. Its lessons stay as they are."""
 

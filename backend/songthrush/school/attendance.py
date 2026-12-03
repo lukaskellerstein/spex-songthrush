@@ -123,7 +123,7 @@ def _locked(db: Session, lesson_id: int) -> Lesson:
     return lesson
 
 
-def _tell_cancelled(db: Session, lesson: Lesson, student_id: int) -> None:
+def tell_cancelled(db: Session, lesson: Lesson, student_id: int) -> None:
     """An email to the parent, and a text message too when it is the day of the lesson."""
     student = db.get(Student, student_id)
     assert student is not None
@@ -146,7 +146,7 @@ def _tell_cancelled(db: Session, lesson: Lesson, student_id: int) -> None:
 def _set_mark(db: Session, lesson: Lesson, row: LessonStudent, mark: str) -> None:
     """The teacher's or the office's mark. A new cancellation is told to the parent."""
     if mark == CANCELLED and row.mark != CANCELLED:
-        _tell_cancelled(db, lesson, row.student_id)
+        tell_cancelled(db, lesson, row.student_id)
     row.mark = mark
     row.excused_at = None
 

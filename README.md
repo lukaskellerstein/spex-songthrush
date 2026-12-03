@@ -137,6 +137,18 @@ the director's password.
 - After a term ends, the cancelled lessons that were not made up are recorded for money
   back.
 
+## Concerts
+
+- The **office** plans a concert under "Koncerty": date, start and end, the hall, and the
+  program (student, piece, teacher). It may be outside the opening hours.
+- The concert books the hall, and the teachers and students of the program. Lessons that
+  clash with it, also with 30 minutes between buildings, are cancelled by the school: the
+  parents are told and the make-up rules apply. Free make-up times then are withdrawn.
+- A trial lesson at that time has to be planned again before the concert can be saved.
+- A saved concert cannot be changed or removed, so check it before saving.
+- The office sees each child's photo answer in the program. **Parents** see the concerts
+  their child plays in under "Koncerty" ("Concerts").
+
 ## Joining the school
 
 - A **parent** applies without signing in, at <http://localhost:8080/apply> ("Přihláška do

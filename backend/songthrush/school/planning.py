@@ -13,6 +13,8 @@ from songthrush.school import calendar
 from songthrush.school.models import (
     Application,
     Building,
+    Concert,
+    ConcertItem,
     ConfirmationAnswer,
     ConfirmationRound,
     Family,
@@ -187,15 +189,20 @@ def check(
     length_minutes: int | None,
     since: date | None = None,
     application_id: int | None = None,
+    concerts: bool = True,
 ) -> None:
     """Refuse a weekly lesson that breaks a rule, and fill in its end.
 
     `weekly` may be new or changed; it is compared with every other lesson of its term,
     with the offered places that are held, and with the trial lessons from `since` (none:
     today) on. The application given does not count against itself.
+
+    A concert on one of the lesson's days refuses it too, unless `concerts` is false (a
+    time that is kept or was held: that day is then cancelled) or the group already meets.
     """
     with db.no_autoflush:
-        _check(db, weekly, student_ids, length_minutes, since or today(), application_id)
+        concerts = concerts and meeting_like(db, weekly) is None
+        _check(db, weekly, student_ids, length_minutes, since or today(), application_id, concerts)
 
 
 def _teacher_and_room(db: Session, teacher_id: str, room_id: int) -> tuple[Staff, Room]:
@@ -321,6 +328,7 @@ def _check(
     length_minutes: int | None,
     since: date,
     application_id: int | None,
+    concerts: bool,
 ) -> None:
     year = db.get(SchoolYear, weekly.year)
     teacher, room = _teacher_and_room(db, weekly.teacher_id, weekly.room_id)
@@ -394,7 +402,7 @@ def _check(
         Application.trial_date <= last,
     )
     others += [
-        _trial(row)
+        trial_busy(row)
         for row in db.scalars(trials)
         if row.id != application_id and row.trial_date.weekday() == weekly.weekday
     ]
@@ -405,11 +413,16 @@ def _check(
         Lesson.date >= max(first, since),
         Lesson.date <= last,
     )
-    others += [_dated(db, row) for row in db.scalars(extra) if row.date.weekday() == weekly.weekday]
+    others += [dated(db, row) for row in db.scalars(extra) if row.date.weekday() == weekly.weekday]
     free = select(FreeTime).where(FreeTime.date >= max(first, since), FreeTime.date <= last)
     others += [
-        _offered_time(row) for row in db.scalars(free) if row.date.weekday() == weekly.weekday
+        offered_time(row) for row in db.scalars(free) if row.date.weekday() == weekly.weekday
     ]
+    if concerts:
+        coming = select(Concert).where(Concert.date >= max(first, since), Concert.date <= last)
+        for concert in db.scalars(coming):
+            if concert.date.weekday() == weekly.weekday:
+                others += concert_parts(db, concert)
     wanted = Busy(weekly.teacher_id, weekly.room_id, weekly.start, weekly.end, set(student_ids))
     _check_clashes(db, wanted, others)
 
@@ -439,21 +452,37 @@ def _held(hold: Application) -> Busy:
     )
 
 
-def _trial(row: Application) -> Busy:
+def trial_busy(row: Application) -> Busy:
     return Busy(
         row.trial_teacher_id, row.trial_room_id, row.trial_start, row.trial_end, {row.student_id}
     )
 
 
-def _dated(db: Session, lesson: Lesson) -> Busy:
+def dated(db: Session, lesson: Lesson) -> Busy:
     query = select(LessonStudent.student_id).where(LessonStudent.lesson_id == lesson.id)
     students = set(db.scalars(query))
     return Busy(lesson.teacher_id, lesson.room_id, lesson.start, lesson.end, students)
 
 
-def _offered_time(row: FreeTime) -> Busy:
+def offered_time(row: FreeTime) -> Busy:
     """A free time for make-up lessons holds its teacher and room."""
     return Busy(row.teacher_id, row.room_id, row.start, row.end, set())
+
+
+def program_of(db: Session, concert_id: int) -> list[ConcertItem]:
+    query = select(ConcertItem).where(ConcertItem.concert_id == concert_id)
+    return list(db.scalars(query.order_by(ConcertItem.position, ConcertItem.id)))
+
+
+def concert_parts(db: Session, concert: Concert) -> list[Busy]:
+    """What a concert takes: the hall with each teacher of the program, and its students."""
+    items = program_of(db, concert.id)
+    students = {item.student_id for item in items}
+    # A program can lose its last piece when a family's data is deleted: the hall stays.
+    teachers = sorted({item.teacher_id for item in items}) or [""]
+    return [
+        Busy(teacher, concert.room_id, concert.start, concert.end, students) for teacher in teachers
+    ]
 
 
 def _building_of(db: Session, room_id: int) -> int:
@@ -462,26 +491,33 @@ def _building_of(db: Session, room_id: int) -> int:
     return room.building_id
 
 
+def clash(db: Session, wanted: Busy, other: Busy) -> str | None:
+    """The rule that the two break together."""
+    # Minutes between the two; below zero they overlap.
+    gap = max(
+        minutes(other.start) - minutes(wanted.end), minutes(wanted.start) - minutes(other.end)
+    )
+    same_teacher = other.teacher_id == wanted.teacher_id
+    if gap < 0:
+        if same_teacher:
+            return "teacher_busy"
+        if other.room_id == wanted.room_id:
+            return "room_busy"
+        if wanted.students & other.students:
+            return "student_busy"
+    elif (
+        same_teacher
+        and gap < TRAVEL_MINUTES
+        and _building_of(db, other.room_id) != _building_of(db, wanted.room_id)
+    ):
+        return "travel_time"
+    return None
+
+
 def _check_clashes(db: Session, wanted: Busy, others: list[Busy]) -> None:
     for other in others:
-        # Minutes between the two; below zero they overlap.
-        gap = max(
-            minutes(other.start) - minutes(wanted.end), minutes(wanted.start) - minutes(other.end)
-        )
-        same_teacher = other.teacher_id == wanted.teacher_id
-        if gap < 0:
-            if same_teacher:
-                raise _refuse("teacher_busy", 409)
-            if other.room_id == wanted.room_id:
-                raise _refuse("room_busy", 409)
-            if wanted.students & other.students:
-                raise _refuse("student_busy", 409)
-        elif (
-            same_teacher
-            and gap < TRAVEL_MINUTES
-            and _building_of(db, other.room_id) != _building_of(db, wanted.room_id)
-        ):
-            raise _refuse("travel_time", 409)
+        if rule := clash(db, wanted, other):
+            raise _refuse(rule, 409)
 
 
 def check_trial(
@@ -516,9 +552,10 @@ def _check_day(
     wanted: Busy,
     application_id: int | None = None,
 ) -> None:
-    """Compare with the dated lessons, held places, trials and free times of one day."""
+    """Compare with the dated lessons, held places, trials, free times and concerts of one
+    day."""
     lessons = select(Lesson).where(Lesson.date == day, Lesson.status == "planned")
-    others = [_dated(db, lesson) for lesson in db.scalars(lessons)]
+    others = [dated(db, lesson) for lesson in db.scalars(lessons)]
     for term in (1, 2):
         first, last = term_span(year, term)
         if first <= day <= last:
@@ -532,10 +569,12 @@ def _check_day(
                 for slot, student_id in pending(db, year.year, term, day.weekday())
             ]
     trials = select(Application).where(Application.status.in_(OPEN), Application.trial_date == day)
-    others += [_trial(row) for row in db.scalars(trials) if row.id != application_id]
+    others += [trial_busy(row) for row in db.scalars(trials) if row.id != application_id]
     others += [
-        _offered_time(row) for row in db.scalars(select(FreeTime).where(FreeTime.date == day))
+        offered_time(row) for row in db.scalars(select(FreeTime).where(FreeTime.date == day))
     ]
+    for concert in db.scalars(select(Concert).where(Concert.date == day)):
+        others += concert_parts(db, concert)
     _check_clashes(db, wanted, others)
 
 
@@ -551,7 +590,7 @@ def check_move(
     teacher, room = _teacher_and_room(db, lesson.teacher_id, room_id)
     end = _end(start, minutes(lesson.end) - minutes(lesson.start))
     _check_place(db, teacher, room, day.weekday(), start, end, None)
-    wanted = _dated(db, lesson)
+    wanted = dated(db, lesson)
     if len(wanted.students) > room.size:
         raise _refuse("room_too_small")
     wanted.room_id, wanted.start, wanted.end = room_id, start, end

@@ -12,6 +12,7 @@ from songthrush.school import planning
 from songthrush.school.models import (
     Application,
     BillingTold,
+    ConcertItem,
     ConfirmationAnswer,
     Debt,
     Family,
@@ -66,7 +67,15 @@ def delete_family(db: Session, family: Family) -> None:
             )
     db.flush()
     # In this order: each of these points at a student or the family.
-    for model in (MoneyBack, ConfirmationAnswer, LessonStudent, Place, Rental, Application):
+    for model in (
+        MoneyBack,
+        ConcertItem,
+        ConfirmationAnswer,
+        LessonStudent,
+        Place,
+        Rental,
+        Application,
+    ):
         db.execute(delete(model).where(model.student_id.in_(ids)))
     db.execute(delete(BillingTold).where(BillingTold.family_id == family.id))
     db.execute(delete(Debt).where(Debt.family_id == family.id))

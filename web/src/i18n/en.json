@@ -412,5 +412,17 @@
   "numbers.invoice": "Invoice",
   "numbers.family": "Family",
   "numbers.due": "Due",
-  "numbers.stillOwed": "Still owed"
+  "numbers.stillOwed": "Still owed",
+  "nav.concerts": "Concerts",
+  "concerts.new": "New concert",
+  "concerts.date": "Date",
+  "concerts.end": "End",
+  "concerts.hall": "Hall",
+  "concerts.program": "Program",
+  "concerts.student": "Student",
+  "concerts.piece": "Piece",
+  "concerts.addPiece": "Add a piece",
+  "concerts.confirm": "Really plan the concert? The lessons that clash with it are cancelled and the parents are told.",
+  "concerts.none": "No concerts.",
+  "error.trial_there": "There is a trial lesson at that time. Plan it again first."
 }

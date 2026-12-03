@@ -157,9 +157,17 @@ def _view(db: Session, weekly: WeeklyLesson) -> WeeklyView:
     )
 
 
-def save(db: Session, weekly: WeeklyLesson, body: WeeklyData) -> None:
-    """Plan a new or changed weekly lesson and its dated lessons. Callers commit."""
+def save(db: Session, weekly: WeeklyLesson, body: WeeklyData, held: bool = False) -> None:
+    """Plan a new or changed weekly lesson and its dated lessons. Callers commit.
+
+    `held`: the time was kept for the student, so a concert since then does not refuse it.
+    """
+    # Imported here: concerts use the attendance rules, which use this module.
+    from songthrush.school import concerts
+
     new = weekly.id is None
+    slot = ("weekday", "start", "teacher_id", "room_id")
+    kept = not new and all(getattr(weekly, key) == getattr(body, key) for key in slot)
     year = planning.lock_year(db, body.year)
     if year is None or (not new and (weekly.year, weekly.term) != (body.year, body.term)):
         raise HTTPException(422, "invalid")
@@ -173,7 +181,7 @@ def save(db: Session, weekly: WeeklyLesson, body: WeeklyData) -> None:
         setattr(weekly, key, getattr(body, key))
     weekly.instrument_id, weekly.group_id = body.instrument_id, body.group_id
     ids = [p.student_id for p in body.students]
-    planning.check(db, weekly, ids, body.length_minutes, since=since)
+    planning.check(db, weekly, ids, body.length_minutes, since=since, concerts=not (held or kept))
     db.add(weekly)
     db.flush()
 
@@ -194,6 +202,7 @@ def save(db: Session, weekly: WeeklyLesson, body: WeeklyData) -> None:
     if len(body.students) < taken:
         planning.free(db, weekly)
     planning.sync(db, weekly, since=None if new else planning.today())
+    concerts.cancel_clashing(db)
     _tell_billing(db, touched)
 
 
@@ -232,7 +241,7 @@ def join(db: Session, slot: WeeklyLesson, student_id: int, starts_on: date) -> N
         group_id=slot.group_id,
         students=students,
     )
-    save(db, meeting or WeeklyLesson(), data)
+    save(db, meeting or WeeklyLesson(), data, held=True)
 
 
 def own_place(db: Session, place_id: int, account_id: str) -> bool:
