@@ -3,7 +3,7 @@ title: 'Every lesson of the term exists, is marked, and can be made up'
 type: feature
 ticket: '4'
 created: '2026-12-03'
-status: built
+status: done
 baseline_revision: 'c9bdbae4d3bce6137dc3fd91b4e995bbfad4841d'
 route: 'full'
 route_source: 'auto'
