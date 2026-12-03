@@ -23,6 +23,11 @@ BILLING_FACTS = "songthrush.school.billing_facts"
 # The oldest unpaid due date of a family, from billing to school: {family_id, oldest_due}.
 BILLING_DEBT = "songthrush.billing.family_debt"
 
+# Billing settings for instruments, with no screen to change them. School checks that a
+# return keeps no more than the deposit.
+RENT_CZK = 900  # for each term
+DEPOSIT_CZK = 2000  # once for a rental
+
 # Events about accounts, between school and identity.
 ACCOUNT_REQUESTED = "songthrush.school.account_requested"  # {account_id, email, name, role}
 ACCOUNT_SAVED = "songthrush.identity.account_saved"  # {id, email, name, role, active}

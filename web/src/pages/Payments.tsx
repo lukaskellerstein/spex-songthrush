@@ -25,6 +25,18 @@ interface MoneyBack {
   students: string[]
 }
 
+interface Deposit {
+  rental_id: number
+  family: string
+  student: string
+  instrument: string
+  keep: number
+  reason: string
+  amount: number
+  invoice: string | null
+  invoice_paid: boolean
+}
+
 interface Loaded {
   paid: number
   to_sort: number
@@ -39,6 +51,7 @@ export function Payments() {
   const invoices = useData<Invoice[]>('/api/billing/invoices')
   const unpaid = useData<Invoice[]>('/api/billing/unpaid')
   const back = useData<MoneyBack[]>('/api/billing/money-back')
+  const deposits = useData<Deposit[]>('/api/billing/deposits')
   const [loaded, setLoaded] = useState<Loaded>()
 
   const open = (invoices.data ?? [])
@@ -63,7 +76,11 @@ export function Payments() {
   }
 
   return (
-    <Page title="nav.payments" error={list.error ?? back.error} notice={list.notice ?? back.notice}>
+    <Page
+      title="nav.payments"
+      error={list.error ?? back.error ?? deposits.error}
+      notice={list.notice ?? back.notice ?? deposits.notice}
+    >
       <FileInput w={360} accept=".csv,.txt" label={t('payments.file')} onChange={(file) => void load(file)} />
       {loaded && (
         <Text>
@@ -108,6 +125,31 @@ export function Payments() {
               if (!window.confirm(t('payments.confirmPaidBack'))) return
               const url = `/api/billing/money-back/${item.family_id}/paid`
               void back.run(() => api(url, { amount: item.amount }))
+            }}
+          >
+            {t('payments.paidBack')}
+          </Button>
+        </Group>
+      ))}
+
+      <Title order={3}>{t('payments.deposits')}</Title>
+      {deposits.data?.length === 0 && <Text>{t('payments.nothing')}</Text>}
+      {deposits.data?.map((item) => (
+        <Group key={item.rental_id}>
+          <Text>
+            {item.family} ({item.student}, {item.instrument}): {item.amount} Kč
+            {item.keep > 0 && ` · ${t('rentals.keep')}: ${item.keep} Kč, ${item.reason}`}
+            {' · '}
+            {item.invoice
+              ? `${item.invoice} ${item.invoice_paid ? t('invoices.paid') : t('payments.notPaid')}`
+              : t('payments.notInvoiced')}
+          </Text>
+          <Button
+            variant="subtle"
+            onClick={() => {
+              if (!window.confirm(t('payments.confirmPaidBack'))) return
+              const url = `/api/billing/deposits/${item.rental_id}/paid`
+              void deposits.run(() => api(url, undefined, 'POST'))
             }}
           >
             {t('payments.paidBack')}

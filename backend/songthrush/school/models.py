@@ -305,3 +305,32 @@ class Debt(Base):
 
     family_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     oldest_due: Mapped[date] = mapped_column(Date)
+
+
+class RentalInstrument(Base):
+    """One instrument that the school owns and rents, with its own number."""
+
+    __tablename__ = "rental_instruments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    number: Mapped[str] = mapped_column(String(40), unique=True)
+    instrument_id: Mapped[int] = mapped_column(ForeignKey("instruments.id"))  # the kind
+    size: Mapped[str] = mapped_column(String(10))  # of a violin; empty for the others
+    condition: Mapped[str] = mapped_column(String(10))  # good, damaged, in_repair
+
+
+class Rental(Base):
+    """From a term until the instrument is returned."""
+
+    __tablename__ = "rentals"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    rental_instrument_id: Mapped[int] = mapped_column(ForeignKey("rental_instruments.id"))
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
+    year: Mapped[int] = mapped_column(ForeignKey("school_years.year"))  # the first term
+    term: Mapped[int] = mapped_column(Integer)
+    rented_on: Mapped[date] = mapped_column(Date)
+    returned_on: Mapped[date | None] = mapped_column(Date)
+    returned_condition: Mapped[str | None] = mapped_column(String(10))
+    keep: Mapped[int | None] = mapped_column(Integer)  # of the deposit, in CZK
+    reason: Mapped[str] = mapped_column(String(500))

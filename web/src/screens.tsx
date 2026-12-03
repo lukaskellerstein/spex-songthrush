@@ -24,6 +24,7 @@ import { MyTimetable } from './pages/MyTimetable'
 import { NextTerm } from './pages/NextTerm'
 import { Payments } from './pages/Payments'
 import { Prices } from './pages/Prices'
+import { Rentals } from './pages/Rentals'
 import { SchoolYears } from './pages/SchoolYears'
 import { Teachers } from './pages/Teachers'
 import { Timetable } from './pages/Timetable'
@@ -61,6 +62,7 @@ export const SCREENS: Screen[] = [
   { path: '/next-term', label: 'nav.confirmation', roles: ['office'], render: () => <NextTerm /> },
   { path: '/invoices', label: 'nav.invoices', roles: ['office'], render: () => <Invoices /> },
   { path: '/payments', label: 'nav.payments', roles: ['office'], render: () => <Payments /> },
+  { path: '/rentals', label: 'nav.rentals', roles: ['office'], render: () => <Rentals /> },
   { path: '/families', label: 'nav.families', roles: ['office'], render: () => <Families /> },
   { path: '/write', label: 'nav.write', roles: ['office'], render: () => <WriteParents /> },
   { path: '/teachers', label: 'nav.teachers', roles: ['office'], render: () => <Teachers /> },

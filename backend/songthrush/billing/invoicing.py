@@ -3,6 +3,9 @@
 A course is charged once for each student, course and term: a changed time or length, or
 coming back after stopping, makes no new charge. Only lines of invoices that are not
 cancelled count. A saved invoice is never changed.
+
+Rent is charged once for each rental and term, the deposit once, with the rental's first
+term. Neither gets a discount.
 """
 
 from collections import Counter
@@ -24,7 +27,12 @@ from songthrush.billing.models import (
     SchoolDetails,
 )
 from songthrush.common import clock, events
-from songthrush.common.fields import BILLING_DEBT, MESSAGE_REQUESTED
+from songthrush.common.fields import (
+    BILLING_DEBT,
+    DEPOSIT_CZK,
+    MESSAGE_REQUESTED,
+    RENT_CZK,
+)
 
 DUE = timedelta(days=14)
 SIBLING_PERCENT = 90  # what every child but the one with the highest total pays
@@ -118,6 +126,21 @@ def new_courses(payer: Payer, lines: list[InvoiceLine]) -> list[dict[str, Any]]:
         elif course["left"] > 0:
             found.append(course)
     return found
+
+
+def new_rentals(payer: Payer, lines: list[InvoiceLine]) -> list[dict[str, Any]]:
+    billed = {_course_of(line.data) for line in lines if line.kind == "rent"}
+    return [r for r in payer.facts.get("rentals", []) if _course_of(r) not in billed]
+
+
+def _rent_lines(rentals: list[dict[str, Any]], earlier: list[InvoiceLine]) -> list[InvoiceLine]:
+    deposited = {line.data["rental_id"] for line in earlier if line.kind == "deposit"}
+    lines = []
+    for rental in rentals:
+        lines.append(InvoiceLine(kind="rent", amount=RENT_CZK, data=rental))
+        if rental["first"] and rental["rental_id"] not in deposited:
+            lines.append(InvoiceLine(kind="deposit", amount=DEPOSIT_CZK, data=rental))
+    return lines
 
 
 def _price(db: Session, course: dict[str, Any]) -> int | None:
@@ -246,8 +269,10 @@ def reconcile(db: Session, family_id: int) -> None:
     payer = db.scalar(select(Payer).where(Payer.family_id == family_id).with_for_update())
     if payer is None:
         return
-    new = new_courses(payer, valid_lines(db, family_id))
-    for year, term in sorted({(c["year"], c["term"]) for c in new}):
+    lines = valid_lines(db, family_id)
+    new = new_courses(payer, lines)
+    rentals = new_rentals(payer, lines)
+    for year, term in sorted({(c["year"], c["term"]) for c in new + rentals}):
         wanted = [c for c in new if (c["year"], c["term"]) == (year, term)]
         if any(_price(db, c) is None for c in wanted):
             continue
@@ -257,21 +282,27 @@ def reconcile(db: Session, family_id: int) -> None:
             for x in lines
             if x.kind == "course" and (x.data["year"], x.data["term"]) == (year, term)
         ]
-        added = _course_lines(db, wanted, earlier)
+        added = _course_lines(db, wanted, earlier) if wanted else []
+        rented = [r for r in rentals if (r["year"], r["term"]) == (year, term)]
+        added += _rent_lines(rented, lines)
         added += _money_back_lines(db, payer, lines, sum(line.amount for line in added))
         _issue(db, payer, year, term, added)
     tell_debt(db, family_id)
 
 
 def on_facts(db: Session, event_id: str, facts: dict[str, Any]) -> None:
-    """School's news of a family: its courses in invoiced terms and its money back."""
+    """School's news of a family: its courses and rentals in invoiced terms, its returned
+    instruments and its money back."""
     db.merge(
         Payer(
             family_id=facts["family_id"],
             account_id=facts["account_id"],
             name=facts["name"],
             language=facts["language"],
-            facts={key: facts[key] for key in ("courses", "money_back", "sent", "gone")},
+            facts={
+                **{key: facts[key] for key in ("courses", "money_back", "sent", "gone")},
+                **{key: facts.get(key, []) for key in ("rentals", "returns")},
+            },
         )
     )
     db.flush()

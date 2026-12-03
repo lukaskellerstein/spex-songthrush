@@ -12,6 +12,7 @@ from songthrush.school import (
     joining,
     makeups,
     office_email,
+    rentals,
     teachers,
     timetable,
 )
@@ -32,6 +33,7 @@ def build(settings: Settings) -> FastAPI:
             makeups.router,
             confirmation.router,
             billing_feed.router,
+            rentals.router,
         ],
         jobs=[makeups.settle, confirmation.release, billing_feed.refresh],
         subscriptions={

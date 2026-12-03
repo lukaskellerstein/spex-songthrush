@@ -166,6 +166,24 @@ the director's password.
   the bank, then press "Odesláno z banky". A family is listed once it has a leaving date
   that has come, or once the next term's invoices are out without a course for it.
 
+## Instruments to rent
+
+- The **office** keeps each instrument under "Půjčovna nástrojů": its own number, kind,
+  violin size and condition. Add the kind under "Kurzy" first.
+- There it rents an instrument to a student from a term on. The rental goes on until the
+  instrument is returned. An instrument in repair or already rented is refused.
+- Rent is 900 CZK for each term, also when it starts mid-term, with no sibling discount.
+  The deposit of 2 000 CZK is charged once. Both go on the family's invoice: with the term
+  invoices, or at once when the term's invoices are already out. A rental cannot be
+  removed.
+- A later term is charged when the instrument is still out as its invoices are made. If it
+  comes back before that term begins, cancel the sent invoice to drop the rent (only while it
+  is unpaid).
+- At a return the office records the condition. If it is not good, it enters how much of
+  the deposit to keep, and why.
+- The deposits to pay back are listed under "Platby", with whether the family paid them.
+  Send the money from the bank, then press "Odesláno z banky".
+
 ## Messages
 
 - The **office** writes one email under "Napsat rodičům": to the parents of one teacher's

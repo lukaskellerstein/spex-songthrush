@@ -28,7 +28,7 @@ class Payer(Base):
     account_id: Mapped[str] = mapped_column(String(36))
     name: Mapped[str] = mapped_column(String(200))
     language: Mapped[str] = mapped_column(String(2))
-    # {"courses", "money_back", "sent", "gone"}; see school/billing_feed.py
+    # {"courses", "money_back", "rentals", "returns", "sent", "gone"}; see school/billing_feed.py
     facts: Mapped[dict[str, Any]] = mapped_column(JSON)
     # The oldest due date of an unpaid invoice, as school was last told.
     debt_told: Mapped[date | None] = mapped_column(Date)
@@ -121,5 +121,15 @@ class MoneyBackPaid(Base):
     family_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     lesson_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     student_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    amount: Mapped[int] = mapped_column(Integer)  # whole CZK
+    paid_on: Mapped[Day] = mapped_column(Date)
+
+
+class DepositPaidBack(Base):
+    """The deposit of a returned instrument that the office paid back by bank."""
+
+    __tablename__ = "deposits_paid_back"
+
+    rental_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     amount: Mapped[int] = mapped_column(Integer)  # whole CZK
     paid_on: Mapped[Day] = mapped_column(Date)

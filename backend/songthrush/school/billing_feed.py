@@ -1,6 +1,7 @@
 """What billing needs to know about each family, and the button that sends term invoices.
 
-School and billing have separate databases. Once the office has sent a term's invoices,
+School and billing have separate databases.
+Rentals and returns of instruments go the same way. Once the office has sent a term's invoices,
 school tells billing all of a family's courses in such terms, and its money back, whenever
 they change. Billing decides what is new and has to be invoiced.
 """
@@ -27,6 +28,8 @@ from songthrush.school.models import (
     LessonStudent,
     MoneyBack,
     Place,
+    Rental,
+    RentalInstrument,
     SchoolYear,
     Student,
     WeeklyLesson,
@@ -146,15 +149,57 @@ def _money_back(db: Session, family: Family) -> list[dict[str, Any]]:
     return found
 
 
+def _rentals(
+    db: Session, family: Family, runs: list[InvoiceRun]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The terms of each rental to charge rent for, and the returns. A rental's first term
+    is always charged; a later one when the instrument was still out on its first day."""
+    query = (
+        select(Rental, RentalInstrument, Student)
+        .join(RentalInstrument, RentalInstrument.id == Rental.rental_instrument_id)
+        .join(Student, Student.id == Rental.student_id)
+        .where(Student.family_id == family.id)
+        .order_by(Rental.id)
+    )
+    terms, returns = [], []
+    for rental, owned, student in db.execute(query).all():
+        kind = db.get(Instrument, owned.instrument_id)
+        assert kind is not None
+        item = {
+            "rental_id": rental.id,
+            "student_id": student.id,
+            "student": student.name,
+            "key": f"rental:{rental.id}",
+            "course": f"{kind.name} ({owned.number})",
+        }
+        for run in runs:
+            if (run.year, run.term) < (rental.year, rental.term):
+                continue
+            first_term = (run.year, run.term) == (rental.year, rental.term)
+            if not first_term and rental.returned_on is not None:
+                year = db.get(SchoolYear, run.year)
+                assert year is not None
+                if rental.returned_on < planning.term_span(year, run.term)[0]:
+                    continue
+            terms.append({**item, "year": run.year, "term": run.term, "first": first_term})
+        if rental.returned_on is not None:
+            returned = {"keep": rental.keep or 0, "reason": rental.reason}
+            returns.append({**item, **returned, "returned_on": rental.returned_on.isoformat()})
+    return terms, returns
+
+
 def tell(db: Session, family_ids: set[int] | None = None, force: bool = False) -> None:
     """Tell billing about the families (none: all) whose facts changed. Callers commit."""
     runs = list(db.scalars(select(InvoiceRun).order_by(InvoiceRun.year, InvoiceRun.term)))
-    if not runs:
+    returned = select(Rental.id).where(Rental.returned_on.is_not(None)).limit(1)
+    # A deposit is paid back also when no term invoices were sent here.
+    if not runs and db.scalar(returned) is None:
         return
     query = select(Family).order_by(Family.id)
     if family_ids is not None:
         query = query.where(Family.id.in_(family_ids))
     for family in db.scalars(query):
+        rentals, returns = _rentals(db, family, runs)
         facts = {
             "family_id": family.id,
             "account_id": family.account_id,
@@ -162,11 +207,14 @@ def tell(db: Session, family_ids: set[int] | None = None, force: bool = False) -
             "language": family.language,
             "courses": _courses(db, family, runs),
             "money_back": _money_back(db, family),
+            "rentals": rentals,
+            "returns": returns,
             "sent": [[run.year, run.term] for run in runs],
             "gone": family.left_on is not None and family.left_on <= planning.today(),
         }
         told = db.get(BillingTold, family.id)
-        if told is None and not facts["courses"] and not facts["money_back"]:
+        news = ("courses", "money_back", "rentals", "returns")
+        if told is None and not any(facts[key] for key in news):
             continue
         if told is not None and told.facts == facts and not force:
             continue
@@ -198,7 +246,7 @@ class TermChoice(BaseModel):
 
 
 class Sent(BaseModel):
-    families: int  # with a course in the term
+    families: int  # with a course or a rented instrument in the term
 
 
 @router.get("")
@@ -244,7 +292,10 @@ def send(body: TermChoice, db: Session = Depends(get_db)) -> Sent:
     families = {
         row.family_id
         for row in db.scalars(select(BillingTold))
-        if any((c["year"], c["term"]) == (body.year, body.term) for c in row.facts["courses"])
+        if any(
+            (c["year"], c["term"]) == (body.year, body.term)
+            for c in row.facts["courses"] + row.facts.get("rentals", [])
+        )
     }
     db.commit()
     return Sent(families=len(families))
