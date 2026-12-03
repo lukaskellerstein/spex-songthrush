@@ -69,7 +69,7 @@ async def _connect(nats_url: str):
         await js.add_stream(config)
     except Exception:
         await js.stream_info(STREAM)  # another service made it first
-    return js
+    return nc, js
 
 
 def _unsent(db: Database) -> list[tuple]:
@@ -85,17 +85,13 @@ def _mark_sent(db: Database, row_id: int) -> None:
 
 async def _publish(db: Database, js) -> None:
     while True:
-        try:
-            rows = await asyncio.to_thread(_unsent, db)
-            for row_id, event_id, type_, payload in rows:
-                body = json.dumps({"id": event_id, "type": type_, "payload": payload}).encode()
-                await js.publish(f"events.{type_}", body, headers={"Nats-Msg-Id": event_id})
-                await asyncio.to_thread(_mark_sent, db, row_id)
-            if not rows:
-                await asyncio.sleep(0.3)
-        except Exception:
-            log.exception("publishing failed, retrying")
-            await asyncio.sleep(2)
+        rows = await asyncio.to_thread(_unsent, db)
+        for row_id, event_id, type_, payload in rows:
+            body = json.dumps({"id": event_id, "type": type_, "payload": payload}).encode()
+            await js.publish(f"events.{type_}", body, headers={"Nats-Msg-Id": event_id})
+            await asyncio.to_thread(_mark_sent, db, row_id)
+        if not rows:
+            await asyncio.sleep(0.3)
 
 
 async def _consume(db: Database, js, name: str, handlers: dict) -> None:
@@ -108,27 +104,41 @@ async def _consume(db: Database, js, name: str, handlers: dict) -> None:
     )
     while True:
         try:
-            for msg in await sub.fetch(1, timeout=5):
-                try:
-                    event = json.loads(msg.data)
-                    await asyncio.to_thread(dispatch, db, handlers, event["id"], event["type"], event["payload"])
-                    await msg.ack()
-                except Exception:
-                    log.exception("handling %s failed, will retry", msg.subject)
-                    await msg.nak(delay=5)
+            messages = await sub.fetch(1, timeout=5)
         except (NatsTimeout, asyncio.TimeoutError):
-            pass
-        except Exception:
-            log.exception("consuming failed, retrying")
-            await asyncio.sleep(2)
+            await sub.consumer_info()  # raises if the consumer or stream is gone
+            continue
+        for msg in messages:
+            try:
+                event = json.loads(msg.data)
+                await asyncio.to_thread(dispatch, db, handlers, event["id"], event["type"], event["payload"])
+                await msg.ack()
+            except Exception:
+                log.exception("handling %s failed, will retry", msg.subject)
+                await msg.nak(delay=5)
 
 
 async def run_bus(db: Database, name: str, handlers: dict, nats_url: str) -> None:
+    """Publish and consume; on any bus trouble start again, re-creating what is missing."""
     while True:
+        nc, tasks = None, []
         try:
-            js = await _connect(nats_url)
-            break
+            nc, js = await _connect(nats_url)
+            tasks = [asyncio.create_task(_publish(db, js)),
+                     asyncio.create_task(_consume(db, js, name, handlers))]
+            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_EXCEPTION)
+            for task in done:
+                task.result()
+        except asyncio.CancelledError:
+            raise
         except Exception:
-            log.warning("NATS not ready, retrying")
-            await asyncio.sleep(2)
-    await asyncio.gather(_publish(db, js), _consume(db, js, name, handlers))
+            log.exception("event bus failed, reconnecting")
+        finally:
+            for task in tasks:
+                task.cancel()
+            if nc is not None and not nc.is_closed:
+                try:
+                    await asyncio.wait_for(nc.close(), 2)
+                except Exception:
+                    pass
+        await asyncio.sleep(2)

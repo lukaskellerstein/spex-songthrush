@@ -38,7 +38,7 @@ restore)
     dc stop gateway identity school billing messages backup
     dc up -d --wait identity-db school-db billing-db messages-db
     echo "First, a safety copy of the data as it is now..."
-    dc run --rm -T backup /scripts/backup.sh once before-restore ||
+    dc run --rm -T --no-deps backup /scripts/backup.sh once before-restore ||
         echo "WARNING: the safety copy failed; continuing with the restore."
     dc stop nats
     dc run --rm -T --no-deps backup /scripts/restore.sh "$name"
