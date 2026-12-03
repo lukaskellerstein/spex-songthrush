@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 from html import escape
 from typing import Any, Literal
 
@@ -9,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models import (
+    CardPayment,
     CreditEntry,
     CreditNote,
     FamilyCopy,
@@ -46,6 +48,16 @@ def contacts(session: Session, family_id: uuid.UUID) -> str:
     return ", ".join(c["name"] for c in family.contacts) if family else ""
 
 
+def _card_failure(session: Session, invoice: Invoice) -> datetime | None:
+    last = session.scalar(
+        select(CardPayment)
+        .where(CardPayment.invoice_id == invoice.id)
+        .order_by(CardPayment.created_at.desc())
+        .limit(1)
+    )
+    return last.created_at if last and last.state == "failed" else None
+
+
 def describe(session: Session, invoice: Invoice) -> dict[str, Any]:
     notes = session.scalars(
         select(CreditNote).where(CreditNote.invoice_id == invoice.id).order_by(CreditNote.number)
@@ -60,6 +72,8 @@ def describe(session: Session, invoice: Invoice) -> dict[str, Any]:
         "total": invoice.total,
         "owed": str(accounts.owed(session, invoice)),
         "state": invoice.state,
+        # So that the office sees an attempt that did not go through.
+        "card_failed_at": None if invoice.state == "paid" else _card_failure(session, invoice),
         "variable_symbol": invoicing.symbol(invoice.number),
         "lines": invoice.snapshot["lines"],
         "credit_notes": [

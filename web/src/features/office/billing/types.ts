@@ -9,6 +9,7 @@ export type Invoice = {
   due_on: string;
   total: number;
   owed: string;
+  card_failed_at: string | null;
   state: "issued" | "paid";
   variable_symbol: string;
   lines: Line[];

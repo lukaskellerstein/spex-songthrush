@@ -460,7 +460,8 @@
   "reallySend": "Vystavit a odeslat faktury ({{count}})? Vystavenou fakturu nelze změnit ani smazat.",
   "reallyCorrect": "Vystavit dobropis k faktuře {{number}}? Nelze ho vzít zpět.",
   "reallyRepay": "Zaznamenat vrácení {{amount}} Kč rodině? Nelze to vzít zpět.",
-  "reallyResolve": "Vyřídit tento řádek výpisu ({{action}})? Nelze to vzít zpět."
+  "reallyResolve": "Vyřídit tento řádek výpisu ({{action}})? Nelze to vzít zpět.",
+  "cardFailed": "Platba kartou {{when}} neprošla. Rodina ji může zopakovat nebo zaplatit převodem."
  },
  "invoiceStates": {
   "issued": "k zaplacení",

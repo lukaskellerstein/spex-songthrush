@@ -127,7 +127,12 @@ export function Billing() {
           [t("billing.family"), (i) => i.family],
           [t("billing.charged"), (i) => `${i.total} Kč`],
           [t("billing.due"), (i) => i.due_on],
-          [t("timetable.state"), (i) => t(`invoiceStates.${i.state}`)],
+          [t("timetable.state"), (i) => (
+            <>
+              {t(`invoiceStates.${i.state}`)}
+              {i.card_failed_at && <div className="error">{t("billing.cardFailed", { when: new Date(i.card_failed_at).toLocaleString("cs") })}</div>}
+            </>
+          )],
           ["", (i) => <button type="button" className="link" onClick={() => setChosen(i)}>{t("billing.correctShort")}</button>],
         ]} />
         <ErrorText error={invoices.error} />

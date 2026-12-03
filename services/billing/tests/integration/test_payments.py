@@ -101,6 +101,7 @@ def pay_by_card(client, family, invoice, action):
 def test_card_fail_or_cancel_leaves_unpaid_then_card_and_bank_both_arrive(client, db):
     shop, family, invoice = invoiced(client, db)
     assert pay_by_card(client, family, invoice, "fail") == "failed"
+    assert shop.invoices(family)[0]["card_failed_at"]
     assert pay_by_card(client, family, invoice, "cancel") == "cancelled"
     assert state(shop, family) == "issued"
     assert pay_by_card(client, family, invoice, "pay") == "succeeded"

@@ -460,7 +460,8 @@
   "reallySend": "Issue and send the invoices ({{count}})? A sent invoice cannot be changed or deleted.",
   "reallyCorrect": "Issue a credit note for invoice {{number}}? It cannot be undone.",
   "reallyRepay": "Record {{amount}} CZK paid back to the family? It cannot be undone.",
-  "reallyResolve": "Settle this statement row ({{action}})? It cannot be undone."
+  "reallyResolve": "Settle this statement row ({{action}})? It cannot be undone.",
+  "cardFailed": "The card payment of {{when}} failed. The family can try again or pay by transfer."
  },
  "invoiceStates": {
   "issued": "to pay",
