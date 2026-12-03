@@ -45,7 +45,16 @@ async def _jobs(db: Database, jobs) -> None:
         await asyncio.sleep(3600)
 
 
-def create_app(name: str, db: Database, routers, handlers: dict, jobs=()) -> FastAPI:
+async def _ticks(ticker) -> None:
+    while True:
+        try:
+            await asyncio.to_thread(ticker)
+        except Exception:
+            log.exception("background work failed")
+        await asyncio.sleep(1)
+
+
+def create_app(name: str, db: Database, routers, handlers: dict, jobs=(), tickers=()) -> FastAPI:
     nats_url = os.environ.get("NATS_URL")
 
     @asynccontextmanager
@@ -54,6 +63,7 @@ def create_app(name: str, db: Database, routers, handlers: dict, jobs=()) -> Fas
         if nats_url:  # absent in tests
             tasks.append(asyncio.create_task(events.run_bus(db, name, handlers, nats_url)))
             tasks.append(asyncio.create_task(_jobs(db, jobs)))
+            tasks.extend(asyncio.create_task(_ticks(t)) for t in tickers)
         yield
         for t in tasks:
             t.cancel()
