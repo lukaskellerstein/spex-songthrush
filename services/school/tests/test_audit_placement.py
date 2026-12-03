@@ -430,3 +430,17 @@ def test_finding_1_a_group_member_keeps_the_last_week_before_an_end(town):
     }
     assert [s["student_id"] for s in rows["2026-11-19"]["students"]] == [two["student"]]
     assert billable(town, one) == count
+
+
+def test_finding_1_a_week_that_is_not_billed_does_not_move_the_end(town):
+    town.prices()
+    who = town.enrol(weekday=THURSDAY)
+    at("2026-09-15")
+    created(change(town, who, "2026-10-05", weekday=TUESDAY), 200)  # billed on Thursdays
+    created(end(town, who, "2026-11-11"), 200)  # after that Tuesday, before that Thursday
+    count = billable(town, who)
+    friday = 4
+    created(change(town, who, "2026-10-19", weekday=friday), 200)
+    assert billable(town, who) == count
+    [shown] = places(town, who["family"])
+    assert shown["end_date"] == "2026-11-11"

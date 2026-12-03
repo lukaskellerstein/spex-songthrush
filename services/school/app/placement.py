@@ -291,12 +291,19 @@ def _keep_last_week(
     session: Session, enrolment: Enrolment, new: Slot, effective: date
 ) -> None:
     """If the week of the end date had its lesson before that date and the new weekday
-    falls on or after it, the end moves past the new day: the lesson billed is had."""
+    falls on or after it, the end moves past the new day: the lesson billed is had.
+    A week whose billing weekday is on or after the end is not billed and stays so.
+    To be called before the row changes."""
     end = enrolment.end_date
     if end is None:
         return
     past, current = timetable.history_of(session, enrolment)
     monday = week_of(end)
+    billed = enrolment.billing_weekday
+    if billed is None:
+        billed = enrolment.weekday
+    if monday + timedelta(days=billed) >= end:
+        return
     new_day = monday + timedelta(days=new.weekday)
     for old_day in (monday + timedelta(days=n) for n in range(7)):
         if lesson_rules.slot_on(old_day, past, current).weekday != old_day.weekday():

@@ -228,7 +228,7 @@ identity: accounts, sessions, sign-in links. school: school years, terms, breaks
 
 - The enrolment or group row holds the latest weekly time; the time of a date is the first `past_slots` row with `until` after it, else the row. A group member's time and history are the group's.
 - A change keeps the enrolment id, price and counts. Effective date: `from`, if in that week neither the old nor the new day lies before it or has started, else the next Monday. Lessons ahead move within their week by updating their rows; cancelled ones stay. Billing counts and refunds stay on `billing_weekday`.
-- If in the week of an `end_date` the old lesson day is before it and the new weekday on or after it, the change moves `end_date` to the day after the new day, so that week's lesson is still had.
+- If in the week of an `end_date` the old lesson day is before it and the new weekday on or after it, the change moves `end_date` to the day after the new day, so that week's lesson is still had (only if the week is billed: its billing weekday is before the `end_date`).
 - A group change moves the group and its active members, is refused while it has an open offer or a trial ahead, and moves an unused next-term copy if free. Offers into a changed group start no earlier than its latest `until`.
 - Ending sets `end_date` (`sync` removes later lessons nobody on the staff has marked); `status` turns `ended` once the date arrives; make-ups of earlier lessons stay; no money back (A6).
 - Clashes: a regular date that clashes is made as a lesson cancelled by the school (families told) and recorded in `lesson_clashes`. A group member busy elsewhere while the group's lesson can take place is only recorded.
