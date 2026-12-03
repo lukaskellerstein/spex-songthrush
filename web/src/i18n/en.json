@@ -27,7 +27,10 @@
   "prices": "Prices",
   "accounts": "Accounts",
   "lessons": "Lessons",
-  "timetable": "Timetable"
+  "timetable": "Timetable",
+  "applications": "Applications",
+  "myApplications": "My applications",
+  "unmarked": "Unmarked lessons"
  },
  "signIn": {
   "parents": "Parents",
@@ -132,7 +135,13 @@
   "bankAccount": "Bank account"
  },
  "apply": {
-  "confirmed": "Thank you, your application is confirmed."
+  "confirmed": "Thank you, your application is confirmed.",
+  "intro": "Apply for a place for your child. We will get back to you.",
+  "childName": "Child's name",
+  "course": "Course or instrument",
+  "times": "Suitable days and times",
+  "send": "Send the application",
+  "checkEmail": "We sent you an email. Finish your application with the link in it (it works for 15 minutes)."
  },
  "errors": {
   "unknown": "Something went wrong. Please try again.",
@@ -171,7 +180,14 @@
   "lesson_not_planned": "The lesson is already cancelled or moved.",
   "only_cancelled_group_lessons": "Only a cancelled group lesson can be moved.",
   "closed_day": "There are no lessons that day.",
-  "in_the_past": "That time is in the past."
+  "in_the_past": "That time is in the past.",
+  "wrong_state": "The application has moved on. Reload the page.",
+  "cannot_trial_there": "That lesson cannot be visited.",
+  "group_of_another_course": "The group belongs to another course.",
+  "lesson_not_started": "The lesson has not started yet.",
+  "excuse_fixes_mark": "The parent's excuse decides whether it is excused.",
+  "lesson_started": "The lesson has already started.",
+  "already_excused": "Already excused."
  },
  "timetable": {
   "previousWeek": "Previous week",
@@ -218,5 +234,45 @@
   "ended": "ended",
   "awaiting_confirmation": "awaiting confirmation",
   "lapsed": "lapsed"
+ },
+ "applications": {
+  "handle": "Handle",
+  "visit": "Lesson to visit",
+  "trial": "Trial lesson",
+  "bookTrial": "Book the trial",
+  "offer": "Offer a place",
+  "sendOffer": "Offer the place",
+  "toWaiting": "Put on the waiting list",
+  "withdrawOffer": "Withdraw the offer",
+  "withdraw": "Close the application",
+  "firstNow": "Now first on the waiting list: {{name}}",
+  "trialOn": "Trial lesson: {{when}}",
+  "offered": "Offered: {{when}}, teacher {{teacher}}",
+  "waitingLists": "Waiting lists",
+  "placeFree": "a place is free",
+  "accept": "Accept",
+  "decline": "Decline",
+  "confirmDecline": "Really decline? This closes the application."
+ },
+ "applicationStates": {
+  "new": "new",
+  "trial_booked": "trial booked",
+  "waiting": "waiting for a place",
+  "offered": "place offered",
+  "accepted": "accepted",
+  "declined": "declined",
+  "withdrawn": "closed"
+ },
+ "marking": {
+  "mark": "Attendance",
+  "note": "Note for the parent",
+  "cancelLesson": "I cannot teach this lesson",
+  "confirmCancel": "Cancel the lesson and tell the parents?",
+  "neverMoved": "Cancelled group lessons never moved"
+ },
+ "excuse": {
+  "excuse": "Excuse {{name}}",
+  "confirm": "Excuse {{name}} from this lesson?",
+  "confirmLate": "Less than 24 hours remain, so {{name}} will count as not excused. Continue?"
  }
 }

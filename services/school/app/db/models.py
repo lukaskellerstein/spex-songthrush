@@ -281,3 +281,99 @@ class Participant(Base):
     mark: Mapped[str | None] = mapped_column(String)
     note: Mapped[str] = mapped_column(String, default="")
     marked_by: Mapped[uuid.UUID | None]
+
+
+class Application(Base):
+    """Held unconfirmed until the parent opens the link; family and student come then (R4)."""
+
+    __tablename__ = "application"
+    __table_args__ = (
+        CheckConstraint(
+            "state IN ('unconfirmed', 'new', 'trial_booked', 'waiting', 'offered', 'accepted', "
+            "'declined', 'withdrawn')",
+            name="state",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    child_name: Mapped[str] = mapped_column(String)
+    birth_date: Mapped[date]
+    experience: Mapped[str] = mapped_column(String, default="")
+    contact_name: Mapped[str] = mapped_column(String)
+    email: Mapped[str] = mapped_column(String, index=True)
+    phone: Mapped[str] = mapped_column(String, default="")
+    language: Mapped[str] = mapped_column(String(2))
+    course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("course.id"))
+    preferred_times: Mapped[str] = mapped_column(String)
+    submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    state: Mapped[str] = mapped_column(String, default="unconfirmed", index=True)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    family_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("family.id"), index=True)
+    student_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("student.id"))
+    enrolment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("enrolment.id"))
+    trial_lesson_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("lesson.id", ondelete="SET NULL")
+    )
+
+
+class Excuse(Base):
+    __tablename__ = "excuse"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    participant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("participant.id", ondelete="CASCADE"), unique=True
+    )
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    in_time: Mapped[bool]
+
+
+class MakeupOffer(Base):
+    """A free time a teacher offers; while free it occupies the teacher and the room."""
+
+    __tablename__ = "makeup_offer"
+    __table_args__ = (CheckConstraint("state IN ('free', 'booked', 'withdrawn')", name="state"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    teacher_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("teacher.id"), index=True)
+    room_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("room.id"))
+    term_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("term.id"))
+    day: Mapped[date] = mapped_column(index=True)
+    start: Mapped[time]
+    minutes: Mapped[int]
+    state: Mapped[str] = mapped_column(String, default="free")
+
+
+class MakeupBooking(Base):
+    __tablename__ = "makeup_booking"
+    __table_args__ = (
+        CheckConstraint("state IN ('booked', 'held', 'returned', 'forfeited')", name="state"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    offer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("makeup_offer.id"))
+    original_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("participant.id"), index=True)
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"), index=True)
+    # Gone when the parent cancelled in time and the lesson was removed.
+    lesson_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("lesson.id", ondelete="SET NULL"), index=True
+    )
+    booked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    state: Mapped[str] = mapped_column(String, default="booked")
+
+
+class MakeupExpiry(Base):
+    """Enrolments already reported to billing for money back."""
+
+    __tablename__ = "makeup_expiry"
+
+    enrolment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("enrolment.id"), primary_key=True)
+    reported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class FamilyBlock(Base):
+    """Copy from billing: no make-up bookings while an invoice is long unpaid (FR-033)."""
+
+    __tablename__ = "family_block"
+
+    family_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    blocked: Mapped[bool]

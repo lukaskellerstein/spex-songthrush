@@ -151,22 +151,22 @@ school rules, including their boundaries.
 
 ### Tests for User Story 2 (write first, see them fail)
 
-- [ ] T060 [P] [US2] Unit tests for application states `unconfirmed → new → (trial_booked →) (waiting ↔ offered) → accepted`, `offered → declined`, open → `withdrawn`, and waiting list order by submission time in `services/school/tests/unit/test_applications.py`
-- [ ] T061 [P] [US2] Integration tests in `services/school/tests/integration/test_joining.py`: unconfirmed deleted after 7 days; known email joins its family only after the link; offer holds the slot; decline frees it; mid-term start gets only remaining lessons; group trial needs and holds a free place
-- [ ] T062 [P] [US2] Playwright journey in `e2e/tests/us2-joining.spec.ts`
+- [X] T060 [P] [US2] Unit tests for application states `unconfirmed → new → (trial_booked →) (waiting ↔ offered) → accepted`, `offered → declined`, open → `withdrawn`, and waiting list order by submission time in `services/school/tests/unit/test_applications.py`
+- [X] T061 [P] [US2] Integration tests in `services/school/tests/integration/test_joining.py`: unconfirmed deleted after 7 days; known email joins its family only after the link; offer holds the slot; decline frees it; mid-term start gets only remaining lessons; group trial needs and holds a free place
+- [X] T062 [P] [US2] Playwright journey in `e2e/tests/us2-joining.spec.ts`
 
 ### Implementation for User Story 2
 
-- [ ] T063 [US2] Create `application` (student data, contacts, course, preferred times, experience, submitted_at, state, closed_at?) in `services/school/migrations/versions/school_joining.py`
-- [ ] T064 [US2] Implement the state machine and waiting list order in `services/school/app/domain/applications.py` (FR-013)
-- [ ] T065 [US2] Implement `/public/courses` and `/public/applications` in `services/school/app/api/public.py` (FR-011, R4), publishing `application_submitted`
-- [ ] T066 [US2] Handle `application_submitted` (send link) and publish `application_email_confirmed` on use, in `services/identity/app/events/applications.py`; school consumes it and creates or joins the family in `services/school/app/events/applications.py`
-- [ ] T067 [US2] Implement office trial, offer, withdraw and `/waiting-lists`, and parent `/my/applications`, accept and decline, in `services/school/app/api/applications.py` (FR-012, FR-015); publish `place_offered`
-- [ ] T068 [US2] Show who is first on the waiting list whenever an enrolment ends or an offer is declined, in `services/school/app/api/applications.py`
-- [ ] T069 [US2] Add the cs/en place-offered email in `services/messages/app/events/offers.py`
-- [ ] T070 [P] [US2] Build the public application form (phone first, cs/en) in `web/src/features/apply/`
-- [ ] T071 [P] [US2] Build office applications and waiting list screens in `web/src/features/office/applications/`
-- [ ] T072 [P] [US2] Build parent application status and accept/decline in `web/src/features/parent/applications/`
+- [X] T063 [US2] Create `application` (student data, contacts, course, preferred times, experience, submitted_at, state, closed_at?) in `services/school/migrations/versions/school_joining.py`
+- [X] T064 [US2] Implement the state machine and waiting list order in `services/school/app/domain/applications.py` (FR-013)
+- [X] T065 [US2] Implement `/public/courses` and `/public/applications` in `services/school/app/api/public.py` (FR-011, R4), publishing `application_submitted`
+- [X] T066 [US2] Handle `application_submitted` (send link) and publish `application_email_confirmed` on use, in `services/identity/app/events/applications.py`; school consumes it and creates or joins the family in `services/school/app/events/applications.py`
+- [X] T067 [US2] Implement office trial, offer, withdraw and `/waiting-lists`, and parent `/my/applications`, accept and decline, in `services/school/app/api/applications.py` (FR-012, FR-015); publish `place_offered`
+- [X] T068 [US2] Show who is first on the waiting list whenever an enrolment ends or an offer is declined, in `services/school/app/api/applications.py`
+- [X] T069 [US2] Add the cs/en place-offered email in `services/messages/app/events/offers.py`
+- [X] T070 [P] [US2] Build the public application form (phone first, cs/en) in `web/src/features/apply/`
+- [X] T071 [P] [US2] Build office applications and waiting list screens in `web/src/features/office/applications/`
+- [X] T072 [P] [US2] Build parent application status and accept/decline in `web/src/features/parent/applications/`
 
 **Checkpoint**: run `./songthrush test`, check the independent test, commit.
 
@@ -180,18 +180,18 @@ school rules, including their boundaries.
 
 ### Tests for User Story 4 (write first, see them fail)
 
-- [ ] T073 [P] [US4] Boundary tests in `services/school/tests/unit/test_excuse.py`: exactly 24 h, one minute less, and across both daylight saving changes; recorded excuse fixes excused/not excused, attended and cancelled_teacher still allowed (R16)
-- [ ] T074 [P] [US4] Integration tests in `services/school/tests/integration/test_marks.py`: per-student marks in a group, cancelled group lessons never moved are listed, teacher only own lessons, no mark before the lesson starts, audit entry on change
-- [ ] T075 [P] [US4] Playwright journey in `e2e/tests/us4-attendance.spec.ts` at phone width
+- [X] T073 [P] [US4] Boundary tests in `services/school/tests/unit/test_excuse.py`: exactly 24 h, one minute less, and across both daylight saving changes; recorded excuse fixes excused/not excused, attended and cancelled_teacher still allowed (R16)
+- [X] T074 [P] [US4] Integration tests in `services/school/tests/integration/test_marks.py`: per-student marks in a group, cancelled group lessons never moved are listed, teacher only own lessons, no mark before the lesson starts, audit entry on change
+- [X] T075 [P] [US4] Playwright journey in `e2e/tests/us4-attendance.spec.ts` at phone width
 
 ### Implementation for User Story 4
 
-- [ ] T076 [US4] Create `excuse` (participant, received_at, in_time = starts_at − received_at ≥ 24 h) in `services/school/migrations/versions/school_attendance.py`
-- [ ] T077 [US4] Implement excuse and marking rules in `services/school/app/domain/attendance.py` (FR-020, FR-021)
-- [ ] T078 [US4] Implement `PUT /lessons/{id}/marks` and `POST /participants/{id}/excuse` in `services/school/app/api/attendance.py`; a teacher cancelling a lesson publishes `lessons_cancelled`
-- [ ] T079 [P] [US4] Build teacher marking and notes (under 30 seconds per lesson) in `web/src/features/teacher/marking/`
-- [ ] T080 [P] [US4] Build parent excuse and notes views in `web/src/features/parent/attendance/`
-- [ ] T081 [P] [US4] Build the office list of unmarked past lessons in `web/src/features/office/unmarked/`
+- [X] T076 [US4] Create `excuse` (participant, received_at, in_time = starts_at − received_at ≥ 24 h) in `services/school/migrations/versions/school_attendance.py`
+- [X] T077 [US4] Implement excuse and marking rules in `services/school/app/domain/attendance.py` (FR-020, FR-021)
+- [X] T078 [US4] Implement `PUT /lessons/{id}/marks` and `POST /participants/{id}/excuse` in `services/school/app/api/attendance.py`; a teacher cancelling a lesson publishes `lessons_cancelled`
+- [X] T079 [P] [US4] Build teacher marking and notes (under 30 seconds per lesson) in `web/src/features/teacher/marking/`
+- [X] T080 [P] [US4] Build parent excuse and notes views in `web/src/features/parent/attendance/`
+- [X] T081 [P] [US4] Build the office list of unmarked past lessons in `web/src/features/office/unmarked/`
 
 **Checkpoint**: run `./songthrush test`, check the independent test, commit.
 
@@ -205,17 +205,17 @@ school rules, including their boundaries.
 
 ### Tests for User Story 5 (write first, see them fail)
 
-- [ ] T082 [P] [US5] Tests of every rule under "Make-up rights are derived" in data-model.md in `services/school/tests/unit/test_makeup.py`, including: one excused make-up per course per term; teacher cancels the make-up, right returns; parent cancels at exactly 24 h (returned) and later (forfeited); a make-up lesson creates no right; end-of-term expiry only for teacher or school cancellations never made up
-- [ ] T083 [P] [US5] Integration tests in `services/school/tests/integration/test_makeup_booking.py`: two parents book one offer, one succeeds; blocked family refused also for a teacher-cancelled lesson, which still gets money back at term end; offer by teacher must pass FR-018; expiry job published once
+- [X] T082 [P] [US5] Tests of every rule under "Make-up rights are derived" in data-model.md in `services/school/tests/unit/test_makeup.py`, including: one excused make-up per course per term; teacher cancels the make-up, right returns; parent cancels at exactly 24 h (returned) and later (forfeited); a make-up lesson creates no right; end-of-term expiry only for teacher or school cancellations never made up
+- [X] T083 [P] [US5] Integration tests in `services/school/tests/integration/test_makeup_booking.py`: two parents book one offer, one succeeds; blocked family refused also for a teacher-cancelled lesson, which still gets money back at term end; offer by teacher must pass FR-018; expiry job published once
 
 ### Implementation for User Story 5
 
-- [ ] T084 [US5] Create `makeup_offer` (state free, booked, withdrawn), `makeup_booking` (booked, held, returned, forfeited; one live booking per offer and per original) and `family_block` in `services/school/migrations/versions/school_makeup.py`
-- [ ] T085 [US5] Implement rights derivation in `services/school/app/domain/makeup.py` (FR-022, FR-024)
-- [ ] T086 [US5] Implement offers (teacher own, office) in `services/school/app/api/makeup_offers.py` (FR-023)
-- [ ] T087 [US5] Implement `/my/makeup-rights`, booking (same teacher and length, same term, ≥ 24 h ahead, not blocked) and cancel in `services/school/app/api/makeup_bookings.py`, publishing `makeup_booked`
-- [ ] T088 [US5] Implement the end-of-term job in `services/school/app/jobs/makeup_expiry.py`: after the last day and once the lessons are marked, publish `makeup_expired` once per enrolment with lesson ids
-- [ ] T089 [US5] Consume `family_block_changed` in `services/school/app/events/blocks.py`
+- [X] T084 [US5] Create `makeup_offer` (state free, booked, withdrawn), `makeup_booking` (booked, held, returned, forfeited; one live booking per offer and per original) and `family_block` in `services/school/migrations/versions/school_makeup.py`
+- [X] T085 [US5] Implement rights derivation in `services/school/app/domain/makeup.py` (FR-022, FR-024)
+- [X] T086 [US5] Implement offers (teacher own, office) in `services/school/app/api/makeup_offers.py` (FR-023)
+- [X] T087 [US5] Implement `/my/makeup-rights`, booking (same teacher and length, same term, ≥ 24 h ahead, not blocked) and cancel in `services/school/app/api/makeup_bookings.py`, publishing `makeup_booked`
+- [X] T088 [US5] Implement the end-of-term job in `services/school/app/jobs/makeup_expiry.py`: after the last day and once the lessons are marked, publish `makeup_expired` once per enrolment with lesson ids
+- [X] T089 [US5] Consume `family_block_changed` in `services/school/app/events/blocks.py`
 - [ ] T090 [P] [US5] Build teacher offer screens in `web/src/features/teacher/makeup/`
 - [ ] T091 [P] [US5] Build parent make-up booking with refusal reasons in `web/src/features/parent/makeup/`
 - [ ] T092 [P] [US5] Playwright journey in `e2e/tests/us5-makeup.spec.ts`

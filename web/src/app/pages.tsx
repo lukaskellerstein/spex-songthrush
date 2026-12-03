@@ -1,4 +1,8 @@
+import { Apply } from "../features/apply/Apply";
 import { Accounts } from "../features/auth/Accounts";
+import { Applications } from "../features/office/applications/Applications";
+import { Unmarked } from "../features/office/unmarked/Unmarked";
+import { MyApplications } from "../features/parent/applications/MyApplications";
 import { Prices } from "../features/director/prices/Prices";
 import { Buildings, Courses, Families, Teachers, Years } from "../features/office/setup/Setup";
 import { Timetable } from "../features/office/timetable/Timetable";
@@ -9,8 +13,12 @@ import type { Page, Role } from "./App";
 const OFFICE: Role[] = ["office", "director"];
 
 export const pages: Page[] = [
+  { path: "/apply", label: "nav.apply", roles: [], element: () => <Apply /> },
+  { path: "/my-applications", label: "nav.myApplications", roles: ["parent"], element: () => <MyApplications /> },
+  { path: "/applications", label: "nav.applications", roles: OFFICE, element: () => <Applications /> },
   { path: "/lessons", label: "nav.lessons", roles: ["teacher"], element: () => <TeacherLessons /> },
   { path: "/my-lessons", label: "nav.lessons", roles: ["parent"], element: () => <ParentLessons /> },
+  { path: "/unmarked", label: "nav.unmarked", roles: OFFICE, element: () => <Unmarked /> },
   { path: "/timetable", label: "nav.timetable", roles: OFFICE, element: () => <Timetable /> },
   { path: "/families", label: "nav.families", roles: OFFICE, element: () => <Families /> },
   { path: "/setup/buildings", label: "nav.buildings", roles: OFFICE, element: () => <Buildings /> },

@@ -7,7 +7,7 @@ from sqlalchemy import delete
 
 from app.api import accounts, auth
 from app.db.models import FailedAttempt, LoginSession, SignInLink, shared
-from app.events import families
+from app.events import applications, families
 from common import clock
 from common.app import Job, create_app
 from common.auth import load_private_key
@@ -36,6 +36,7 @@ def build(
     bus.on("school.family_changed")(families.family_changed)
     bus.on("school.family_erased")(families.family_erased)
     bus.on("school.teacher_changed")(families.teacher_changed)
+    bus.on("school.application_submitted")(applications.submitted(settings.public_url))
 
     def forget_link(session, seq: int) -> None:
         outbox = shared.outbox
@@ -52,7 +53,7 @@ def build(
         public_key=public_key,
     )
     app.state.private_key = private_key
-    app.state.application_link_used = None
+    app.state.application_link_used = applications.confirmed
     if private_key is None:
         keys = Path(settings.private_keys_dir)
         app.state.private_key = load_private_key(keys) if (keys / "private.pem").exists() else None

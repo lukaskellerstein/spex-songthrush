@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 export const DIRECTOR = { email: "director@e2e.test", password: "e2e-director-password" };
@@ -42,21 +42,23 @@ export async function fill(scope: Locator, values: Record<string, string | boole
   expect(response.ok(), `${response.url()} answered ${response.status()}`).toBeTruthy();
 }
 
-/** The sign-in link from the newest email written for the address. */
-export async function signInLink(email: string): Promise<string> {
+/** The sign-in link from the newest email written for the address, other than `used`. */
+export async function signInLink(email: string, used = "", timeout = 20_000): Promise<string> {
   let link = "";
   await expect
     .poll(() => {
       // The folder appears with the first email.
-      const found = (existsSync(OUTBOX) ? readdirSync(OUTBOX) : [])
-        .filter((name) => name.endsWith(".eml"))
-        .map((name) => readFileSync(join(OUTBOX, name), "utf8"))
+      const names = existsSync(OUTBOX) ? readdirSync(OUTBOX).filter((name) => name.endsWith(".eml")) : [];
+      const found = names
+        .map((name) => join(OUTBOX, name))
+        .sort((a, b) => statSync(a).mtimeMs - statSync(b).mtimeMs)
+        .map((path) => readFileSync(path, "utf8"))
         .filter((text) => text.includes(`To: ${email}`))
         .map((text) => text.match(/http\S+#token=[\w-]+/)?.[0])
-        .filter(Boolean);
+        .filter((found) => found && found !== used);
       link = found.at(-1) ?? "";
       return link;
-    }, { timeout: 20_000 })
+    }, { timeout })
     .not.toBe("");
   return link;
 }

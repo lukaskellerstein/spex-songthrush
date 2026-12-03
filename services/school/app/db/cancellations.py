@@ -7,7 +7,7 @@ from typing import Any, Literal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db import timetable
+from app.db import makeup, timetable
 from app.db.models import (
     ClosedDay,
     Course,
@@ -58,6 +58,7 @@ def cancel(session: Session, lessons: list[Lesson], by: By) -> list[dict[str, An
         ):
             participant.active = False
             participant.mark = state
+        makeup.follow_marks(session, lesson)
     session.flush()
     if not lessons:
         return []

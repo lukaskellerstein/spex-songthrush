@@ -27,7 +27,10 @@
   "prices": "Ceny",
   "accounts": "Účty",
   "lessons": "Hodiny",
-  "timetable": "Rozvrh"
+  "timetable": "Rozvrh",
+  "applications": "Přihlášky",
+  "myApplications": "Moje přihlášky",
+  "unmarked": "Neoznačené hodiny"
  },
  "signIn": {
   "parents": "Rodiče",
@@ -132,7 +135,13 @@
   "bankAccount": "Číslo účtu"
  },
  "apply": {
-  "confirmed": "Děkujeme, přihláška je potvrzená."
+  "confirmed": "Děkujeme, přihláška je potvrzená.",
+  "intro": "Přihlaste dítě do hudební školy. Ozveme se vám.",
+  "childName": "Jméno dítěte",
+  "course": "Kurz nebo nástroj",
+  "times": "Vyhovující dny a časy",
+  "send": "Odeslat přihlášku",
+  "checkEmail": "Poslali jsme vám e-mail. Přihlášku dokončíte odkazem v něm (platí 15 minut)."
  },
  "errors": {
   "unknown": "Něco se nepovedlo. Zkuste to znovu.",
@@ -171,7 +180,14 @@
   "lesson_not_planned": "Hodina už je zrušená nebo přesunutá.",
   "only_cancelled_group_lessons": "Přesunout lze jen zrušenou skupinovou hodinu.",
   "closed_day": "V ten den se neučí.",
-  "in_the_past": "Termín je v minulosti."
+  "in_the_past": "Termín je v minulosti.",
+  "wrong_state": "Přihláška je v jiném stavu. Obnovte stránku.",
+  "cannot_trial_there": "Tuto hodinu nelze navštívit.",
+  "group_of_another_course": "Skupina patří k jinému kurzu.",
+  "lesson_not_started": "Hodina ještě nezačala.",
+  "excuse_fixes_mark": "Omluva rodiče určuje, zda je absence omluvená.",
+  "lesson_started": "Hodina už začala.",
+  "already_excused": "Už je omluveno."
  },
  "timetable": {
   "previousWeek": "Předchozí týden",
@@ -218,5 +234,45 @@
   "ended": "ukončeno",
   "awaiting_confirmation": "čeká na potvrzení",
   "lapsed": "propadlo"
+ },
+ "applications": {
+  "handle": "Vyřídit",
+  "visit": "Navštívená hodina",
+  "trial": "Zkušební hodina",
+  "bookTrial": "Domluvit zkušební hodinu",
+  "offer": "Nabídka místa",
+  "sendOffer": "Nabídnout místo",
+  "toWaiting": "Na čekací listinu",
+  "withdrawOffer": "Stáhnout nabídku",
+  "withdraw": "Uzavřít přihlášku",
+  "firstNow": "Na čekací listině je teď první: {{name}}",
+  "trialOn": "Zkušební hodina: {{when}}",
+  "offered": "Nabídka: {{when}}, učí {{teacher}}",
+  "waitingLists": "Čekací listiny",
+  "placeFree": "je volné místo",
+  "accept": "Přijmout",
+  "decline": "Odmítnout",
+  "confirmDecline": "Opravdu odmítnout? Přihláška se tím uzavře."
+ },
+ "applicationStates": {
+  "new": "nová",
+  "trial_booked": "domluvená zkušební hodina",
+  "waiting": "čeká na místo",
+  "offered": "nabídnuto místo",
+  "accepted": "přijato",
+  "declined": "odmítnuto",
+  "withdrawn": "uzavřeno"
+ },
+ "marking": {
+  "mark": "Docházka",
+  "note": "Poznámka pro rodiče",
+  "cancelLesson": "Tuto hodinu nemohu učit",
+  "confirmCancel": "Zrušit hodinu a dát vědět rodičům?",
+  "neverMoved": "Zrušené skupinové hodiny bez náhradního termínu"
+ },
+ "excuse": {
+  "excuse": "Omluvit: {{name}}",
+  "confirm": "Omluvit dítě {{name}} z této hodiny?",
+  "confirmLate": "Do hodiny zbývá méně než 24 hodin, bude to neomluvená absence. Pokračovat?"
  }
 }

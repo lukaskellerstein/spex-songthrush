@@ -4,6 +4,7 @@ import uuid
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
+from typing import Any
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
@@ -16,6 +17,7 @@ from app.db.models import (
     Enrolment,
     Group,
     Lesson,
+    MakeupOffer,
     OpeningHours,
     Participant,
     Room,
@@ -83,6 +85,17 @@ def bookings(
         )
     ):
         students.setdefault(lesson_id, set()).add(student_id)
+    offers = session.execute(
+        select(MakeupOffer, Room, Teacher.name)
+        .join(Room, Room.id == MakeupOffer.room_id)
+        .join(Teacher, Teacher.id == MakeupOffer.teacher_id)
+        .where(
+            MakeupOffer.day.in_(days),
+            MakeupOffer.state == "free",
+            MakeupOffer.id.not_in(ignore),
+        )
+    ).all()
+    occupied: list[Any] = [*found, *offers]
     return [
         rules.Booking(
             day=lesson.day,
@@ -91,10 +104,10 @@ def bookings(
             teacher=lesson.teacher_id,
             room=lesson.room_id,
             building=room.building_id,
-            students=frozenset(students.get(lesson.id, ())),
+            students=frozenset(students.get(lesson.id, ())),  # none for a free offer
             label=f"{teacher}, {room.name}, {lesson.day:%d.%m.%Y} {lesson.start:%H:%M}",
         )
-        for lesson, room, teacher in found
+        for lesson, room, teacher in occupied
     ]
 
 
@@ -104,9 +117,13 @@ def refuse(violation: rules.Violation | None) -> None:
         raise conflict(violation.rule, **details)
 
 
+def room_properties(room: Room) -> rules.Room:
+    return rules.Room(room.capacity, room.has_piano, room.has_grand, room.is_drum_room)
+
+
 def check(
     session: Session,
-    course: Course,
+    course: Course | None,
     slot: Slot,
     days: list[date],
     students: Iterable[uuid.UUID] = (),
@@ -117,13 +134,16 @@ def check(
     """Refuses the lessons of one slot on these days if any FR-018 rule is broken."""
     if not days:
         raise conflict("no_lesson_dates")
-    minutes = minutes or course.minutes
+    if minutes is None:
+        assert course
+        minutes = course.minutes
     room = session.get(Room, slot.room_id)
     teacher = session.get(Teacher, slot.teacher_id)
     if room is None or teacher is None:
         raise conflict("unknown_teacher_or_room")
-    properties = rules.Room(room.capacity, room.has_piano, room.has_grand, room.is_drum_room)
-    refuse(rules.room_rule(course.instrument, properties, size))
+    # A make-up offer has no course yet; the room is checked again when it is booked.
+    if course:
+        refuse(rules.room_rule(course.instrument, room_properties(room), size))
     for weekday in {d.weekday() for d in days}:
         availability = session.execute(
             select(Availability.starts, Availability.ends).where(
@@ -348,6 +368,32 @@ def enrol_individual(
     return enrolment
 
 
+def places_taken(
+    session: Session, group_id: uuid.UUID, except_student: uuid.UUID | None = None
+) -> int:
+    """Members, plus children who still have a trial visit ahead."""
+    members = set(
+        session.scalars(
+            select(Enrolment.student_id).where(
+                Enrolment.group_id == group_id, Enrolment.state.in_(HOLDING)
+            )
+        )
+    )
+    visitors = set(
+        session.scalars(
+            select(Participant.student_id)
+            .join(Lesson, Lesson.id == Participant.lesson_id)
+            .where(
+                Lesson.group_id == group_id,
+                Participant.enrolment_id.is_(None),
+                Participant.active,
+                Participant.starts_at > clock.now(),
+            )
+        )
+    )
+    return len((members | visitors) - {except_student})
+
+
 def enrol_group(
     session: Session,
     *,
@@ -362,14 +408,9 @@ def enrol_group(
     assert term
     starts_on = _start_date(term, starts_on)
     _not_enrolled_yet(session, student.id, group_id=group.id)
-    taken = session.scalar(
-        select(func.count())
-        .select_from(Enrolment)
-        .where(Enrolment.group_id == group.id, Enrolment.state.in_(HOLDING))
-    )
     refuse(
         rules.group_rule(
-            taken or 0,
+            places_taken(session, group.id, except_student=student.id),
             group.size_limit,
             student.birth_date,
             group.min_age,
@@ -540,3 +581,35 @@ def building_of(session: Session, room_id: uuid.UUID) -> Building:
     building = session.get(Building, room.building_id)
     assert building
     return building
+
+
+def release(session: Session, enrolment: Enrolment, state: str) -> None:
+    """Gives up an enrolment that never started: its lessons go and its time is free."""
+    lock(session)
+    own = list(session.scalars(select(Lesson).where(Lesson.enrolment_id == enrolment.id)))
+    session.execute(delete(Participant).where(Participant.enrolment_id == enrolment.id))
+    _remove(session, own)
+    enrolment.state = state
+    publish_enrolment(session, enrolment)
+
+
+def start_from(session: Session, enrolment: Enrolment, day: date) -> None:
+    """Moves the start later; the lessons before it are dropped."""
+    lock(session)
+    now = clock.now()
+    early = session.execute(
+        select(Participant.id, Participant.lesson_id).where(
+            Participant.enrolment_id == enrolment.id, Participant.starts_at <= now
+        )
+    ).all()
+    if not early:
+        return
+    session.execute(delete(Participant).where(Participant.id.in_([x.id for x in early])))
+    if not enrolment.group_id:
+        _remove(
+            session,
+            list(
+                session.scalars(select(Lesson).where(Lesson.id.in_([x.lesson_id for x in early])))
+            ),
+        )
+    enrolment.starts_on = max(enrolment.starts_on, day)

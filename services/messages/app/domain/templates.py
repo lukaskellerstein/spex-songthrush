@@ -13,6 +13,23 @@ TEMPLATES: dict[str, dict[str, tuple[str, str]]] = {
             "{link}\n\nIf you did not ask for it, ignore this email.\n",
         ),
     },
+    "offer": {
+        "cs": (
+            "Nabídka místa pro dítě {child}",
+            "Dobrý den,\n\nnabízíme místo v kurzu {course}: {weekday} v {start}, "
+            "učí {teacher}.\n\nPřijměte nebo odmítněte ji po přihlášení na\n{link}\n",
+        ),
+        "en": (
+            "A place offered for {child}",
+            "Hello,\n\nwe offer a place in {course}: {weekday} at {start}, "
+            "teacher {teacher}.\n\nAccept or decline it after signing in at\n{link}\n",
+        ),
+    },
+}
+
+WEEKDAYS = {
+    "cs": ("pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota", "neděle"),
+    "en": ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"),
 }
 
 

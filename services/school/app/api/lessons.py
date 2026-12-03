@@ -8,7 +8,17 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import Building, Course, Lesson, Participant, Room, Student, Teacher
+from app.db.models import (
+    Building,
+    Course,
+    Excuse,
+    Lesson,
+    Participant,
+    Room,
+    Student,
+    Teacher,
+)
+from app.domain import attendance
 from common import clock
 from common.api import Tx
 from common.auth import Identity, require
@@ -17,20 +27,24 @@ from common.web import ApiError
 router = APIRouter()
 
 
-def listing(session: Session, identity: Identity, first: date, last: date) -> list[dict[str, Any]]:
+def listing_of(
+    session: Session, condition: Any, identity: Identity | None = None
+) -> list[dict[str, Any]]:
+    """Lessons meeting the condition, as the office sees them unless an identity narrows it."""
     query = (
         select(Lesson, Course, Teacher.name, Room.name, Building.name)
         .join(Course, Course.id == Lesson.course_id)
         .join(Teacher, Teacher.id == Lesson.teacher_id)
         .join(Room, Room.id == Lesson.room_id)
         .join(Building, Building.id == Room.building_id)
-        .where(Lesson.day.between(first, last))
+        .where(condition)
         .order_by(Lesson.starts_at, Room.name)
     )
     own_students: set[uuid.UUID] = set()
-    if identity.role == "teacher":
+    role = identity.role if identity else "office"
+    if identity and role == "teacher":
         query = query.where(Lesson.teacher_id == uuid.UUID(identity.teacher_id))
-    elif identity.role == "parent":
+    elif identity and role == "parent":
         own_students = set(
             session.scalars(
                 select(Student.id).where(Student.family_id == uuid.UUID(identity.family_id))
@@ -47,9 +61,15 @@ def listing(session: Session, identity: Identity, first: date, last: date) -> li
         .order_by(Student.name)
     )
     # A parent never learns who else is in a group.
-    if identity.role == "parent":
+    if role == "parent":
         joined = joined.where(Participant.student_id.in_(own_students))
-    for participant, name in session.execute(joined):
+    rows = session.execute(joined).all()
+    excused = set(
+        session.scalars(
+            select(Excuse.participant_id).where(Excuse.participant_id.in_([p.id for p, _ in rows]))
+        )
+    )
+    for participant, name in rows:
         people.setdefault(participant.lesson_id, []).append(
             {
                 "participant_id": participant.id,
@@ -57,11 +77,16 @@ def listing(session: Session, identity: Identity, first: date, last: date) -> li
                 "name": name,
                 "mark": participant.mark,
                 "note": participant.note,
+                "excused": participant.id in excused,
             }
         )
+    # Said by the server, so that the screens follow the same clock as the rules.
+    now = clock.now()
     return [
         {
             "id": lesson.id,
+            "started": lesson.starts_at <= now,
+            "short_notice": not attendance.in_time(lesson.starts_at, now),
             "kind": lesson.kind,
             "state": lesson.state,
             "day": lesson.day,
@@ -95,4 +120,4 @@ def lessons(
     last = last or first + timedelta(days=6)
     if not 0 <= (last - first).days <= 200:
         raise ApiError(400, "invalid_input", fields=["first", "last"])
-    return listing(session, identity, first, last)
+    return listing_of(session, Lesson.day.between(first, last), identity)

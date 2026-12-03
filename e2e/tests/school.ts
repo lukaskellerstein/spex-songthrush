@@ -1,6 +1,8 @@
 // Set-up through the API, for journeys that are not about the set-up screens.
 import { expect, type Page } from "@playwright/test";
-import { DIRECTOR, PASSWORD, signIn, signOut, unique } from "./helpers";
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
+import { DIRECTOR, PASSWORD, section, signIn, signInLink, signOut, unique } from "./helpers";
 
 export async function call<T = { id: string }>(page: Page, path: string, body?: unknown, method = body ? "POST" : "GET"): Promise<T> {
   const response = await page.request.fetch(`/api/${path}`, { method, data: body, headers: { "X-Requested-With": "e2e" } });
@@ -59,4 +61,29 @@ export async function family(page: Page, language = "cs") {
   const made = await call(page, "school/families", { language, contacts: [{ name: `Rodič ${id}`, email }] });
   const student = await call(page, "school/students", { family_id: made.id, name: `Žák ${id}`, birth_date: "2017-03-04" });
   return { id, email, familyId: made.id, student };
+}
+
+/** Moves the clock of the journeys' own system (e2e/run.sh sets which one that is). */
+export function setClock(to: string) {
+  execFileSync("docker", ["compose", "exec", "-T", "identity", "python", "-m", "common.clock_cli", to], {
+    cwd: join(import.meta.dirname, "..", ".."),
+    stdio: "pipe",
+  });
+}
+
+/** Signs a parent in from the front page; returns the link used, to tell the next one apart. */
+export async function asParent(page: Page, email: string, used = ""): Promise<string> {
+  let link = "";
+  // A family made a moment ago may not have its account yet: ask again, as a person would.
+  await expect(async () => {
+    await page.goto("/");
+    const form = section(page, "Rodiče").or(section(page, "Parents"));
+    await form.locator('[name="email"]').fill(email);
+    await form.getByRole("button", { name: /Poslat odkaz|Send the link/ }).click();
+    link = await signInLink(email, used, 3_000);
+  }).toPass({ timeout: 30_000 });
+  await page.goto(link);
+  await page.getByRole("button", { name: /Pokračovat|Continue/ }).click();
+  await expect(page.getByRole("button", { name: /Odhlásit|Sign out/ })).toBeVisible();
+  return link;
 }

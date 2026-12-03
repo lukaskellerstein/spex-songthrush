@@ -1,8 +1,22 @@
 from fastapi import FastAPI
 
-from app.api import cancellations, families, lessons, setup, timetable
+from app.api import (
+    applications,
+    attendance,
+    cancellations,
+    families,
+    lessons,
+    makeup,
+    public,
+    setup,
+    timetable,
+)
+from app.db import applications as joining
+from app.db import makeup as makeups
 from app.db.models import shared
-from common.app import create_app
+from app.events import applications as application_events
+from app.events import blocks
+from common.app import Job, create_app
 from common.config import Settings, load_settings
 from common.db import Database
 from common.events import Bus
@@ -14,10 +28,32 @@ def build(settings: Settings, db: Database, *, start_bus: bool = True, public_ke
         setup.router,
         families.router,
         timetable.router,
+        attendance.router,
         lessons.router,
         cancellations.router,
+        applications.router,
+        public.router,
+        makeup.router,
     ]
-    return create_app(settings, db, bus, routers, start_bus=start_bus, public_key=public_key)
+    bus.on("identity.application_email_confirmed")(application_events.email_confirmed)
+
+    def drop_unconfirmed() -> None:
+        with db.transaction() as session:
+            joining.drop_unconfirmed(session)
+
+    bus.on("billing.family_block_changed")(blocks.family_block_changed)
+
+    def report_expired() -> None:
+        with db.transaction() as session:
+            makeups.report_expired(session)
+
+    jobs = [
+        Job("drop-unconfirmed", drop_unconfirmed, 3600),
+        Job("makeup-expiry", report_expired),
+    ]
+    return create_app(
+        settings, db, bus, routers, jobs=jobs, start_bus=start_bus, public_key=public_key
+    )
 
 
 _settings = load_settings("school")
