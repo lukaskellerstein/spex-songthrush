@@ -133,6 +133,28 @@ def on_account_requested(db: Session, event_id: str, data: dict[str, Any]) -> No
         account.email, account.name = email, name
 
 
+def on_family_access(db: Session, event_id: str, data: dict[str, Any]) -> None:
+    """A family that left stops signing in; undone, it signs in again."""
+    account = db.get(Account, data["account_id"])
+    if account is None:
+        # The request for the account is still on its way: the bus tries again.
+        raise LookupError(f"no account {data['account_id']}")
+    if account.role != "parent":
+        return
+    account.active = not data["stopped"]
+    if data["stopped"]:
+        end_sessions(db, account)
+
+
+def on_family_deleted(db: Session, event_id: str, data: dict[str, Any]) -> None:
+    account = db.get(Account, data["account_id"])
+    if account is None or account.role != "parent":
+        return
+    end_sessions(db, account)
+    db.execute(delete(LoginLink).where(LoginLink.account_id == account.id))
+    db.delete(account)
+
+
 def set_up_director(db: Session, email: str, name: str | None, password: str) -> str:
     """Make the first director, or reset the password of the one that exists."""
     director = db.scalar(select(Account).where(Account.role == "director"))

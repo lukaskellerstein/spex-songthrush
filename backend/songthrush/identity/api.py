@@ -87,6 +87,16 @@ def me(principal: auth.Principal = Depends(auth.current)) -> Me:
     return Me(id=principal.id, name=principal.name, role=principal.role)
 
 
+@router.get("/my/data")
+def my_data(
+    principal: auth.Principal = Depends(auth.require("parent")), db: Session = Depends(get_db)
+) -> dict[str, str | bool]:
+    account = db.get(Account, principal.id)
+    if account is None:
+        raise HTTPException(404, "not_found")
+    return {key: getattr(account, key) for key in ("email", "name", "role", "active")}
+
+
 @router.post("/parent-link", status_code=202)
 def parent_link(body: LinkRequest, db: Session = Depends(get_db)) -> None:
     # The same answer whether or not the email is known.

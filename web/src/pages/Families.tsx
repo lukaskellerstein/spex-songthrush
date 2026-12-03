@@ -37,7 +37,11 @@ export function Families() {
         <Stack key={family.id} gap="xs">
           <Group>
             <Text fw={700}>{family.name}</Text>
-            <Text>{family.students.map((student) => student.name).join(', ')}</Text>
+            <Text>
+              {family.students
+                .map((s) => `${s.name} (${t(s.photo ? 'families.photoYes' : 'families.photoNo')})`)
+                .join(', ')}
+            </Text>
             {family.left_on && (
               <Text c="dimmed">
                 {t('families.left')} {family.left_on}

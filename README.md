@@ -55,6 +55,22 @@ the director's password.
 - **Teachers** enter the hours they can teach in each building under "Moje hodiny". The
   office can change them.
 
+## Personal data
+
+- A **parent** downloads everything the school keeps about their family under "Rodina": a
+  ZIP file with data files and the invoice PDFs.
+- The **office** sees each child's photo answer beside the name under "Rodiny".
+- When a family leaves, the office fills in "Odešli dne" under "Rodiny"; emptying the
+  field undoes it. The family signs in and gets messages until its last course ends.
+  After that it cannot sign in, so it should download its data before.
+- 365 days after the leaving date, the family's data is deleted by itself. This cannot be
+  undone. So is the data of someone who applied and never joined, 365 days after their
+  last application, also if they are still on the waiting list.
+- Invoices stay, with the names on them, until the tenth calendar year after the year of
+  issue is over. Pay back any money or deposit you owe a family within the year: once the
+  family is deleted, it is no longer listed. A rented instrument that was never returned
+  shows as free again.
+
 ## Timetable
 
 - The **office** plans the weekly lessons of each term under "Rozvrh": course, teacher,

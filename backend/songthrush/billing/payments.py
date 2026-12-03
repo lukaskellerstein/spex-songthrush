@@ -227,6 +227,8 @@ def remind(db: Session) -> None:
             Invoice.state == "sent",
             Invoice.reminded_on.is_(None),
             Invoice.due_on <= invoicing.today() - REMIND_AFTER,
+            # A deleted family has no payer, and nobody left to remind.
+            Invoice.family_id.in_(select(Payer.family_id)),
         )
         .order_by(Invoice.id)
         .with_for_update()

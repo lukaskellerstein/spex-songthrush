@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from songthrush.common import auth, events
 from songthrush.common.db import get_db
 from songthrush.common.fields import ACCOUNT_REQUESTED, FAMILY_SAVED, Email, Name, Phone
-from songthrush.school import planning
+from songthrush.school import leaving, planning
 from songthrush.school.models import Family, Place, Staff, Student, WeeklyLesson
 
 router = APIRouter(prefix="/api/school")
@@ -134,6 +134,7 @@ def save_family(db: Session, family: Family, body: FamilyData) -> None:
         events.publish(db, ACCOUNT_REQUESTED, {**request, "role": "parent"})
     keys = ("account_id", "email", "name", "phone", "language")
     events.publish(db, FAMILY_SAVED, {key: getattr(family, key) for key in keys})
+    leaving.sync(db, family)
 
 
 def _save(db: Session, family: Family, body: FamilyData) -> FamilyView:

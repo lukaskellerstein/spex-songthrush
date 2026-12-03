@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from songthrush.common import auth, clock, events
 from songthrush.common.db import get_db
 from songthrush.common.fields import MESSAGE_REQUESTED, Clock, Email, Name, Phone
-from songthrush.school import calendar, families, planning, timetable
+from songthrush.school import calendar, families, leaving, planning, timetable
 from songthrush.school.models import (
     Application,
     Building,
@@ -281,6 +281,9 @@ def apply(body: ApplicationData, db: Session = Depends(get_db)) -> None:
                     status="waiting",
                 )
             )
+        family = db.get(Family, student.family_id)
+        assert family is not None
+        leaving.sync(db, family)
         db.commit()
     except IntegrityError as error:  # the same email at the same moment
         raise HTTPException(409, "try_again") from error
@@ -593,6 +596,7 @@ def accept(
     _, family = _student(db, row)
     if family.left_on is not None:  # a family that comes back
         family.left_on = None
+        leaving.sync(db, family)
     db.commit()
     return Response(status_code=204)
 

@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, FastAPI, Response
 from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
-from songthrush.common import auth
+from songthrush.common import auth, peers
 from songthrush.common.config import Settings
 from songthrush.common.db import session_factory
 from songthrush.common.events import Bus, Handler
@@ -64,6 +64,7 @@ def create_app(
     app.state.settings = settings
     app.state.sessions = sessions
     app.state.service = service
+    app.state.fetch = peers.fetch
     app.state.subscriptions = handlers
     app.state.jobs = list(jobs)
 

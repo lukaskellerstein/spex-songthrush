@@ -88,6 +88,8 @@ class Family(Base):
     phone: Mapped[str] = mapped_column(String(50))
     language: Mapped[str] = mapped_column(String(2))  # cs, en
     left_on: Mapped[date | None] = mapped_column(Date)
+    # It left and its courses ended: no sign-in and no messages; see leaving.py.
+    stopped: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class Student(Base):

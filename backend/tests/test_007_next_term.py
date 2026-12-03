@@ -103,6 +103,8 @@ def test_a2_a_confirmed_place_has_the_same_time_and_teacher_in_the_next_term(ter
 def test_a3_after_the_date_an_unconfirmed_place_is_free_for_the_first_waiting(term):
     term.solo()
     term.planned([term.ben], start="17:00")
+    # They apply in the year of the test: older applications would be deleted.
+    term.now_is("2031-01-06T10:00")
     public = term.world.client("school")
     for child in ("Eva", "Ota"):
         data = {
@@ -117,7 +119,6 @@ def test_a3_after_the_date_an_unconfirmed_place_is_free_for_the_first_waiting(te
             "notice_seen": True,
         }
         assert public.post("/api/school/apply", json=data).status_code == 202
-    term.now_is("2031-01-06T10:00")
     assert term.open().status_code == 200
     novak = term.sign_in_parent("novak@example.com")
     places = term.places(novak)

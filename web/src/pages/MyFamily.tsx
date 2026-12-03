@@ -1,4 +1,4 @@
-import { Checkbox, Stack, Text } from '@mantine/core'
+import { Anchor, Checkbox, Stack, Text } from '@mantine/core'
 import { api } from '../api'
 import { useLanguage, useT } from '../i18n'
 import { useData } from '../useData'
@@ -35,6 +35,10 @@ export function MyFamily() {
               />
             </Stack>
           ))}
+          <Anchor href="/api/school/my/download" download>
+            {t('families.download')}
+          </Anchor>
+          <Text size="sm">{t('families.downloadHelp')}</Text>
         </>
       )}
     </Page>

@@ -31,6 +31,11 @@ MONTH_CLOSED = "songthrush.school.month_closed"
 RENT_CZK = 900  # for each term
 DEPOSIT_CZK = 2000  # once for a rental
 
+# A family that left stops, or comes back: {account_id, stopped}.
+FAMILY_ACCESS = "songthrush.school.family_access"
+# A family's data is to be deleted in every service: {family_id, account_id}.
+FAMILY_DELETED = "songthrush.school.family_deleted"
+
 # Events about accounts, between school and identity.
 ACCOUNT_REQUESTED = "songthrush.school.account_requested"  # {account_id, email, name, role}
 ACCOUNT_SAVED = "songthrush.identity.account_saved"  # {id, email, name, role, active}

@@ -1,11 +1,19 @@
 from fastapi import FastAPI
 
-from songthrush.billing import deposits, invoices, invoicing, pay, payments, payments_api
+from songthrush.billing import (
+    deposits,
+    invoices,
+    invoicing,
+    pay,
+    payments,
+    payments_api,
+    personal,
+)
 from songthrush.billing.api import router
 from songthrush.billing.cards import FakeCardProvider
 from songthrush.common.app import create_app
 from songthrush.common.config import Settings
-from songthrush.common.fields import BILLING_FACTS, MONTH_CLOSED
+from songthrush.common.fields import BILLING_FACTS, FAMILY_DELETED, MONTH_CLOSED
 
 
 def build(settings: Settings) -> FastAPI:
@@ -19,10 +27,15 @@ def build(settings: Settings) -> FastAPI:
             payments_api.router,
             deposits.router,
             pay.router,
+            personal.router,
             cards.router,
         ],
-        subscriptions={BILLING_FACTS: invoicing.on_facts, MONTH_CLOSED: pay.on_month_closed},
-        jobs=[payments.remind, payments.tell_debts],
+        subscriptions={
+            BILLING_FACTS: invoicing.on_facts,
+            MONTH_CLOSED: pay.on_month_closed,
+            FAMILY_DELETED: personal.on_family_deleted,
+        },
+        jobs=[payments.remind, payments.tell_debts, personal.drop_old_invoices],
     )
     app.state.cards = cards
     return app

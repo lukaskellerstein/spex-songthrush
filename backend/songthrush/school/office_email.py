@@ -5,13 +5,13 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, StringConstraints, model_validator
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from songthrush.common import auth, events
 from songthrush.common.db import get_db
 from songthrush.common.fields import MESSAGE_REQUESTED
-from songthrush.school import planning
+from songthrush.school import leaving, planning
 from songthrush.school.models import (
     Family,
     GroupCourse,
@@ -79,14 +79,13 @@ def _students_of(db: Session, mail: OfficeEmail) -> set[int]:
 
 @router.post("/office-emails", status_code=202)
 def send(mail: OfficeEmail, db: Session = Depends(get_db)) -> Addressed:
-    query = select(Family.account_id).where(
-        or_(Family.left_on.is_(None), Family.left_on > planning.today())
-    )
+    query = select(Family)
     if mail.audience != "school":
         students = _students_of(db, mail)
         families = select(Student.family_id).where(Student.id.in_(students))
         query = query.where(Family.id.in_(families))
-    accounts = list(db.scalars(query))  # one row for each family
+    # One row for each family. One that left is written to until its last course ends.
+    accounts = [f.account_id for f in db.scalars(query) if not leaving.ended(db, f)]
     for account_id in accounts:
         data = {"subject": mail.subject, "body": mail.body}
         events.publish(

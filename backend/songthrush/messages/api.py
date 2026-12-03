@@ -1,5 +1,7 @@
 """A parent's choices, and the log of sent messages for the office."""
 
+from typing import Any
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -7,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from songthrush.common import auth
 from songthrush.common.db import get_db
-from songthrush.messages.models import SentMessage, TurnedOff
+from songthrush.messages.models import Contact, SentMessage, TurnedOff
 from songthrush.messages.templates import KINDS
 
 router = APIRouter(prefix="/api/messages")
@@ -46,6 +48,23 @@ def my_choices(
     principal: auth.Principal = Depends(auth.require("parent")), db: Session = Depends(get_db)
 ) -> list[Choice]:
     return _choices(db, principal.id)
+
+
+@router.get("/my/data")
+def my_data(
+    principal: auth.Principal = Depends(auth.require("parent")), db: Session = Depends(get_db)
+) -> dict[str, Any]:
+    contact = db.get(Contact, principal.id)
+    keys = ("email", "name", "phone", "language")
+    query = select(SentMessage).where(SentMessage.account_id == principal.id)
+    return {
+        "contact": {key: getattr(contact, key) for key in keys} if contact else None,
+        "choices": [c.model_dump() for c in _choices(db, principal.id)],
+        "sent": [
+            Sent.model_validate(row, from_attributes=True).model_dump()
+            for row in db.scalars(query.order_by(SentMessage.sent_at))
+        ],
+    }
 
 
 @router.put("/my/choices/{kind}")

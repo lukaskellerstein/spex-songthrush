@@ -25,6 +25,14 @@ class TurnedOff(Base):
     kind: Mapped[str] = mapped_column(String(40), primary_key=True)
 
 
+class Stopped(Base):
+    """A family that left and whose courses ended: nothing is sent to it."""
+
+    __tablename__ = "stopped"
+
+    account_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+
+
 class SentMessage(Base):
     """The log. It keeps no body: a sign-in link must not be readable here."""
 
