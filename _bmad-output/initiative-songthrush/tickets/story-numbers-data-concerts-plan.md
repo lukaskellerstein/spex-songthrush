@@ -3,7 +3,7 @@ title: 'The director sees the numbers, families control their data, and concerts
 type: feature
 ticket: '8'
 created: '2026-12-03'
-status: built
+status: done
 baseline_revision: 'd8a040191a3dbe14785f7ce79b687f3f0df13fac'
 route: 'full'
 route_source: 'auto'
