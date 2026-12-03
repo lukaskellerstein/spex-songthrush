@@ -10,7 +10,7 @@ from songthrush_common.consumer import Subscription
 from songthrush_common.events import Envelope
 
 from . import invoicing, privacy
-from .models import Enrolment, Family, Teacher
+from .models import Enrolment, Family, Teacher, Term
 
 
 def _newer(session: Session, model, key: uuid.UUID, column: str, version: int):
@@ -69,6 +69,19 @@ def enrolment_changed(session: Session, envelope: Envelope) -> None:
     # Missing in events sent before these fields existed.
     for name in ("year_name", "term_number", "course_name_cs", "course_name_en"):
         setattr(enrolment, name, data.get(name))
+    end = data.get("end_date")  # only when set
+    enrolment.end_date = date.fromisoformat(end) if end else None
+
+
+def term_changed(session: Session, envelope: Envelope) -> None:
+    data = envelope.data
+    term = _newer(session, Term, uuid.UUID(data["term_id"]), "term_id", int(data["version"]))
+    if term is None:
+        return
+    term.year_name = data["year_name"]
+    term.number = data["number"]
+    term.starts_on = date.fromisoformat(data["start"])
+    term.ends_on = date.fromisoformat(data["end"])
 
 
 def refund_due(session: Session, envelope: Envelope) -> None:
@@ -96,5 +109,6 @@ SUBSCRIPTIONS = [
     Subscription("school.family_changed", family_changed),
     Subscription("school.family_erased", family_erased),
     Subscription("school.enrolment_changed", enrolment_changed),
+    Subscription("school.term_changed", term_changed),
     Subscription("school.refund_due", refund_due),
 ]

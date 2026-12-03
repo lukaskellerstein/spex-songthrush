@@ -24,6 +24,8 @@ def test_only_the_listed_kinds_can_be_switched_off():
         ("email", "lesson_cancellation"),
         ("email", "makeup_booking"),
         ("email", "announcement"),
+        ("email", "trial_invitation"),
+        ("email", "lesson_moved"),
         ("sms", "lesson_cancellation"),
     }
     assert all(rules.wanted(*key, set()) for key in everything)

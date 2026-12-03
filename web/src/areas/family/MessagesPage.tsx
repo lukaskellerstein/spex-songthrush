@@ -8,7 +8,14 @@ import { useSubmit } from "../../components/useSubmit";
 import { useI18n } from "../../i18n";
 import { Check } from "../joining/fields";
 
-const EMAILS = ["place_offer", "lesson_cancellation", "makeup_booking", "announcement"] as const;
+const EMAILS = [
+  "trial_invitation",
+  "place_offer",
+  "lesson_cancellation",
+  "lesson_moved",
+  "makeup_booking",
+  "announcement",
+] as const;
 
 export function MessagesPage() {
   const { t } = useI18n();

@@ -16,6 +16,8 @@ ALL_ON = {
         "lesson_cancellation": True,
         "makeup_booking": True,
         "announcement": True,
+        "trial_invitation": True,
+        "lesson_moved": True,
     },
     "sms": {"lesson_cancellation": True},
 }

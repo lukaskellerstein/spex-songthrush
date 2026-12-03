@@ -21,7 +21,7 @@ export function TextField({
   label: string;
   value: string;
   onChange: (value: string) => void;
-  type?: "text" | "email" | "tel" | "date" | "time" | "number" | "search";
+  type?: "text" | "email" | "tel" | "date" | "time" | "number" | "search" | "password";
   required?: boolean;
   autoComplete?: string;
   maxLength?: number;

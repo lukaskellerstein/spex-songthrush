@@ -69,6 +69,7 @@ def test_accepting_makes_every_lesson_of_the_term(town):
             "lessons_total": 20,
             "lessons_billable": 20,
             "status": "active",
+            "instrument": "violin",
             "version": 1,
         }
     ]
@@ -540,10 +541,23 @@ def test_a_family_that_left_keeps_only_what_happened(town):
     assert town.events("school.enrolment_changed")[-1]["status"] == "ended"
     assert town.family_lessons(who["family"])["entitlements"] == []
     refused(town.book(who, second["id"], offered), 409, "family_left")
-    # The cancelled lesson's money is still due.
+    # The cancelled lesson is dated after the day of leaving: it is not billed, and
+    # gives no money back (A37).
     at("2027-02-01")
     job(town, "refunds-due")
-    assert [e["lesson_id"] for e in town.events("school.refund_due")] == [second["id"]]
+    assert town.events("school.refund_due") == []
+
+
+def test_a_family_that_left_still_gets_back_for_a_lesson_before_that(town):
+    town.prices()
+    who = town.enrol()
+    first = town.lessons()[0]
+    created(town.cancel(first), 200)
+    at("2026-09-08")
+    created(town.post(f"/families/{who['family']}/left"), 200)
+    at("2027-02-01")
+    job(town, "refunds-due")
+    assert [e["lesson_id"] for e in town.events("school.refund_due")] == [first["id"]]
 
 
 # --- closing a month ---------------------------------------------------------------------

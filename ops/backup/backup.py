@@ -54,8 +54,12 @@ STATUS = ".status.json"
 LOCK = ".lock"
 LEDGER = "erased-families.txt"
 # There from the first swap of a restore until the restore is complete: scripts/restore.sh
-# starts no service while it is. Holds the name of the backup saved before the first try.
+# starts no service while it is, and no backup but one before a restore is made. Holds the
+# name of the backup saved before the first try.
 UNFINISHED = ".unfinished-restore"
+# The services cannot see the file: for as long, the databases carry this comment, and a
+# service neither starts on one nor reports healthy (libs/common, `UNFINISHED_RESTORE`).
+MARK = "songthrush:unfinished-restore"
 PARTIAL = ".partial"
 BEFORE_RESTORE = "before-restore"
 NAME = re.compile(r"^(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})(-\d+)?(-before-restore)?$")
@@ -312,6 +316,11 @@ def record_erased(config: Config) -> list[str]:
 
 # --- making a backup ---------------------------------------------------------------------
 
+_NOT_FINISHED = (
+    "a restore did not finish: no backup is made and none removed; "
+    "run scripts/restore.sh again"
+)
+
 
 def _new_name(config: Config, now: datetime, kind: str) -> str:
     stamp = now.astimezone(PRAGUE).strftime("%Y-%m-%d_%H-%M-%S")
@@ -430,6 +439,10 @@ def make_backup(config: Config, kind: str = "manual", now: datetime | None = Non
     """
     with locked(config):
         now = now or datetime.now(UTC)
+        # A backup of half-restored databases would look like any other, and old good
+        # ones would age out behind it.
+        if kind != BEFORE_RESTORE and (config.directory / UNFINISHED).exists():
+            raise BackupError(_NOT_FINISHED)
         _remove_partials(config)
         try:
             for problem in record_erased(config):
@@ -481,6 +494,8 @@ def health(config: Config, now: datetime) -> tuple[bool, str]:
             file.write(b"x")
     except OSError as error:
         return False, f"the backup directory cannot be written: {error}"
+    if (config.directory / UNFINISHED).exists():
+        return False, _NOT_FINISHED
     status = _status(config)
     if status is not None and not status.get("ok"):
         return False, f"the last backup failed: {status.get('message')}"
@@ -603,6 +618,32 @@ def _swap_back(config: Config, key: str) -> None:
     _rename(config, key, [(name, f"{name}_restore"), (f"{name}_old", name)])
 
 
+def _mark_databases(config: Config, unfinished: bool) -> None:
+    """Put the mark on every live database and every one loaded beside it, or take it off.
+    A comment stays with its database through a rename."""
+    value = f"'{MARK}'" if unfinished else "NULL"
+    for key in DATABASES:
+        name = database_name(config, key)
+        for database in (name, f"{name}_restore"):
+            if _exists(config, key, database):
+                sql(config, key, f"COMMENT ON DATABASE {_quoted(database)} IS {value}", "postgres")
+
+
+def _forget_unfinished(config: Config) -> None:
+    """The marks first: while the file is there the restore counts as unfinished."""
+    _mark_databases(config, False)
+    (config.directory / UNFINISHED).unlink(missing_ok=True)
+
+
+def _undone(config: Config) -> None:
+    """A first try that changed nothing leaves no trace; if even that fails, it stays
+    recorded as unfinished."""
+    try:
+        _forget_unfinished(config)
+    except (BackupError, OSError) as error:
+        log.error("the unfinished restore stays recorded: %s", error)
+
+
 def restore_databases(config: Config, name: str, saved: str = "") -> None:
     """All four databases become those of the backup, or none does.
 
@@ -629,8 +670,11 @@ def restore_databases(config: Config, name: str, saved: str = "") -> None:
                 _load(config, key, config.directory / name / f"{key}.dump")
             if not unfinished:
                 _write(marker, f"{saved}\n")
+            _mark_databases(config, True)
         except (BackupError, OSError) as error:
             _discard_loaded(config)
+            if not unfinished:
+                _undone(config)
             raise NothingChanged(str(error)) from None
         swapped = []
         try:
@@ -652,7 +696,7 @@ def restore_databases(config: Config, name: str, saved: str = "") -> None:
                 ) from None
             _discard_loaded(config)
             if not unfinished:
-                marker.unlink()
+                _undone(config)
             raise NothingChanged(str(error)) from None
         for key in DATABASES:
             try:
@@ -720,7 +764,7 @@ def main(argv: list[str] | None = None, config: Config | None = None) -> int:
             restore_databases(config, args.name, args.saved)
         elif args.command == "restore-finished":
             with locked(config):
-                (config.directory / UNFINISHED).unlink(missing_ok=True)
+                _forget_unfinished(config)
     except Mixed as error:
         log.error("RESTORE FAILED HALF WAY: %s", error)
         return 4

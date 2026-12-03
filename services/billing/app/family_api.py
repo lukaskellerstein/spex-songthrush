@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Request
 
 from songthrush_common.auth import Principal, require
 from songthrush_common.db import SessionDep
+from songthrush_common.errors import ApiError
 
 from . import card, instruments, invoicing
 
@@ -30,11 +31,15 @@ def rentals(parent: Parent, session: SessionDep):
 
 
 @router.get("/invoices/{invoice_id}")
-def invoice(invoice_id: uuid.UUID, parent: Parent, session: SessionDep):
-    return invoicing.document(session, invoicing.own(session, invoice_id, parent.family_id))
+def invoice(invoice_id: uuid.UUID, parent: Parent, request: Request, session: SessionDep):
+    own = invoicing.own(session, invoice_id, parent.family_id)
+    return {**invoicing.document(session, own), "card": request.app.state.card is not None}
 
 
 @router.post("/invoices/{invoice_id}/pay")
 def pay(invoice_id: uuid.UUID, parent: Parent, request: Request, session: SessionDep):
+    if request.app.state.card is None:
+        invoicing.own(session, invoice_id, parent.family_id)
+        raise ApiError(409, "card_unavailable", "Card payments are not offered")
     payment = card.start(session, invoice_id, parent.family_id)
     return {"url": request.app.state.card.checkout_url(payment.id)}

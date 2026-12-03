@@ -38,8 +38,9 @@ OptionalBody = Annotated[
 
 
 class Target(BaseModel):
-    to: Literal["school", "teacher", "course"]
+    to: Literal["school", "teacher", "course", "instrument"]
     target_id: uuid.UUID | None = None
+    instrument: Annotated[str, StringConstraints(max_length=50, pattern=_NO_NUL)] | None = None
 
 
 class Bulk(Target):
@@ -72,7 +73,7 @@ def _current(session: Session) -> tuple[list[Enrolment], dict[uuid.UUID, Contact
 def _recipients(session: Session, target: Target) -> tuple[list[Contact], int]:
     """Who gets it, and how many of those aimed at switched announcements off."""
     current, contacts = _current(session)
-    aimed = rules.targeted(current, target.to, target.target_id)
+    aimed = rules.targeted(current, target.to, target.target_id, target.instrument)
     off = choices.families_without(session, "email", "announcement")
     wanting = [contacts[family_id] for family_id in aimed if family_id not in off]
     return wanting, len(aimed) - len(wanting)
@@ -80,7 +81,7 @@ def _recipients(session: Session, target: Target) -> tuple[list[Contact], int]:
 
 @router.get("/bulk/targets", dependencies=[Office])
 def targets(session: SessionDep):
-    """The teachers and courses that have current students."""
+    """The teachers, courses and instruments that have current students."""
     current, _ = _current(session)
     teachers = session.scalars(
         select(Teacher).where(Teacher.id.in_({e.teacher_id for e in current}))
@@ -94,6 +95,8 @@ def targets(session: SessionDep):
     return {
         "teachers": listed((t.id, t.name) for t in teachers),
         "courses": listed(courses.items()),
+        # Codes; the screen has the words.
+        "instruments": sorted({e.instrument for e in current if e.instrument}),
     }
 
 
@@ -131,7 +134,8 @@ def send_bulk(body: Bulk, request: Request, session: SessionDep, principal: Prin
         BulkEmail(
             id=body.id,
             target=body.to,
-            target_id=None if body.to == "school" else body.target_id,
+            target_id=body.target_id if body.to in ("teacher", "course") else None,
+            instrument=body.instrument if body.to == "instrument" else None,
             subject_cs=body.subject_cs,
             body_cs=body.body_cs,
             subject_en=body.subject_en or None,
@@ -216,6 +220,8 @@ class EmailChoices(BaseModel):
     lesson_cancellation: StrictBool
     makeup_booking: StrictBool
     announcement: StrictBool
+    trial_invitation: StrictBool
+    lesson_moved: StrictBool
 
 
 class SmsChoices(BaseModel):

@@ -83,6 +83,18 @@ export function Document({ invoice, language }: { invoice: InvoiceDocument; lang
       <h1>{t("invoice.title", { number: invoice.number })}</h1>
       <p>
         <strong>{invoice.account_name}</strong>
+        {invoice.school_address && (
+          <>
+            <br />
+            {invoice.school_address}
+          </>
+        )}
+        {invoice.school_company_id && (
+          <>
+            <br />
+            {t("invoice.companyId", { id: invoice.school_company_id })}
+          </>
+        )}
       </p>
       <p>
         {t("invoice.to")}: {invoice.family_name}
@@ -103,15 +115,20 @@ export function Document({ invoice, language }: { invoice: InvoiceDocument; lang
         {partly && ` — ${t("invoice.outstanding", { amount: formatMoney(invoice.outstanding, language) })}`}
         {over && ` — ${t("invoice.overpaid", { amount: formatMoney(over, language) })}`}
       </p>
-      <h2>{t("invoice.payment")}</h2>
-      <dl>
-        {payment.map(([key, value]) => (
-          <div key={key}>
-            <dt>{t(key)}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
+      {/* Money back may cover it all: then there is nothing to say how to pay. */}
+      {invoice.total !== 0 && (
+        <>
+          <h2>{t("invoice.payment")}</h2>
+          <dl>
+            {payment.map(([key, value]) => (
+              <div key={key}>
+                <dt>{t(key)}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
     </article>
   );
 }

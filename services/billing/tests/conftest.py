@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.handlers import SUBSCRIPTIONS
-from app.jobs import JOBS
+from app.jobs import jobs
 from app.main import build_app
 from app.models import RentalPrices
 from songthrush_common import clock, testing
@@ -69,7 +69,8 @@ class Office:
         self.versions: dict[str, int] = {}
         self.enrolments: dict[str, dict] = {}
         self.sent: list[tuple[str, bytes, dict]] = []
-        app.state.card.send = self.send_callback
+        if app.state.card is not None:
+            app.state.card.send = self.send_callback
 
     def send_callback(self, url: str, body: bytes, headers: dict) -> int:
         """The fake provider's callback, delivered to the app itself."""
@@ -298,8 +299,9 @@ class Office:
     def events(self, event_type: str) -> list[dict]:
         return [e.data for e in testing.published(self.db, event_type)]
 
-    def job(self) -> None:
-        assert run_job(self.db, next(job for job in JOBS if job.name == "unpaid"))
+    def job(self, name: str = "unpaid") -> None:
+        settings = self.app.state.settings
+        assert run_job(self.db, next(job for job in jobs(settings) if job.name == name))
 
 
 def statement(*rows: str) -> bytes:

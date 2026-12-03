@@ -9,7 +9,7 @@ from datetime import date, datetime
 
 from sqlalchemy.orm import Session
 
-from songthrush_common import erasure
+from songthrush_common import clock, erasure
 from songthrush_common.consumer import Subscription
 from songthrush_common.events import Envelope
 
@@ -72,6 +72,7 @@ def enrolment_changed(session: Session, envelope: Envelope) -> None:
     enrolment.course_name_cs = data.get("course_name_cs") or data["course_name"]
     enrolment.term_end = date.fromisoformat(data["term_end"])
     enrolment.status = data["status"]
+    enrolment.instrument = data.get("instrument")  # individual lessons only
 
 
 def account_changed(session: Session, envelope: Envelope) -> None:
@@ -115,8 +116,16 @@ def _email(
     )
 
 
-def _sms(session: Session, envelope: Envelope, contact: Contact, kind: str, body: str) -> None:
-    """Queue a text message, unless there is no number or it switched this kind off."""
+def _sms(
+    session: Session,
+    envelope: Envelope,
+    contact: Contact,
+    kind: str,
+    body: str,
+    expires_at: datetime,
+) -> None:
+    """Queue a text message, unless there is no number or it switched this kind off.
+    Unsent at `expires_at`, it is given up."""
     number = " ".join(contact.phone.split())
     if not number:
         return
@@ -133,6 +142,7 @@ def _sms(session: Session, envelope: Envelope, contact: Contact, kind: str, body
         subject="",
         body=body,
         created_at=envelope.occurred_at,
+        expires_at=expires_at,
     )
 
 
@@ -233,14 +243,15 @@ def subscriptions(
                 url=f"{base}/family/lessons",
             )
             _email(session, envelope, contact, "lesson_cancellation", text)
-            if data["same_day"]:
+            # A text about a lesson that has started tells nobody anything.
+            if data["same_day"] and clock.now() < starts_at:
                 body = rules.cancellation_sms(
                     contact.language,
                     pupils=pupils,
                     teacher_name=data["teacher_name"],
                     starts_at=starts_at,
                 )
-                _sms(session, envelope, contact, "lesson_cancellation", body)
+                _sms(session, envelope, contact, "lesson_cancellation", body, starts_at)
 
     def lesson_moved(session: Session, envelope: Envelope) -> None:
         data = envelope.data
@@ -344,6 +355,9 @@ def subscriptions(
             account_name=data.get("account_name"),
             account_number=data.get("account_number"),
             url=f"{base}/family/invoices/{data['invoice_id']}",
+            cards=data.get("card", True),
+            school_address=data.get("school_address") or "",
+            school_company_id=data.get("school_company_id") or "",
         )
         _email(session, envelope, contact, "invoice", text)
 
@@ -363,6 +377,7 @@ def subscriptions(
             account_name=data.get("account_name"),
             account_number=data.get("account_number"),
             url=f"{base}/family/invoices/{data['invoice_id']}",
+            cards=data.get("card", True),
         )
         _email(session, envelope, contact, "reminder", text)
 

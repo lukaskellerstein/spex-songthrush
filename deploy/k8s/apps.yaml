@@ -147,7 +147,14 @@ spec:
               valueFrom: { configMapKeyRef: { name: songthrush, key: SCHOOL_ACCOUNT_NAME } }
             - name: SCHOOL_ACCOUNT_NUMBER
               valueFrom: { configMapKeyRef: { name: songthrush, key: SCHOOL_ACCOUNT_NUMBER } }
-            - { name: CARD_PROVIDER, value: fake }
+            - name: SCHOOL_ADDRESS
+              valueFrom: { configMapKeyRef: { name: songthrush, key: SCHOOL_ADDRESS } }
+            - name: SCHOOL_COMPANY_ID
+              valueFrom: { configMapKeyRef: { name: songthrush, key: SCHOOL_COMPANY_ID } }
+            - name: BANK_WORDS_KEEP_DAYS
+              valueFrom: { configMapKeyRef: { name: songthrush, key: BANK_WORDS_KEEP_DAYS } }
+            - name: CARD_PROVIDER
+              valueFrom: { configMapKeyRef: { name: songthrush, key: CARD_PROVIDER } }
             - name: CARD_CALLBACK_SECRET
               valueFrom: { secretKeyRef: { name: songthrush, key: CARD_CALLBACK_SECRET } }
             - { name: CARD_CALLBACK_URL, value: "http://127.0.0.1:8000/card/callback" }

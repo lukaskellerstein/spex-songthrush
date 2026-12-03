@@ -161,6 +161,21 @@ function RentalCard({ rental, onChanged }: { rental: Rental; onChanged: () => Pr
           <button disabled={submit.busy}>{t("instruments.depositRepay")}</button>
         </form>
       )}
+      {rental.deletable && (
+        <div className="actions">
+          <button
+            type="button"
+            className="secondary"
+            disabled={submit.busy}
+            onClick={() => {
+              if (window.confirm(t("instruments.deleteConfirm", { name: title })))
+                submit.act(() => billing.deleteRental(rental.id));
+            }}
+          >
+            {t("instruments.delete")}
+          </button>
+        </div>
+      )}
       <ErrorMessage error={submit.error} />
     </section>
   );

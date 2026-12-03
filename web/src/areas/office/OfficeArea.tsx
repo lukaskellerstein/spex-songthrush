@@ -4,6 +4,7 @@ import { useSession } from "../../auth/session";
 import { Layout, type NavItem } from "../../components/Layout";
 import { Welcome } from "../../components/Welcome";
 import { AccountsPage } from "../accounts/AccountsPage";
+import { PasswordPage } from "../accounts/PasswordPage";
 import { BankPage } from "../billing/BankPage";
 import { InstrumentsPage } from "../billing/InstrumentsPage";
 import { InvoicesPage, OfficeInvoicePage } from "../billing/InvoicesPage";
@@ -57,6 +58,7 @@ export function OfficeArea() {
     { to: "/office/courses", label: "nav.courses" },
     { to: "/office/teachers", label: "nav.teachers" },
     { to: "/office/accounts", label: "nav.accounts" },
+    { to: "/office/password", label: "nav.password" },
   ];
   // The director may do everything the office may, and needs the way back.
   if (user?.role === "director") nav.push({ to: "/director", label: "nav.director" });
@@ -89,6 +91,7 @@ export function OfficeArea() {
         <Route path="courses" element={<CoursesPage />} />
         <Route path="teachers" element={<TeachersPage />} />
         <Route path="accounts" element={<AccountsPage />} />
+        <Route path="password" element={<PasswordPage />} />
         <Route path="*" element={<Welcome title="office.title" />} />
       </Routes>
     </Layout>

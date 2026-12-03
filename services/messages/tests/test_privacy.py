@@ -63,6 +63,8 @@ def two_families(world) -> tuple[str, str]:
                         "lesson_cancellation": True,
                         "makeup_booking": True,
                         "announcement": True,
+                        "trial_invitation": True,
+                        "lesson_moved": True,
                     },
                     "sms": {"lesson_cancellation": True},
                 },
@@ -182,8 +184,8 @@ def test_erasure_again_and_late_events_bring_nothing_back(world):
     ):
         data = {"old_starts_at": "", "new_starts_at": "", **data}
         world.event(event_type, data)
-    off = {"email": {"place_offer": True, "lesson_cancellation": True,
-                     "makeup_booking": True, "announcement": True},
+    off = {"email": {"trial_invitation": True, "place_offer": True, "lesson_cancellation": True,
+                     "lesson_moved": True, "makeup_booking": True, "announcement": True},
            "sms": {"lesson_cancellation": True}}
     assert world.parent(one, "PUT", "/family/preferences", json=off).status_code == 404
     with world.db.session() as session:

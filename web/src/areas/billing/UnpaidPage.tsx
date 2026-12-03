@@ -6,15 +6,18 @@ import { ErrorMessage } from "../../components/ErrorMessage";
 import { formatDate, formatMoney } from "../../components/format";
 import { useLoad } from "../../components/useLoad";
 import { useI18n } from "../../i18n";
+import { HoldBanner } from "./HoldBanner";
 
 export function UnpaidPage() {
   const { t, language } = useI18n();
   const { data, error } = useLoad(billing.unpaid);
+  const hold = useLoad(billing.hold);
   return (
     <>
       <h1>{t("unpaid.title")}</h1>
       <p>{t("unpaid.hint")}</p>
-      <ErrorMessage error={error} />
+      <HoldBanner hold={hold.data} onCleared={hold.reload} />
+      <ErrorMessage error={error ?? hold.error} />
       {data === null && !error && <p>{t("app.loading")}</p>}
       {data?.length === 0 && <p className="muted">{t("unpaid.empty")}</p>}
       {data?.map((family) => (

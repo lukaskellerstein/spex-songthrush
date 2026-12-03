@@ -27,6 +27,8 @@ class Term(Base):
     number: Mapped[int]  # 1 | 2
     starts_on: Mapped[date]
     ends_on: Mapped[date]
+    event_version: Mapped[int] = mapped_column(default=0)  # of school.term_changed
+    published: Mapped[dict | None] = mapped_column(JSONB)  # the last such event
 
 
 class SchoolBreak(Base):

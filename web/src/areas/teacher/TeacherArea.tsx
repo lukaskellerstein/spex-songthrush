@@ -2,6 +2,7 @@ import { Route, Routes } from "react-router";
 
 import { Layout } from "../../components/Layout";
 import { Welcome } from "../../components/Welcome";
+import { PasswordPage } from "../accounts/PasswordPage";
 import { ProgramPage } from "../concerts/ProgramPage";
 import { MakeupTimesPage } from "../lessons/MakeupTimesPage";
 import { StudentsPage } from "../lessons/StudentsPage";
@@ -18,6 +19,7 @@ export function TeacherArea() {
         { to: "/teacher/concerts", label: "nav.concerts" },
         { to: "/teacher/times", label: "nav.makeupTimes" },
         { to: "/teacher/availability", label: "nav.availability" },
+        { to: "/teacher/password", label: "nav.password" },
       ]}
     >
       <Routes>
@@ -26,6 +28,7 @@ export function TeacherArea() {
         <Route path="concerts" element={<ProgramPage role="teacher" />} />
         <Route path="times" element={<MakeupTimesPage />} />
         <Route path="availability" element={<MyAvailabilityPage />} />
+        <Route path="password" element={<PasswordPage />} />
         <Route path="*" element={<Welcome title="teacher.title" />} />
       </Routes>
     </Layout>

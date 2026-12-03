@@ -36,7 +36,9 @@ that talks to a cluster were **not**. Treat them as untested.
    commit the real values.
 3. **Addresses**, in the ConfigMap in the same file: `PUBLIC_URL` (the address people
    open), `TRUSTED_PROXIES` (the network of your ingress, so that the real address of a
-   visitor is seen; leave `127.0.0.1/32` if unsure), the school's bank account.
+   visitor is seen; leave `127.0.0.1/32` if unsure), the school's bank account, address and
+   company number, and `CARD_PROVIDER` (`none` until a real provider exists). See the main
+   README, "Before real use".
 4. **Cluster name.** The gateway finds the services as
    `<name>.songthrush.svc.cluster.local` (`UPSTREAM_SUFFIX` in `web.yaml`). Change it if
    your cluster's domain or the namespace differs.
@@ -76,5 +78,8 @@ Restoring is not scripted here. `scripts/restore.sh` shows the order that keeps 
 right: stop the gateway and the services; save the current state; load the four dumps
 (`backup.py restore-databases`); delete the event stream (`python -m app.cli
 delete-stream` in school); erase again the families erased since the backup
-(`erased-list` piped into `erase-listed`); `backup.py restore-finished`; start everything. Rehearse it before you
-depend on it.
+(`erased-list` piped into `erase-listed`); hold reminders and new blocks, because payments
+may be missing (`python -m app.cli hold-reminders` in billing); `backup.py restore-finished`;
+start everything. Until `restore-finished` the databases are marked and the services refuse
+to start, so run the one-off commands in pods of their own. Rehearse it before you depend
+on it.

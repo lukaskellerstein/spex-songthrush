@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute, iter_route_contexts
 from sqlalchemy import text
 
@@ -39,6 +40,29 @@ def check_access_declared(app: FastAPI) -> None:
             )
 
 
+# The comment the backup tool (ops/backup) puts on every database from the first swap of a
+# restore until the restore is complete: the databases may hold a mix of two states.
+UNFINISHED_RESTORE = "songthrush:unfinished-restore"
+
+
+def restore_unfinished(db: Database) -> bool:
+    with db.engine.connect() as connection:
+        comment = connection.scalar(
+            text(
+                "SELECT shobj_description(oid, 'pg_database') FROM pg_database "
+                "WHERE datname = current_database()"
+            )
+        )
+    return comment == UNFINISHED_RESTORE
+
+
+def _refuse_unfinished_restore(db: Database) -> None:
+    if restore_unfinished(db):
+        raise RuntimeError(
+            "a restore of the databases did not finish: run scripts/restore.sh again"
+        )
+
+
 def create_app(
     settings: Settings,
     *,
@@ -59,6 +83,8 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         check_access_declared(app)
+        # Before anything is changed in them.
+        await run_in_threadpool(_refuse_unfinished_restore, db)
         await run_in_threadpool(run_migrations, settings.database_url, settings.migrations_dir)
         worker = EventWorker(db, settings.nats_url, settings.service_name, subscriptions)
         scheduler = Scheduler(db, jobs)
@@ -86,8 +112,8 @@ def create_app(
 
     @app.get("/health", dependencies=[Depends(public)])
     def health():
-        with db.engine.connect() as connection:
-            connection.execute(text("SELECT 1"))
+        if restore_unfinished(db):
+            return JSONResponse({"status": "restore_unfinished"}, status_code=503)
         return {"status": "ok"}
 
     for router in routers:

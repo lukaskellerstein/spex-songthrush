@@ -492,6 +492,12 @@ def move_lesson(
 # --- month close -------------------------------------------------------------------------
 
 
+@router.get("/internal/months/{month}", dependencies=[Depends(require_service)])
+def month_taught(month: str, session: SessionDep):
+    """What closing would answer or refuse with; locks nothing."""
+    return lessons.month_taught(session, month)
+
+
 @router.post("/internal/months/{month}/close", dependencies=[Depends(require_service)])
 def close_month(month: str, session: SessionDep):
     return lessons.close_month(session, month)

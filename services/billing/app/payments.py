@@ -5,6 +5,7 @@ Everything here that writes runs under `lock`, taken before anything is read.
 
 import uuid
 from collections.abc import Collection
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import func, select
@@ -15,7 +16,7 @@ from songthrush_common.db import advisory_xact_lock
 from songthrush_common.errors import ApiError
 
 from . import rules
-from .models import BankRow, Family, FamilyBlock, Invoice, Payment, Reminder
+from .models import BankRow, Family, FamilyBlock, Invoice, MoneyHold, Payment, Reminder
 
 ZERO = Decimal("0.00")
 
@@ -69,7 +70,34 @@ def unpaid_invoices(
     ]
 
 
-# --- the family block --------------------------------------------------------------------
+# --- the hold on reminders and blocks ----------------------------------------------------
+
+
+def held_since(session: Session) -> datetime | None:
+    """While held, no reminder is sent and no family is newly blocked: after a restore
+    the books may lack payments."""
+    return session.scalar(select(MoneyHold.since))
+
+
+def hold(session: Session) -> None:
+    lock(session)
+    row = session.get(MoneyHold, 1)
+    if row is None:
+        row = MoneyHold(id=1)
+        session.add(row)
+    row.since = clock.now()
+    session.flush()
+
+
+def clear_hold(session: Session) -> None:
+    lock(session)
+    row = session.get(MoneyHold, 1)
+    if row is not None:
+        session.delete(row)
+        session.flush()
+
+
+# --- personal words ----------------------------------------------------------------------
 
 
 def blank(row: BankRow) -> None:
@@ -79,9 +107,31 @@ def blank(row: BankRow) -> None:
     row.note = None
 
 
+def forget_bank_words(session: Session, keep_days: int) -> None:
+    """The `forget-bank-words` job: rows that pay nothing and were loaded over
+    `keep_days` ago, and rows that pay an erased family's invoice, lose their words."""
+    lock(session)
+    before = clock.now() - timedelta(days=keep_days)
+    erased = (
+        select(Payment.bank_row_id)
+        .join(Invoice, Invoice.id == Payment.invoice_id)
+        .where(
+            Payment.undone_at.is_(None),
+            Payment.bank_row_id.is_not(None),
+            Invoice.family_id.in_(select(erasure.ErasedFamily.family_id)),
+        )
+    )
+    old = BankRow.state.in_(("unmatched", "aside")) & (BankRow.uploaded_at < before)
+    for row in session.scalars(select(BankRow).where(old | BankRow.id.in_(erased))):
+        blank(row)
+
+
+# --- the family block --------------------------------------------------------------------
+
+
 def refresh_block(session: Session, family_id: uuid.UUID) -> None:
     """Blocked while any invoice of the family is 30 days late; said only on a change.
-    Nothing is said of an erased family."""
+    Nothing is said of an erased family, and none is newly blocked while held."""
     if erasure.erased(session, family_id):
         return
     session.flush()
@@ -90,6 +140,8 @@ def refresh_block(session: Session, family_id: uuid.UUID) -> None:
         rules.late(invoice.due_on, today) for invoice, _ in unpaid_invoices(session, family_id)
     )
     block = session.get(FamilyBlock, family_id)
+    if blocked and (block is None or not block.blocked) and held_since(session) is not None:
+        return
     if block is None:
         if not blocked:
             return
@@ -117,15 +169,17 @@ def record(session: Session, invoice: Invoice, amount: Decimal, **source) -> Non
 # --- the daily job -----------------------------------------------------------------------
 
 
-def unpaid_job(session: Session) -> None:
+def unpaid_job(session: Session, cards: bool = True) -> None:
     """The `unpaid` job (A8): one reminder per invoice, and every block brought up to
-    date."""
+    date. While held it reminds nobody and only lifts blocks. `cards`: whether the
+    reminder may offer card payment."""
     lock(session)
     today = clock.today()
     gone = set(session.scalars(select(erasure.ErasedFamily.family_id)))
     unpaid = [(i, s) for i, s in unpaid_invoices(session) if i.family_id not in gone]
     reminded = set(session.scalars(select(Reminder.invoice_id)))
-    for invoice, sum_ in unpaid:
+    holding = held_since(session) is not None
+    for invoice, sum_ in [] if holding else unpaid:
         if invoice.id in reminded or not rules.reminder_due(invoice.due_on, today):
             continue
         session.add(Reminder(invoice_id=invoice.id, sent_on=today))
@@ -142,6 +196,7 @@ def unpaid_job(session: Session) -> None:
                 "variable_symbol": invoice.variable_symbol,
                 "account_name": invoice.account_name,
                 "account_number": invoice.account_number,
+                "card": cards,
             },
         )
     families = {invoice.family_id for invoice, _ in unpaid if rules.late(invoice.due_on, today)}
@@ -258,6 +313,8 @@ def load_statement(session: Session, raw: bytes) -> dict:
             record(session, invoice, line.amount, source="bank", bank_row_id=row.id)
         result["new"] += 1
         result["paid" if matched else "unmatched"] += 1
+    # The books are up to date again.
+    clear_hold(session)
     return result
 
 
@@ -286,6 +343,8 @@ def assign(session: Session, row_id: uuid.UUID, invoice_id: uuid.UUID) -> BankRo
         raise ApiError(409, "invoice_paid", "The invoice is paid")
     row.state = "assigned"
     record(session, invoice, row.amount, source="bank", bank_row_id=row.id)
+    if erasure.erased(session, invoice.family_id):
+        blank(row)
     return row
 
 

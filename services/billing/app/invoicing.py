@@ -28,6 +28,7 @@ from .models import (
     InvoiceLine,
     Rental,
     RentalPrices,
+    Term,
 )
 
 
@@ -46,40 +47,56 @@ def _year_and_number(enrolments: Sequence[Enrolment]) -> tuple[str | None, int |
     return None, None
 
 
+def _names(year_name: str, number: int) -> tuple[str, str]:
+    return f"{year_name}, {number}. pololetí", f"{year_name}, term {number}"
+
+
 def term_names(enrolments: Sequence[Enrolment]) -> tuple[str, str]:
     """The term's name in Czech and English; of old events, the one name there is."""
     year, number = _year_and_number(enrolments)
     if year is None:
         return enrolments[0].term_name, enrolments[0].term_name
-    return f"{year}, {number}. pololetí", f"{year}, term {number}"
+    return _names(year, number)
+
+
+def _term_row(term_id: uuid.UUID, term: Term | None, enrolments: Sequence[Enrolment]) -> dict:
+    """What school said of the term itself wins over what its enrolments carry."""
+    if term is not None:
+        year_name, number = term.year_name, term.number
+        names = _names(year_name, number)
+        start, end = term.starts_on, term.ends_on
+    else:
+        year_name, number = _year_and_number(enrolments)
+        names = term_names(enrolments)
+        # The newest data wins if the office has changed the dates meanwhile.
+        newest = max(enrolments, key=lambda e: e.version)
+        start, end = newest.term_start, newest.term_end
+    return {
+        "term_id": term_id,
+        "year_name": year_name,
+        "number": number,
+        "name_cs": names[0],
+        "name_en": names[1],
+        "start": start,
+        "end": end,
+        "issue_from": rules.issue_from(start),
+    }
 
 
 def terms(session: Session) -> list[dict]:
-    """The terms billing knows of: those somebody is enrolled in."""
+    """The terms billing knows of: those school has said, and those somebody is
+    enrolled in."""
     found: dict[uuid.UUID, list[Enrolment]] = {}
     for enrolment in session.scalars(
         select(Enrolment).order_by(Enrolment.term_start, Enrolment.term_id, Enrolment.enrolment_id)
     ):
         found.setdefault(enrolment.term_id, []).append(enrolment)
-    result = []
-    for term_id, enrolments in found.items():
-        # The newest data wins if the office has changed the dates meanwhile.
-        newest = max(enrolments, key=lambda e: e.version)
-        name_cs, name_en = term_names(enrolments)
-        year_name, term_number = _year_and_number(enrolments)
-        result.append(
-            {
-                "term_id": term_id,
-                "year_name": year_name,
-                "number": term_number,
-                "name_cs": name_cs,
-                "name_en": name_en,
-                "start": newest.term_start,
-                "end": newest.term_end,
-                "issue_from": rules.issue_from(newest.term_start),
-            }
-        )
-    return result
+    said = {term.term_id: term for term in session.scalars(select(Term))}
+    result = [
+        _term_row(term_id, said.get(term_id), found.get(term_id, []))
+        for term_id in found.keys() | said.keys()
+    ]
+    return sorted(result, key=lambda row: (row["start"], str(row["term_id"])))
 
 
 # --- what to charge ----------------------------------------------------------------------
@@ -275,8 +292,8 @@ def _plan_family(
     rentals: Sequence[RentalDue],
 ) -> Plan | None:
     """`enrolments` are the family's in the term, `invoiced` the lines it already has for
-    the term, `candidates` the active enrolments not on any of them, `rentals` what its
-    instruments still owe for it."""
+    the term, `candidates` the enrolments to charge that are on none of them (see
+    `_chargeable`), `rentals` what its instruments still owe for it."""
     lines = _course_lines(enrolments, invoiced, candidates)
     lines += _rental_lines(session, term_id, rentals)
     if not lines:
@@ -307,6 +324,14 @@ def erased_families(session: Session) -> set[uuid.UUID]:
     return set(session.scalars(select(erasure.ErasedFamily.family_id)))
 
 
+def _chargeable(enrolment: Enrolment) -> bool:
+    """Running, or ended from a date with lessons had before it. Ended without a date
+    (before school sent one) gives nothing."""
+    if enrolment.status == "active":
+        return True
+    return enrolment.end_date is not None and enrolment.lessons_billable > 0
+
+
 def plan_term(session: Session, term_id: uuid.UUID) -> tuple[list[Plan], list[dict]]:
     """The invoices that issuing the term would make now, in family-id order, and the
     families that cannot be invoiced with the reason."""
@@ -315,13 +340,14 @@ def plan_term(session: Session, term_id: uuid.UUID) -> tuple[list[Plan], list[di
         .where(Enrolment.term_id == term_id)
         .order_by(Enrolment.student_name, Enrolment.enrolment_id)
     ).all()
-    if not every:
-        raise ApiError(404, "term_not_found", "Nobody is enrolled in such a term")
+    said = session.get(Term, term_id)
+    if not every and said is None:
+        raise ApiError(404, "term_not_found", "No such term")
     by_family: dict[uuid.UUID, list[Enrolment]] = {}
     for enrolment in every:
         by_family.setdefault(enrolment.family_id, []).append(enrolment)
-    # The newest data wins, as in `terms`.
-    term_start = max(every, key=lambda e: e.version).term_start
+    term = _term_row(term_id, said, every)
+    term_start = term["start"]
     due = rentals_due(session, term_id, term_start)
     invoiced: dict[uuid.UUID, list[InvoiceLine]] = {}
     for line, family_id in session.execute(
@@ -338,9 +364,7 @@ def plan_term(session: Session, term_id: uuid.UUID) -> tuple[list[Plan], list[di
         rentals = due.get(family_id, [])
         lines = invoiced.get(family_id, [])
         done = {line.enrolment_id for line in lines if line.kind == "course"}
-        candidates = [
-            e for e in enrolments if e.status == "active" and e.enrolment_id not in done
-        ]
+        candidates = [e for e in enrolments if _chargeable(e) and e.enrolment_id not in done]
         if not candidates and not rentals:
             continue
         family = session.get(Family, family_id)
@@ -368,8 +392,8 @@ def plan_term(session: Session, term_id: uuid.UUID) -> tuple[list[Plan], list[di
             session,
             family,
             term_id,
-            # A family with only a rental takes the term's name from the others.
-            term_names(enrolments or every),
+            # A family with only a rental takes the term's name from school or the others.
+            (term["name_cs"], term["name_en"]),
             enrolments,
             lines,
             candidates,
@@ -420,7 +444,16 @@ def preview(session: Session, term_id: uuid.UUID) -> dict:
 # --- issuing -----------------------------------------------------------------------------
 
 
-def _publish_issued(session: Session, invoice: Invoice, plan: Plan) -> None:
+def _school_details(invoice: Invoice) -> dict:
+    """Only those that were set on the day of issue."""
+    details = {
+        "school_address": invoice.school_address,
+        "school_company_id": invoice.school_company_id,
+    }
+    return {name: value for name, value in details.items() if value}
+
+
+def _publish_issued(session: Session, invoice: Invoice, plan: Plan, cards: bool) -> None:
     language = plan.family.language
     outbox.publish(
         session,
@@ -435,6 +468,8 @@ def _publish_issued(session: Session, invoice: Invoice, plan: Plan) -> None:
             "term_name": plan.term_names[1 if language == "en" else 0],
             "account_name": invoice.account_name,
             "account_number": invoice.account_number,
+            "card": cards,
+            **_school_details(invoice),
             "lines": [
                 {
                     "kind": line["kind"],
@@ -478,6 +513,8 @@ def issue(session: Session, term_id: uuid.UUID, settings: Settings) -> dict:
             term_name_en=plan.term_names[1],
             account_name=settings.school_account_name,
             account_number=settings.school_account_number,
+            school_address=settings.school_address.strip(),
+            school_company_id=settings.school_company_id.strip(),
         )
         session.add(invoice)
         session.flush()
@@ -490,7 +527,7 @@ def issue(session: Session, term_id: uuid.UUID, settings: Settings) -> dict:
             for credit_id, amount in plan.credits
         )
         session.flush()
-        _publish_issued(session, invoice, plan)
+        _publish_issued(session, invoice, plan, settings.cards_offered)
         issued.append(invoice)
     return {"issued": [summary(invoice, payments.ZERO) for invoice in issued], "skipped": skipped}
 
@@ -563,11 +600,31 @@ def document(session: Session, invoice: Invoice) -> dict:
         "language": language_of(session, invoice.family_id),
         "account_name": invoice.account_name,
         "account_number": invoice.account_number,
+        "school_address": invoice.school_address,
+        "school_company_id": invoice.school_company_id,
         "lines": [line_row(line) for line in lines],
     }
 
 
 # --- money back --------------------------------------------------------------------------
+
+
+def _money_back_amount(session: Session, data: dict) -> int:
+    """One lesson at what was invoiced: the term price // the lessons of the enrolment's
+    course line, whatever the price or the calendar say now. Not invoiced (or an event
+    from before it named the enrolment): the amount school says."""
+    if data.get("enrolment_id"):
+        line = session.scalar(
+            select(InvoiceLine)
+            .where(
+                InvoiceLine.kind == "course",
+                InvoiceLine.enrolment_id == uuid.UUID(data["enrolment_id"]),
+            )
+            .limit(1)
+        )
+        if line is not None and line.term_price is not None and line.lessons_total:
+            return line.term_price // line.lessons_total
+    return int(data["amount"])
 
 
 def add_credit(session: Session, data: dict) -> None:
@@ -586,12 +643,23 @@ def add_credit(session: Session, data: dict) -> None:
             course_name_cs=data.get("course_name_cs") or course_name,
             course_name_en=data.get("course_name_en") or course_name,
             lesson_date=date.fromisoformat(data["lesson_date"]),
-            amount=int(data["amount"]),
+            amount=_money_back_amount(session, data),
             term_id=uuid.UUID(data["term_id"]),
             received_at=clock.now(),
         )
         .on_conflict_do_nothing()
     )
+
+
+def _families_to_invoice(session: Session) -> set[uuid.UUID]:
+    """Those an invoice of some term is still to be made for, or would be but for what
+    is missing."""
+    families = set()
+    for term in terms(session):
+        plans, skipped = plan_term(session, term["term_id"])
+        families |= {plan.family.family_id for plan in plans}
+        families |= {family["family_id"] for family in skipped}
+    return families
 
 
 def credit_rows(session: Session) -> list[dict]:
@@ -613,6 +681,7 @@ def credit_rows(session: Session) -> list[dict]:
         )
     names = dict(session.execute(select(Family.family_id, Family.name)).all())
     gone = erased_families(session)
+    invoiced_next = _families_to_invoice(session)
     rows = [
         {
             "id": credit.id,
@@ -625,6 +694,8 @@ def credit_rows(session: Session) -> list[dict]:
             "amount": credit.amount,
             "remaining": remaining,
             "uses": uses.get(credit.id, []),
+            # False: nothing is left that an invoice would be made for (A1).
+            "next_invoice": credit.family_id in invoiced_next,
         }
         for credit, remaining in waiting_credits(session).values()
         if credit.family_id not in gone

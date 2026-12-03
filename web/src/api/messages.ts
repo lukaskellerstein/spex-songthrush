@@ -1,22 +1,25 @@
 import { api } from "./client";
 
 export type Channel = "email" | "sms";
-export type To = "school" | "teacher" | "course";
+export type To = "school" | "teacher" | "course" | "instrument";
 
 export interface Named {
   id: string;
   name: string;
 }
 
-/** Teachers and courses that have current students. */
+/** Teachers, courses and instruments (codes) that have current students. */
 export interface Targets {
   teachers: Named[];
   courses: Named[];
+  instruments: string[];
 }
 
 export interface Target {
   to: To;
   target_id: string | null;
+  /** With `to: "instrument"` only. */
+  instrument?: string | null;
 }
 
 export interface Counts {
@@ -68,6 +71,8 @@ export interface Preferences {
     lesson_cancellation: boolean;
     makeup_booking: boolean;
     announcement: boolean;
+    trial_invitation: boolean;
+    lesson_moved: boolean;
   };
   sms: { lesson_cancellation: boolean };
 }

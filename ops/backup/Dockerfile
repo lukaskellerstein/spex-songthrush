@@ -10,6 +10,8 @@ RUN useradd --system --uid 10001 app
 
 FROM base AS test
 COPY ops/backup/tests ./tests
+# Run by the tests against a stand-in for docker.
+COPY scripts/restore.sh ./scripts/restore.sh
 USER app
 CMD ["python", "-m", "unittest", "discover", "-v", "-s", "tests", "-t", "."]
 

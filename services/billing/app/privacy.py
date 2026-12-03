@@ -58,6 +58,8 @@ OTHER_TABLES = frozenset(
         "teacher_rates",
         "closed_months",
         "pay_rows",
+        "terms",
+        "money_hold",
         "inbox",
         "erased_families",
         "alembic_version",

@@ -7,7 +7,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 
 from app import privacy, rules
-from app.jobs import JOBS
+from app.jobs import jobs
 from app.models import (
     BankRow,
     Credit,
@@ -33,7 +33,8 @@ def erase(office, family: str, event_id=None) -> bool:
 
 
 def purge(office) -> None:
-    assert run_job(office.db, next(job for job in JOBS if job.name == "purge-invoices"))
+    all_jobs = jobs(office.app.state.settings)
+    assert run_job(office.db, next(job for job in all_jobs if job.name == "purge-invoices"))
 
 
 def count(office, model, *where) -> int:
@@ -192,11 +193,12 @@ def test_a_row_that_does_not_pay_an_erased_invoice_by_itself_keeps_its_words(off
     ok(office.upload(bank("10.00", mine["variable_symbol"], name="Cizi Clovek", note="omyl")))
     row = office.row(state="unmatched")
     assert (row["account_name"], row["message"]) == ("Cizi Clovek", "omyl")
-    # Assigned by mistake and taken back: still whole.
+    # Assigning it to the erased family's invoice takes the words at once, and they
+    # do not come back (audit finding 14).
     ok(office.post(f"/bank/rows/{row['id']}/assign", {"invoice_id": mine["id"]}))
     ok(office.post(f"/bank/rows/{row['id']}/undo"))
     row = office.row(state="unmatched")
-    assert (row["account_name"], row["message"]) == ("Cizi Clovek", "omyl")
+    assert (row["account_name"], row["message"]) == ("", "")
 
 
 def test_invoices_go_ten_years_after_issue_and_only_then(office):

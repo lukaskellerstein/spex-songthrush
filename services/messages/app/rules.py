@@ -17,7 +17,14 @@ SIGNIN_LINK = "signin_link"
 
 # What a parent may switch off (PRD A21). Everything else always goes.
 CHOICES: dict[str, tuple[str, ...]] = {
-    "email": ("place_offer", "lesson_cancellation", "makeup_booking", "announcement"),
+    "email": (
+        "place_offer",
+        "lesson_cancellation",
+        "makeup_booking",
+        "announcement",
+        "trial_invitation",
+        "lesson_moved",
+    ),
     "sms": ("lesson_cancellation",),
 }
 
@@ -55,6 +62,7 @@ class Enrolled:
     course_id: uuid.UUID
     term_end: date
     status: str
+    instrument: str | None = None
 
 
 def current_enrolments(
@@ -71,11 +79,15 @@ def current_enrolments(
 
 
 def targeted(
-    current: Iterable[Enrolled], to: str, target_id: uuid.UUID | None
+    current: Iterable[Enrolled],
+    to: str,
+    target_id: uuid.UUID | None,
+    instrument: str | None = None,
 ) -> list[uuid.UUID]:
     """The families a bulk email is aimed at, each once, whatever the number of children.
 
-    `to` is "school", "teacher" or "course"; `current` comes from `current_enrolments`.
+    `to` is "school", "teacher", "course" or "instrument"; `current` comes from
+    `current_enrolments`.
     """
     return sorted(
         {
@@ -84,6 +96,7 @@ def targeted(
             if to == "school"
             or (to == "teacher" and e.teacher_id == target_id)
             or (to == "course" and e.course_id == target_id)
+            or (to == "instrument" and instrument and e.instrument == instrument)
         }
     )
 
@@ -570,6 +583,26 @@ def _how_to_pay(
     return "\n".join(lines)
 
 
+def _in_account(language: str, cards: bool) -> str:
+    """The way to the invoice; card payment is offered only where there is one."""
+    if language == "cs":
+        offer = ", kde ji můžete zaplatit i kartou" if cards else ""
+        return f"Fakturu najdete v rodinném účtu{offer}:"
+    offer = ", where you can also pay it by card" if cards else ""
+    return f"You find the invoice in your family account{offer}:"
+
+
+def _school_details(language: str, address: str, company_id: str) -> str:
+    """The school's address and company number, those that are set."""
+    czech = language == "cs"
+    lines = []
+    if address:
+        lines.append(f"{'Adresa školy' if czech else 'School address'}: {_line(address)}")
+    if company_id:
+        lines.append(f"{'IČO' if czech else 'Company ID'}: {_line(company_id)}")
+    return "\n".join(lines)
+
+
 def invoice_email(
     language: str,
     name: str,
@@ -583,11 +616,23 @@ def invoice_email(
     account_name: str | None,
     account_number: str | None,
     url: str,
+    cards: bool = True,
+    school_address: str = "",
+    school_company_id: str = "",
 ) -> tuple[str, str]:
     language = language_of(language)
     number, term = _line(number), _line(term_name)
     items = "\n".join(invoice_line(line, language) for line in lines)
-    pay = _how_to_pay(language, due_date, variable_symbol, account_name, account_number)
+    if total == 0:  # money back covers it all: nothing to say how to pay
+        pay = (
+            "Nic neplatíte: vrácené peníze pokryly celou částku."
+            if language == "cs"
+            else "There is nothing to pay: the money back covers the whole amount."
+        )
+        cards = False
+    else:
+        pay = _how_to_pay(language, due_date, variable_symbol, account_name, account_number)
+    school = _school_details(language, school_address, school_company_id)
     if language == "cs":
         return f"Faktura {number}", _letter(
             language,
@@ -596,7 +641,8 @@ def invoice_email(
             items,
             f"Celkem: {money(total, language)}",
             pay,
-            "Fakturu najdete v rodinném účtu, kde ji můžete zaplatit i kartou:",
+            school,
+            _in_account(language, cards),
             url,
         )
     return f"Invoice {number}", _letter(
@@ -606,7 +652,8 @@ def invoice_email(
         items,
         f"Total: {money(total, language)}",
         pay,
-        "You find the invoice in your family account, where you can also pay it by card:",
+        school,
+        _in_account(language, cards),
         url,
     )
 
@@ -623,6 +670,7 @@ def reminder_email(
     account_name: str | None,
     account_number: str | None,
     url: str,
+    cards: bool = True,
 ) -> tuple[str, str]:
     language = language_of(language)
     number = _line(number)
@@ -635,7 +683,7 @@ def reminder_email(
             f"Celkem: {money(total, language)}\n"
             f"Zbývá uhradit: {money(outstanding, language)}",
             pay,
-            "Fakturu najdete v rodinném účtu, kde ji můžete zaplatit i kartou:",
+            _in_account(language, cards),
             url,
         )
     return f"Payment reminder: invoice {number}", _letter(
@@ -644,7 +692,7 @@ def reminder_email(
         f"invoice {number} is past its due date and not yet paid in full.",
         f"Total: {money(total, language)}\nStill to pay: {money(outstanding, language)}",
         pay,
-        "You find the invoice in your family account, where you can also pay it by card:",
+        _in_account(language, cards),
         url,
     )
 

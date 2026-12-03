@@ -787,6 +787,8 @@ def _publish_if_changed(
             "lessons_total": total,
             "lessons_billable": billable,
             "status": enrolment.status,
+            # Only for individual lessons: what the school writes to by instrument.
+            **({"instrument": course.instrument} if course.kind == "individual" else {}),
             # Only when set: the first day without lessons.
             **({"end_date": enrolment.end_date} if enrolment.end_date else {}),
         }
@@ -860,13 +862,45 @@ def _sync_where(session: Session, query) -> None:
         sync(session, enrolment)
 
 
+def publish_terms(session: Session) -> None:
+    """`school.term_changed` for every term whose state differs from the last published,
+    also those nobody is enrolled in."""
+    timetable.lock(session)
+    session.flush()
+    rows = session.execute(
+        select(Term, SchoolYear.name)
+        .join(SchoolYear, SchoolYear.id == Term.year_id)
+        .order_by(Term.starts_on, Term.id)
+    ).all()
+    for term, year_name in rows:
+        state = to_jsonable_python(
+            {
+                "term_id": term.id,
+                "year_name": year_name,
+                "number": term.number,
+                "start": term.starts_on,
+                "end": term.ends_on,
+            }
+        )
+        if term.published == state:
+            continue
+        term.published = state
+        term.event_version = (term.event_version or 0) + 1
+        session.flush()
+        outbox.publish(
+            session, "school.term_changed", {**state, "version": term.event_version}
+        )
+
+
 def sync_all(session: Session) -> None:
     """The `sync-lessons` job: also makes the lessons of enrolments older than lessons."""
+    publish_terms(session)
     _sync_where(session, select(Enrolment))
 
 
 def sync_year(session: Session, year_id: uuid.UUID) -> None:
     """After a change of a year's terms, breaks or prices."""
+    publish_terms(session)
     terms = select(Term.id).where(Term.year_id == year_id)
     _sync_where(session, select(Enrolment).where(Enrolment.term_id.in_(terms)))
 
@@ -882,10 +916,19 @@ def sync_family(session: Session, family_id: uuid.UUID) -> None:
 
 def close_month(session: Session, month: str) -> dict:
     """Lock a month that has ended and is fully marked, and say what was taught in it."""
+    timetable.lock(session)
+    taught = month_taught(session, month)
+    if session.get(MonthLock, month) is None:
+        session.add(MonthLock(month=month))
+        session.flush()
+    return taught
+
+
+def month_taught(session: Session, month: str) -> dict:
+    """What was taught in a month that has ended and is fully marked; writes nothing."""
     bounds = lesson_rules.month_bounds(month)
     if bounds is None:
         raise ApiError(422, "invalid_request", "A month is YYYY-MM", fields=["path.month"])
-    timetable.lock(session)
     first, last = bounds
     if last >= clock.today():
         raise ApiError(409, "month_not_ended", "The month has not ended")
@@ -917,8 +960,6 @@ def close_month(session: Session, month: str) -> dict:
                     for lesson in unmarked
                 ],
             )
-        session.add(MonthLock(month=month))
-        session.flush()
     return {
         "month": month,
         "lessons": [

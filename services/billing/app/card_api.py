@@ -22,7 +22,15 @@ from .bank_api import raw_body
 
 CALLBACK_PATH = "/card/callback"
 
-router = APIRouter(dependencies=[Depends(public)])
+
+
+def _cards_on(request: Request) -> None:
+    """With no card provider there is no page and no callback."""
+    if request.app.state.card is None:
+        raise ApiError(404, "payment_not_found", "No card payments")
+
+
+router = APIRouter(dependencies=[Depends(public), Depends(_cards_on)])
 
 
 class CardBody(BaseModel):

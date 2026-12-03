@@ -217,6 +217,7 @@ describe("the bank statement", () => {
   it("loads a file as it is and says what came of it, or which line is wrong", async () => {
     let answer: object = { body: { new: 2, known: 0, paid: 1, unmatched: 1 } };
     const calls = fakeApi(me("office"), {
+      "GET /billing/hold": { body: { since: null } },
       "GET /billing/bank/rows": { body: [] },
       "GET /billing/invoices": { body: [] },
       "POST /billing/bank/files": () => answer,
@@ -236,6 +237,7 @@ describe("the bank statement", () => {
 
   it("assigns a row to an unpaid invoice or sets it aside with a note", async () => {
     const calls = fakeApi(me("office"), {
+      "GET /billing/hold": { body: { since: null } },
       "GET /billing/bank/rows": { body: [row] },
       "GET /billing/invoices": { body: [invoice, { ...invoice, id: "i2", number: "2026-0002", state: "paid" }] },
       "POST /billing/bank/rows/r1/assign": { body: row },
@@ -257,6 +259,7 @@ describe("the bank statement", () => {
 
   it("asks before undoing", async () => {
     const calls = fakeApi(me("office"), {
+      "GET /billing/hold": { body: { since: null } },
       "GET /billing/bank/rows": {
         body: [{ ...row, state: "assigned", invoice_id: "i1", invoice_number: "2026-0001" }],
       },
@@ -277,6 +280,7 @@ describe("the bank statement", () => {
 describe("unpaid and money back", () => {
   it("lists who owes how much", async () => {
     fakeApi(me("office"), {
+      "GET /billing/hold": { body: { since: null } },
       "GET /billing/unpaid": {
         body: [
           {
@@ -298,6 +302,7 @@ describe("unpaid and money back", () => {
 
   it("asks before recording money as repaid", async () => {
     const credit: Credit = {
+      next_invoice: true,
       id: "c1",
       family_id: "f1",
       family_name: "Novákovi",

@@ -54,7 +54,31 @@ class Enrolment(Base):
     lessons_total: Mapped[int]
     lessons_billable: Mapped[int]
     status: Mapped[str]  # active | ended
+    end_date: Mapped[date | None]  # the first day without lessons
     version: Mapped[int]
+
+
+class Term(Base):
+    """Projection of `school.term_changed`: also terms nobody is enrolled in."""
+
+    __tablename__ = "terms"
+
+    term_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    year_name: Mapped[str]
+    number: Mapped[int]  # 1 | 2
+    starts_on: Mapped[date]
+    ends_on: Mapped[date]
+    version: Mapped[int]
+
+
+class MoneyHold(Base):
+    """A row: no reminder and no new block until the books are up to date (after a
+    restore)."""
+
+    __tablename__ = "money_hold"
+
+    id: Mapped[int] = mapped_column(primary_key=True)  # 1
+    since: Mapped[datetime]
 
 
 class Invoice(Base):
@@ -81,6 +105,8 @@ class Invoice(Base):
     term_name_en: Mapped[str]
     account_name: Mapped[str]
     account_number: Mapped[str]
+    school_address: Mapped[str] = mapped_column(default="")
+    school_company_id: Mapped[str] = mapped_column(default="")
     created_at: Mapped[datetime] = mapped_column(default=clock.now)
 
 

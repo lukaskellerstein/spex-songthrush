@@ -1,6 +1,6 @@
 """Teachers' rates, closing a month and the accountant's file (A10).
 
-Lessons come only from school's close endpoint. Writes run under `payments.lock`, taken
+Lessons come only from school's month endpoints. Writes run under `payments.lock`, taken
 before anything is read; no transaction is open while school is asked.
 """
 
@@ -106,10 +106,13 @@ def months(session: Session) -> list[dict]:
     return [_month(session, closed) for closed in session.scalars(query)]
 
 
-def _lessons_of(school: ServiceClient, month: str) -> list[rules.Taught]:
-    """Ask school to lock the month and say what was held in it."""
+def _lessons_of(school: ServiceClient, month: str, lock: bool) -> list[rules.Taught]:
+    """What was held in a month; with `lock`, ask school to lock it too."""
     try:
-        answer = school.post(f"/internal/months/{month}/close")
+        if lock:
+            answer = school.post(f"/internal/months/{month}/close")
+        else:
+            answer = school.get(f"/internal/months/{month}")
     except ServiceError as error:
         if error.status in (409, 422) and error.code in _SCHOOL_REFUSALS:
             raise ApiError(error.status, error.code, "school refused", **error.params) from None
@@ -135,30 +138,40 @@ def _unavailable() -> ApiError:
     return ApiError(503, "service_unavailable", "The school service cannot be reached")
 
 
+def _month_pay(session: Session, lessons: list[rules.Taught]) -> list[rules.Pay]:
+    """Each teacher's pay; refused while a rate is missing."""
+    rows, missing = rules.month_pay(lessons, _rates(session))
+    if missing:
+        raise ApiError(
+            409,
+            "rate_not_set",
+            "Some teachers have no rate",
+            teachers=[
+                {"teacher_id": str(teacher_id), "teacher_name": name}
+                for teacher_id, name in missing
+            ],
+        )
+    return rows
+
+
 def close(db: Database, school: ServiceClient, month: str) -> dict:
     """Freeze each teacher's hours and pay of a month; again: the same stored figures."""
     with db.session() as session:
         closed = session.get(ClosedMonth, month)
         if closed is not None:
             return _month(session, closed)
-    # Outside any transaction: no lock is held while school answers.
-    lessons = _lessons_of(school, month)
+    # Outside any transaction: no lock is held while school answers. The rates are
+    # checked before school locks the month: a missing one leaves the marks editable.
+    taught = _lessons_of(school, month, lock=False)
+    with db.session() as session:
+        _month_pay(session, taught)
+    lessons = _lessons_of(school, month, lock=True)
     with db.session() as session:
         payments.lock(session)
         closed = session.get(ClosedMonth, month)
         if closed is not None:  # another request was first
             return _month(session, closed)
-        rows, missing = rules.month_pay(lessons, _rates(session))
-        if missing:
-            raise ApiError(
-                409,
-                "rate_not_set",
-                "Some teachers have no rate",
-                teachers=[
-                    {"teacher_id": str(teacher_id), "teacher_name": name}
-                    for teacher_id, name in missing
-                ],
-            )
+        rows = _month_pay(session, lessons)
         closed = ClosedMonth(month=month)
         session.add(closed)
         session.flush()

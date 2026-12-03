@@ -1,4 +1,5 @@
-/** One email to the parents of a teacher's students, of a course, or of the whole school. */
+/** One email to the parents of a teacher's students, of a course, of everyone who learns
+ *  an instrument, or of the whole school. */
 import { useCallback, useRef, useState } from "react";
 
 import { ApiError } from "../../api/client";
@@ -6,12 +7,13 @@ import { messages, newId, type Target, type To } from "../../api/messages";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { useLoad } from "../../components/useLoad";
 import { useSubmit } from "../../components/useSubmit";
-import { useI18n } from "../../i18n";
+import { useI18n, type MessageKey } from "../../i18n";
 import { TextField } from "../joining/fields";
 
 const empty = {
   to: "school" as To,
   target_id: "",
+  instrument: "",
   subject_cs: "",
   body_cs: "",
   subject_en: "",
@@ -33,26 +35,32 @@ export function BulkEmailPage() {
     setForm((old) => ({ ...old, ...change }));
   };
 
-  const chosen = form.to === "school" || form.target_id !== "";
+  const chosen =
+    form.to === "school" || (form.to === "instrument" ? form.instrument : form.target_id) !== "";
+  const target = useCallback(
+    (): Target => ({
+      to: form.to,
+      target_id: form.target_id || null,
+      ...(form.to === "instrument" && { instrument: form.instrument }),
+    }),
+    [form.to, form.target_id, form.instrument],
+  );
   const loadCounts = useCallback(
-    () =>
-      chosen
-        ? messages.preview({ to: form.to, target_id: form.target_id || null })
-        : Promise.resolve(null),
-    [chosen, form.to, form.target_id],
+    () => (chosen ? messages.preview(target()) : Promise.resolve(null)),
+    [chosen, target],
   );
   const counts = useLoad(loadCounts);
   const english = (counts.data?.english ?? 0) > 0;
   const options = form.to === "teacher" ? targets.data?.teachers : targets.data?.courses;
 
   async function send() {
-    const target: Target = { to: form.to, target_id: form.target_id || null };
+    const aimed = target();
     // Counted again at the press, so that the question is about what will happen.
-    const now = await messages.preview(target);
+    const now = await messages.preview(aimed);
     if (now.recipients === 0) throw new ApiError(409, "no_recipients");
     if (!window.confirm(t("bulk.confirm", { subject: form.subject_cs, count: now.recipients }))) return;
     const answer = await messages.send({
-      ...target,
+      ...aimed,
       id: id.current,
       subject_cs: form.subject_cs,
       body_cs: form.body_cs,
@@ -80,13 +88,30 @@ export function BulkEmailPage() {
       >
         <label>
           {t("bulk.to")}
-          <select value={form.to} onChange={(e) => set({ to: e.target.value as To, target_id: "" })}>
+          <select
+            value={form.to}
+            onChange={(e) => set({ to: e.target.value as To, target_id: "", instrument: "" })}
+          >
             <option value="school">{t("bulk.to.school")}</option>
             <option value="teacher">{t("bulk.to.teacher")}</option>
             <option value="course">{t("bulk.to.course")}</option>
+            <option value="instrument">{t("bulk.to.instrument")}</option>
           </select>
         </label>
-        {form.to !== "school" && (
+        {form.to === "instrument" && (
+          <label>
+            {t("bulk.instrument")}
+            <select required value={form.instrument} onChange={(e) => set({ instrument: e.target.value })}>
+              <option value="">{t("common.choose")}</option>
+              {targets.data?.instruments.map((code) => (
+                <option key={code} value={code}>
+                  {t(`instrument.${code}` as MessageKey)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {(form.to === "teacher" || form.to === "course") && (
           <label>
             {t(form.to === "teacher" ? "bulk.teacher" : "bulk.course")}
             <select required value={form.target_id} onChange={(e) => set({ target_id: e.target.value })}>

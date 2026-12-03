@@ -12,8 +12,11 @@ from songthrush_common.client import ServiceClient
 from .conftest import ok, refused
 
 OFFICE = [
+    ("DELETE", "/rentals/{rental_id}"),
     ("GET", "/bank/rows"),
     ("GET", "/credits"),
+    ("GET", "/hold"),
+    ("POST", "/hold/clear"),
     ("GET", "/invoices"),
     ("GET", "/invoices/preview"),
     ("GET", "/instruments"),

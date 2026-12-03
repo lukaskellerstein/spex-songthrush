@@ -1,4 +1,4 @@
-/** The family's invoices: reading, printing and paying by card. */
+/** The family's invoices: reading, printing and, where offered, paying by card. */
 import { useCallback } from "react";
 import { Link, useParams } from "react-router";
 
@@ -67,7 +67,7 @@ export function InvoicePage() {
       {data && (
         <>
           <div className="actions no-print">
-            {data.state === "unpaid" && (
+            {data.state === "unpaid" && data.card !== false && (
               <button type="button" disabled={submit.busy} onClick={pay}>
                 {t("myInvoices.pay", { amount: formatMoney(data.outstanding, language) })}
               </button>

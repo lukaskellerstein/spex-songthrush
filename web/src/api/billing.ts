@@ -50,6 +50,11 @@ export interface InvoiceDocument extends Invoice {
   language: Language;
   account_name: string;
   account_number: string;
+  /** Empty when the school had none set on the day of issue. */
+  school_address?: string;
+  school_company_id?: string;
+  /** The family's own view only: whether it can be paid by card. */
+  card?: boolean;
   lines: Line[];
 }
 
@@ -108,6 +113,8 @@ export interface Credit {
   lesson_date: string;
   amount: number;
   remaining: number;
+  /** False: no invoice is left to be made for the family, so nothing takes it off. */
+  next_invoice: boolean;
   uses: {
     invoice_id: string | null;
     invoice_number: string | null;
@@ -166,6 +173,13 @@ export interface Rental extends FamilyRental {
   family_name: string | null;
   return_note: string | null;
   deposit_repaid_note: string | null;
+  /** On no invoice: it can be deleted. */
+  deletable: boolean;
+}
+
+/** Since when reminders and new blocks are held (after a restore); null: they are not. */
+export interface Hold {
+  since: string | null;
 }
 
 export interface Return {
@@ -226,6 +240,8 @@ export const billing = {
   unpaid: () => get<Unpaid[]>("/unpaid"),
   credits: () => get<Credit[]>("/credits"),
   repaid: (creditId: string, note: string) => post<Credit>(`/credits/${creditId}/repaid`, { note: note || null }),
+  hold: () => get<Hold>("/hold"),
+  clearHold: () => post<Hold>("/hold/clear"),
   // instruments
   instruments: () => get<Instrument[]>("/instruments"),
   addInstrument: (data: InstrumentData) => post<Instrument>("/instruments", data),
@@ -234,6 +250,7 @@ export const billing = {
   rent: (instrumentId: string, studentId: string, termId: string) =>
     post<Rental>(`/instruments/${instrumentId}/rent`, { student_id: studentId, term_id: termId }),
   rentals: () => get<Rental[]>("/rentals"),
+  deleteRental: (rentalId: string) => api<void>(`/billing/rentals/${rentalId}`, { method: "DELETE" }),
   takeBack: (rentalId: string, data: Return) => post<Rental>(`/rentals/${rentalId}/return`, data),
   depositRepaid: (rentalId: string, note: string) =>
     post<Rental>(`/rentals/${rentalId}/deposit-repaid`, { note: note || null }),

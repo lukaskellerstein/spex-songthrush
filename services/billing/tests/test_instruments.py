@@ -223,7 +223,8 @@ def test_the_first_invoice_holds_rent_and_deposit_without_discount(office):
     assert (lines(invoice), invoice["total"]) == (expected, 15560)
     assert invoice["lines"][3]["course_name_cs"] == "Housle 3/4, č. V-01"
     assert invoice["lines"][4]["course_name_en"] == "Violin 3/4, no. V-01"
-    assert ok(office.parent(family, "GET", f"/family/invoices/{invoice['id']}")) == invoice
+    shown = ok(office.parent(family, "GET", f"/family/invoices/{invoice['id']}"))
+    assert shown == {**invoice, "card": True}
     (event,) = office.events("billing.invoice_issued")
     assert [(e["kind"], e["course_name"], e["amount"]) for e in event["lines"][3:]] == [
         ("rent", "Housle 3/4, č. V-01", 900),

@@ -8,11 +8,13 @@ import pytest
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
+from sqlalchemy import text
 
 from songthrush_common import auth, clock, testing
-from songthrush_common.app import check_access_declared, create_app
+from songthrush_common.app import UNFINISHED_RESTORE, check_access_declared, create_app
 from songthrush_common.auth import Principal, public, require, require_service
 from songthrush_common.config import DEV_INTERNAL_TOKEN_SECRET
+from songthrush_common.db import Database
 from songthrush_common.errors import ApiError
 
 
@@ -203,3 +205,26 @@ def test_error_shape(client):
 def test_healthy_without_nats(settings):
     with TestClient(create_app(settings)) as client:
         assert client.get("/health").json() == {"status": "ok"}
+
+
+def test_finding_24_no_service_starts_on_a_database_of_an_unfinished_restore(settings):
+    url = testing.fresh_database("common_restore_test")
+    marked = settings.model_copy(update={"database_url": url})
+    database = Database(url)
+
+    def comment(value: str) -> None:
+        with database.engine.begin() as connection:
+            connection.execute(text(f"COMMENT ON DATABASE common_restore_test IS {value}"))
+
+    comment(f"'{UNFINISHED_RESTORE}'")
+    app = create_app(marked)
+    response = TestClient(app).get("/health")
+    assert (response.status_code, response.json()) == (503, {"status": "restore_unfinished"})
+    with pytest.raises(RuntimeError, match="did not finish"), TestClient(app):
+        pass
+    with database.engine.connect() as connection:  # nothing was migrated
+        assert connection.scalar(text("SELECT to_regclass('public.alembic_version')")) is None
+    comment("NULL")
+    with TestClient(create_app(marked)) as client:
+        assert client.get("/health").status_code == 200
+    database.dispose()

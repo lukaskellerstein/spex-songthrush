@@ -263,6 +263,7 @@ def list_years(session: SessionDep):
 
 @router.post("/years", status_code=201, dependencies=Office)
 def create_year(body: YearBody, session: SessionDep):
+    timetable.lock(session)  # always before the years lock
     _lock_years(session)
     terms = _checked_terms(session, body)
     year = SchoolYear(name=body.name)
@@ -271,6 +272,9 @@ def create_year(body: YearBody, session: SessionDep):
     for number, (start, end) in enumerate(terms, start=1):
         session.add(Term(year_id=year.id, number=number, starts_on=start, ends_on=end))
     session.flush()
+    from . import lessons  # as in _sync_lessons: not at import time
+
+    lessons.publish_terms(session)
     return _year_row(session, year)
 
 

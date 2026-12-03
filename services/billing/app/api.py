@@ -60,6 +60,17 @@ def unpaid(session: SessionDep):
     return payments.unpaid_list(session)
 
 
+@router.get("/hold")
+def hold(session: SessionDep):
+    return {"since": payments.held_since(session)}
+
+
+@router.post("/hold/clear")
+def clear_hold(session: SessionDep):
+    payments.clear_hold(session)
+    return {"since": None}
+
+
 @router.get("/credits")
 def credits(session: SessionDep):
     return invoicing.credit_rows(session)

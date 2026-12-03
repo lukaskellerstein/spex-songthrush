@@ -45,6 +45,42 @@ if [[ -z $name ]]; then
   exit 0
 fi
 
+# Two restores at once would swap each other's databases: one holds this directory, with
+# its process id, until it ends. A lock whose process is gone is taken over.
+lock=.restore.lock
+running() { [[ -n $1 ]] && { kill -0 "$1" 2>/dev/null || ps -p "$1" >/dev/null 2>&1; }; }
+holder() { cat "$lock/pid" 2>/dev/null || true; }
+refused() {
+  echo "Another restore is running${1:+ (process $1)}. Nothing was changed." >&2
+  echo "If none is, remove the directories ${lock}* and try again." >&2
+  exit 1
+}
+if ! mkdir "$lock" 2>/dev/null; then
+  other=$(holder)
+  # Just made: its id is a moment away.
+  if [[ -z $other ]]; then
+    sleep 1
+    other=$(holder)
+  fi
+  if running "$other"; then refused "$other"; fi
+  # One at a time may take a dead lock over.
+  mkdir "$lock.takeover" 2>/dev/null || refused ""
+  other=$(holder)
+  if running "$other"; then
+    rmdir "$lock.takeover"
+    refused "$other"
+  fi
+  rm -rf "$lock"
+  mkdir "$lock" 2>/dev/null || { rmdir "$lock.takeover"; refused ""; }
+  echo $$ >"$lock/pid"
+  rmdir "$lock.takeover"
+else
+  echo $$ >"$lock/pid"
+fi
+release() { rm -rf "$lock"; }
+trap release EXIT
+trap 'exit 130' INT TERM
+
 # An earlier restore that ended half way, and the backup it saved first.
 rerun=0
 earlier=""
@@ -61,7 +97,7 @@ left_stopped() {
 saved_note() {
   if ((!rerun)); then
     echo "The state from before this restore is saved: data/backups/${saved}"
-    return
+    return 0
   fi
   echo "data/backups/${saved} holds the HALF-RESTORED state."
   if [[ -n $earlier ]]; then
@@ -98,7 +134,11 @@ saved=""
 finished() {
   status=$?
   trap - EXIT
-  [[ $status -eq 0 ]] && exit 0
+  set +e # whatever fails while reporting, the lock is released
+  if [[ $status -eq 0 ]]; then
+    release
+    exit 0
+  fi
   echo >&2
   echo "THE RESTORE DID NOT FINISH." >&2
   case $stage in
@@ -127,10 +167,10 @@ finished() {
   if [[ -n $saved ]]; then
     saved_note >&2
   fi
+  release
   exit "$status"
 }
 trap finished EXIT
-trap 'exit 130' INT TERM
 
 # 2. Stop everything that reads or writes. The databases and NATS stay.
 say "Stopping the system"
@@ -172,6 +212,10 @@ if [[ -n $erased ]]; then
 else
   echo "No family has been erased."
 fi
+# The restored books may lack payments made since: nobody is reminded or blocked until
+# the office has loaded a bank statement (or says so).
+say "Holding reminders and blocks"
+compose run --rm -T --no-deps billing python -m app.cli hold-reminders </dev/null
 tool restore-finished
 
 # 7. Everything up again.
@@ -188,11 +232,11 @@ What a restore cannot undo - please check now:
  * Everything entered after the backup is gone: applications, marks, invoices, payments.
  * Invoices issued after the backup are gone and their numbers will be used again.
    Look in data/outbox/email/ for invoices that were already sent.
- * A family who paid after the backup may ALREADY have been sent a reminder, or be blocked
-   from booking make-ups: the daily check of unpaid invoices runs from 06:00 as soon as the
-   system is up. Load the latest bank statement at once (a payment that matches lifts the
-   block; assign unmatched ones on the Banka screen), then look in data/outbox/email/ and
-   tell the families who were reminded wrongly.
+ * Payments made after the backup are missing. So that nobody is reminded or blocked from
+   booking make-ups for them, reminders and new blocks are ON HOLD: load the latest bank
+   statement on the Banka screen (that lifts the hold; assign unmatched payments), or lift
+   it there by hand. Card payments made after the backup are not in a statement of their
+   own: check those with the card provider.
  * Messages that were sent stay sent; ones still waiting at the time of the backup go again.
  * Files of messages sent after the backup stay in data/outbox/, and erasing that family
    later does not remove them: delete them by hand.

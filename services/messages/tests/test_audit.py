@@ -31,6 +31,8 @@ def families(world, language):
             "lesson_cancellation": False,
             "makeup_booking": False,
             "announcement": False,
+            "trial_invitation": True,
+            "lesson_moved": True,
         },
         "sms": {"lesson_cancellation": False},
     }

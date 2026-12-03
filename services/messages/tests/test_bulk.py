@@ -76,6 +76,7 @@ def test_targets_are_those_with_current_students(school):
             {"id": VIOLIN, "name": "Housle 45 min"},
             {"id": PIANO, "name": "Klavír 30 min"},
         ],
+        "instruments": [],
     }
 
 

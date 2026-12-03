@@ -33,4 +33,5 @@ export const identity = {
     post<Account>("/accounts", account),
   setActive: (id: string, active: boolean) => post<Account>(`/accounts/${id}/${active ? "activate" : "deactivate"}`),
   setPassword: (id: string, password: string) => post<void>(`/accounts/${id}/password`, { password }),
+  changeOwnPassword: (current: string, password: string) => post<void>("/me/password", { current, password }),
 };

@@ -6,7 +6,7 @@ from songthrush_common.client import ServiceClient
 from . import api, bank_api, card, card_api, family_api, instruments_api, pay_api, privacy
 from .config import Settings
 from .handlers import SUBSCRIPTIONS
-from .jobs import JOBS
+from .jobs import jobs
 
 
 def build_app(settings: Settings | None = None) -> FastAPI:
@@ -24,7 +24,7 @@ def build_app(settings: Settings | None = None) -> FastAPI:
             privacy.router,
         ],
         subscriptions=SUBSCRIPTIONS,
-        jobs=JOBS,
+        jobs=jobs(settings),
         csrf_exempt=[card_api.CALLBACK_PATH],
     )
     app.state.card = provider

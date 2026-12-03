@@ -355,3 +355,234 @@ describe("other screens", () => {
     });
   });
 });
+
+const money = {
+  student_name: "Eliška",
+  course_name_cs: "Housle 45 min",
+  course_name_en: "Violin 45 min",
+  lesson_date: "2027-01-12",
+  uses: [],
+};
+const credit = (id: string, family_id: string, family_name: string, remaining: number, next_invoice: boolean) => ({
+  ...money,
+  id,
+  family_id,
+  family_name,
+  amount: remaining,
+  remaining,
+  next_invoice,
+});
+
+describe("finding 2: money back with no invoice to come", () => {
+  it("explains it and lists those families with their sums", async () => {
+    fakeApi(me("office"), {
+      "GET /billing/credits": {
+        body: [
+          credit("c1", "f1", "Novákovi", 390, false),
+          credit("c2", "f1", "Novákovi", 410, false),
+          credit("c3", "f2", "Dvořákovi", 300, true),
+        ],
+      },
+    });
+    renderAt("/office/money-back");
+    const box = await card("Vratky bez další faktury");
+    expect(box.getByText(/až po 31. lednu/)).toBeTruthy();
+    const rows = box.getAllByRole("listitem").map((row) => row.textContent!.replace(/\s/g, " "));
+    expect(rows).toEqual(["Novákovi: 800 Kč"]);
+  });
+});
+
+describe("finding 15: after a restore", () => {
+  const routes = {
+    "GET /billing/bank/rows": { body: [] },
+    "GET /billing/invoices": { body: [] },
+    "GET /billing/unpaid": { body: [] },
+  };
+
+  it.each(["/office/bank", "/office/unpaid"])("says reminders are held and asks before lifting (%s)", async (path) => {
+    let since: string | null = "2026-10-05T08:00:00Z";
+    const calls = fakeApi(me("office"), {
+      ...routes,
+      "GET /billing/hold": () => ({ body: { since } }),
+      "POST /billing/hold/clear": () => {
+        since = null;
+        return { body: { since } };
+      },
+    });
+    const confirm = confirmed(false);
+    renderAt(path);
+    const banner = await card("Upomínky a blokace jsou pozastavené");
+    await userEvent.click(banner.getByRole("button", { name: "Znovu zapnout upomínky a blokace" }));
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(changes(calls)).toEqual([]);
+    confirmed(true);
+    await userEvent.click(banner.getByRole("button", { name: "Znovu zapnout upomínky a blokace" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Upomínky a blokace jsou pozastavené" })).toBeNull(),
+    );
+    expect(changes(calls).map((c) => c.path)).toEqual(["/billing/hold/clear"]);
+  });
+});
+
+const rental = {
+  id: "r1",
+  instrument_id: "n1",
+  instrument_cs: "Housle 3/4, č. V-01",
+  instrument_en: "Violin 3/4, no. V-01",
+  family_id: "f1",
+  family_name: "Novákovi",
+  student_name: "Eliška",
+  term_name_cs: "2026/27, 1. pololetí",
+  term_name_en: "2026/27, term 1",
+  rented_on: "2026-09-01",
+  returned_on: null,
+  returned_good: null,
+  return_note: null,
+  deposit: "not_billed",
+  deposit_repaid_on: null,
+  deposit_repaid_note: null,
+  deletable: true,
+};
+
+describe("finding 11: a rental recorded by mistake", () => {
+  const routes = { "GET /billing/instruments": { body: [] }, "GET /billing/rentable": { body: [] } };
+  const name = "Housle 3/4, č. V-01: Eliška";
+
+  it("is deleted after a question", async () => {
+    const calls = fakeApi(me("office"), {
+      ...routes,
+      "GET /billing/rentals": { body: [rental] },
+      "DELETE /billing/rentals/r1": { status: 204 },
+    });
+    const confirm = confirmed(true);
+    renderAt("/office/instruments");
+    await userEvent.click((await card(name)).getByRole("button", { name: /Smazat/ }));
+    expect(confirm).toHaveBeenCalledOnce();
+    await waitFor(() => expect(changes(calls).map((c) => c.method)).toEqual(["DELETE"]));
+  });
+
+  it("cannot be deleted once on an invoice", async () => {
+    fakeApi(me("office"), { ...routes, "GET /billing/rentals": { body: [{ ...rental, deletable: false }] } });
+    renderAt("/office/instruments");
+    expect((await card(name)).queryByRole("button", { name: /Smazat/ })).toBeNull();
+  });
+});
+
+const bill = {
+  id: "i1",
+  number: "2026-0001",
+  family_id: "f1",
+  family_name: "Novákovi",
+  term_name_cs: "2026/27, 1. pololetí",
+  term_name_en: "2026/27, term 1",
+  issued_on: "2026-08-18",
+  due_on: "2099-09-01",
+  total: 7800,
+  variable_symbol: "20260001",
+  paid: "0.00",
+  outstanding: "7800.00",
+  state: "unpaid",
+  parent_name: "Eva",
+  address: "Brno",
+  language: "cs",
+  account_name: "Songthrush",
+  account_number: "1000000001/0100",
+  school_address: "Školní 1, Brno",
+  school_company_id: "12345678",
+  card: false,
+  lines: [],
+};
+
+describe("findings 7, S1 and S4: the invoice", () => {
+  const open = async (shown: object) => {
+    fakeApi(me("parent", "cs"), { "GET /billing/family/invoices/i1": { body: shown } });
+    renderAt("/family/invoices/i1");
+    return await screen.findByRole("article", { name: "Faktura 2026-0001" });
+  };
+
+  it("offers no card payment where there is none and names the school", async () => {
+    const document = await open(bill);
+    expect(screen.queryByRole("button", { name: /Zaplatit/ })).toBeNull();
+    expect(document.textContent).toContain("Školní 1, Brno");
+    expect(document.textContent).toContain("IČO: 12345678");
+    expect(document.textContent).toContain("Platební údaje");
+  });
+
+  it("says nothing about how to pay when there is nothing to pay", async () => {
+    const document = await open({ ...bill, total: 0, outstanding: "0.00", state: "paid" });
+    expect(document.textContent).not.toContain("Platební údaje");
+    expect(document.textContent).not.toContain("1000000001/0100");
+  });
+});
+
+describe("finding 28: an email to one instrument", () => {
+  it("offers the instruments by their Czech names and sends the code", async () => {
+    const calls = fakeApi(me("office"), {
+      "GET /messages/bulk/targets": { body: { teachers: [], courses: [], instruments: ["violin"] } },
+      "POST /messages/bulk/preview": { body: { recipients: 2, english: 0, opted_out: 0 } },
+    });
+    renderAt("/office/messages");
+    const bulk = await form("Hromadný e-mail");
+    await userEvent.selectOptions(bulk.getByLabelText("Komu"), "instrument");
+    await bulk.findByRole("option", { name: "housle" });
+    await userEvent.selectOptions(bulk.getByLabelText("Nástroj"), "violin");
+    await waitFor(() =>
+      expect(calls.filter((c) => c.path === "/messages/bulk/preview").at(-1)?.body).toEqual({
+        to: "instrument",
+        target_id: null,
+        instrument: "violin",
+      }),
+    );
+  });
+});
+
+describe("finding 29: staff change their own password", () => {
+  const fill = async () => {
+    const own = await form("Změna hesla");
+    await userEvent.type(own.getByLabelText("Současné heslo"), "old password 1");
+    await userEvent.type(own.getByLabelText("Nové heslo"), "new password 12");
+    await userEvent.click(own.getByRole("button", { name: "Změnit heslo" }));
+    return own;
+  };
+
+  it.each(["office", "teacher", "director"] as const)("is linked and works for the %s", async (role) => {
+    const calls = fakeApi(me(role), { "POST /identity/me/password": { status: 204 } });
+    renderAt(`/${role}/password`);
+    const own = await fill();
+    expect((await own.findByRole("status")).textContent).toBe("Heslo je změněné.");
+    expect(screen.getByRole("link", { name: "Změna hesla" }).getAttribute("href")).toBe(`/${role}/password`);
+    expect(changes(calls)[0].body).toEqual({ current: "old password 1", password: "new password 12" });
+  });
+
+  it("says that the current password is wrong", async () => {
+    fakeApi(me("office"), { "POST /identity/me/password": error(401, "invalid_credentials") });
+    renderAt("/office/password");
+    const own = await fill();
+    expect((await own.findByRole("alert")).textContent).toBe("Současné heslo není správné.");
+  });
+});
+
+describe("finding 18: notices a parent may switch off", () => {
+  it("offers the trial invitation and the moved lesson", async () => {
+    const email = {
+      trial_invitation: true,
+      place_offer: true,
+      lesson_cancellation: true,
+      lesson_moved: true,
+      makeup_booking: true,
+      announcement: true,
+    };
+    const calls = fakeApi(me("parent", "cs"), {
+      "GET /messages/family/preferences": { body: { email, sms: { lesson_cancellation: true } } },
+      "PUT /messages/family/preferences": { body: { email, sms: { lesson_cancellation: true } } },
+    });
+    renderAt("/family/messages");
+    const choices = await form("Které zprávy chcete dostávat");
+    await userEvent.click(choices.getByLabelText("Pozvánka na zkušební lekci"));
+    await userEvent.click(choices.getByLabelText("Přesunutá lekce"));
+    await userEvent.click(choices.getByRole("button", { name: "Uložit" }));
+    await waitFor(() =>
+      expect(changes(calls)[0]?.body.email).toEqual({ ...email, trial_invitation: false, lesson_moved: false }),
+    );
+  });
+});

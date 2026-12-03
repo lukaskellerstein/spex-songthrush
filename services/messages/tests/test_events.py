@@ -389,6 +389,8 @@ def test_switched_off_categories_are_not_queued_and_the_others_always_go(world):
             "lesson_cancellation": False,
             "makeup_booking": False,
             "announcement": False,
+            "trial_invitation": True,
+            "lesson_moved": True,
         },
         "sms": {"lesson_cancellation": False},
     }
@@ -405,6 +407,8 @@ def test_each_switch_stands_for_itself(world):
             "lesson_cancellation": False,
             "makeup_booking": True,
             "announcement": True,
+            "trial_invitation": True,
+            "lesson_moved": True,
         },
         "sms": {"lesson_cancellation": True},
     }
@@ -429,6 +433,8 @@ def test_a_choice_counts_when_the_message_is_queued(world):
                 "lesson_cancellation": True,
                 "makeup_booking": False,
                 "announcement": True,
+                "trial_invitation": True,
+                "lesson_moved": True,
             },
             "sms": {"lesson_cancellation": True},
         },

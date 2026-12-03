@@ -79,10 +79,11 @@ class FakeCardProvider:
         return status
 
 
-def make_provider(settings: Settings) -> FakeCardProvider:
-    if settings.card_provider != "fake":
-        raise RuntimeError("CARD_PROVIDER: only 'fake' exists")
-    return FakeCardProvider(settings)
+def make_provider(settings: Settings) -> FakeCardProvider | None:
+    """None: no card payments."""
+    if settings.card_provider not in ("fake", "none"):
+        raise RuntimeError("CARD_PROVIDER: 'fake' or 'none'")
+    return FakeCardProvider(settings) if settings.cards_offered else None
 
 
 # --- the school's side -------------------------------------------------------------------

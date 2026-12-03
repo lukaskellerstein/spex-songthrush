@@ -9,13 +9,16 @@ import { useLoad } from "../../components/useLoad";
 import { useSubmit } from "../../components/useSubmit";
 import { useI18n } from "../../i18n";
 import { TextField } from "../joining/fields";
+import { HoldBanner } from "./HoldBanner";
 
 export function BankPage() {
   const { t } = useI18n();
   const rows = useLoad(billing.rows);
   const invoices = useLoad(billing.invoices);
+  const hold = useLoad(billing.hold);
+  // A loaded statement also lifts the hold.
   const reload = async () => {
-    await Promise.all([rows.reload(), invoices.reload()]);
+    await Promise.all([rows.reload(), invoices.reload(), hold.reload()]);
   };
   const unpaid = invoices.data?.filter((invoice) => invoice.state === "unpaid") ?? [];
   const unmatched = rows.data?.filter((row) => row.state === "unmatched") ?? [];
@@ -24,8 +27,9 @@ export function BankPage() {
   return (
     <>
       <h1>{t("bank.title")}</h1>
+      <HoldBanner hold={hold.data} onCleared={hold.reload} />
       <Upload onLoaded={reload} />
-      <ErrorMessage error={rows.error ?? invoices.error} />
+      <ErrorMessage error={rows.error ?? invoices.error ?? hold.error} />
       {rows.data === null && !rows.error && <p>{t("app.loading")}</p>}
       {rows.data && (
         <>

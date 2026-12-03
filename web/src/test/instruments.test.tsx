@@ -40,6 +40,7 @@ const rental: Rental = {
   deposit: "not_billed",
   deposit_repaid_on: null,
   deposit_repaid_note: null,
+  deletable: false,
 };
 const rentable = [
   {

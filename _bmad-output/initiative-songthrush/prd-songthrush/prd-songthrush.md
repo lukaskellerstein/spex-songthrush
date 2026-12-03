@@ -45,7 +45,7 @@ No deployment, hosting account, domain, real payment / mail / SMS provider, VAT,
 - **A7 Bank import** is idempotent: loading the same or an overlapping file never counts a row twice. Auto-paid only when the symbol matches an unpaid invoice and the amount equals its full total in CZK. Everything else goes to the unmatched list, where the office assigns it to an invoice (paid once assigned amounts reach the total) or sets it aside with a note.
 - **A8 Unpaid.** A daily job: one reminder 7 days after the due date; 30 days after it the family is on the unpaid list and cannot book make-ups until nothing is that late.
 - **A9 Rental** is per term, continues into the next term until returned, and appears as 900 CZK per term plus the 2 000 CZK deposit once. Return records condition; in good condition the office records the deposit as repaid. Prices (rent, deposit) are editable by the director.
-- **A10 Pay.** Hours = lesson length. A group lesson counts once. A lesson counts unless cancelled. Rates are per teacher, in CZK per hour, with the date they apply from; pay per teacher per month rounds down to whole CZK. A month can be closed only after it has ended and every lesson in it is marked; afterwards no lesson dated in it can be added, moved, cancelled or re-marked. Export: CSV (`;`, UTF-8 with BOM).
+- **A10 Pay.** Hours = lesson length. A group lesson counts once. A lesson counts unless cancelled. Rates are per teacher, in CZK per hour, with the date they apply from; pay per teacher per month rounds down to whole CZK. A month can be closed only after it has ended and every lesson in it is marked; afterwards no lesson dated in it can be added, moved, cancelled or re-marked. A close refused for a missing rate locks nothing (amended 2026-12-03, audit finding 16). Export: CSV (`;`, UTF-8 with BOM).
 
 ### Lessons
 - **A11 Excuse** counts as excused when made ≥ 24 h before the lesson start (Europe/Prague). The teacher may still mark attended if the child came.
@@ -60,7 +60,7 @@ No deployment, hosting account, domain, real payment / mail / SMS provider, VAT,
 - **A18 Links** are valid 30 minutes, single use; a parent session lasts 30 days, a staff session 12 hours. Passwords ≥ 10 characters; sign-in attempts are rate limited. Office/director set a new password for a staff member who forgot it.
 - **A19 Photo consent** is per child, default "no".
 - **A20 Erasure.** The office marks a family as left. One year later its personal data is deleted in all services; invoices, with the name on them, stay ten years. Backups age out within 30 days.
-- **A21 Messages choices:** parents can switch off, per channel, place offers, lesson cancellations, make-up bookings and school announcements. Invoices, reminders and sign-in links always go.
+- **A21 Messages choices:** parents can switch off, per channel, place offers, lesson cancellations, make-up bookings and school announcements. Invoices, reminders and sign-in links always go. Trial invitations and moved-lesson emails can be switched off too (amended 2026-12-03, audit finding 18).
 - **A22 Language:** each family has `cs` or `en`; parent screens and parent messages exist in both; staff screens are Czech only.
 - **A23 Teacher visibility:** a teacher sees only students they have an active or upcoming lesson with (or taught in the current school year): name, parents' phone and email, notes.
 
@@ -75,6 +75,17 @@ No deployment, hosting account, domain, real payment / mail / SMS provider, VAT,
 - **A29 Restoring and re-enrolment mail** (a cancellation by the school taken back; a round opened) always goes; parents cannot switch it off.
 - **A30 Concerts:** a group lesson that clashes for one performer is cancelled whole. Editing changes title and program, not date, time or hall.
 - **A31 A teacher who left:** the office is shown their lessons ahead; a placement change also cancels (by the school) the family's make-up bookings with that teacher.
+- **A32 Money back with no invoice to come** (money for term 1 is due after 31 January, usually after the term-2 invoice) stays waiting; the office sees those families and sums and may repay by transfer. A1 is unchanged.
+- **A33 Card payments can be switched off** altogether; then nothing offers them.
+- **A34 A rental recorded by mistake** can be deleted by the office while it is on no invoice.
+- **A35 Bank rows that pay nothing** (unmatched or set aside), and rows paying an erased family's invoice, lose payer name, message and note: the former 365 days after upload (configurable), the latter by the next daily run, or at once when assigned.
+- **A36 After a restore** reminders and new blocks are on hold until the office loads a statement or lifts the hold.
+- **A37 A place that ended before its invoice** (ended by the office, or the family marked left) is charged for the lessons before its end. A family marked left ends its places that day, or the next day for a place whose lesson that day has started; as in A26, no money back is given for lessons dated from that day.
+- **A38 Money back is computed from the invoice:** the invoiced term price divided by the invoiced number of lessons, whatever changed since. No second-child discount is taken off it (A2).
+- **A39 A same-day cancellation SMS** is not sent once the lesson has started; the email still is.
+- **A40 Bulk email to one instrument** reaches parents of current pupils of individual courses of that instrument, each family once; group courses have no instrument.
+- **A41 Staff change their own password** by giving the current one; it signs them out elsewhere.
+- **A42 The school's address and company number**, when set, are kept on each invoice as issued and printed with it. An invoice of zero total asks for no payment.
 
 ## Success measures (OKR)
 

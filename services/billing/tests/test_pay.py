@@ -14,7 +14,7 @@ from .conftest import ok, refused, uid
 
 
 class School:
-    """School's close endpoint, faked at the transport."""
+    """School's month endpoints, faked at the transport."""
 
     def __init__(self, office) -> None:
         self.office = office
@@ -31,7 +31,9 @@ class School:
     def handle(self, request: httpx.Request) -> httpx.Response:
         secret = self.office.app.state.settings.internal_token_secret
         claims = auth.verify_token(secret, request.headers[auth.TOKEN_HEADER])
-        assert (claims["role"], request.method) == ("service", "POST")
+        assert claims["role"] == "service"
+        locks = request.url.path.endswith("/close")
+        assert request.method == ("POST" if locks else "GET")
         self.calls.append(request.url.path)
         if self.on_call:
             self.on_call()
@@ -135,7 +137,7 @@ def test_closing_freezes_hours_and_pay(office, school):
     jana, _ = october(office, school)
     assert ok(office.get("/months")) == []
     closed = ok(close(office, "2026-10"))
-    assert school.calls == ["/internal/months/2026-10/close"]
+    assert school.calls == ["/internal/months/2026-10", "/internal/months/2026-10/close"]
     assert (closed["month"], closed["closed_on"], figures(closed)) == (
         "2026-10",
         "2026-08-18",
@@ -145,7 +147,7 @@ def test_closing_freezes_hours_and_pay(office, school):
     ok(office.rate(jana, "2026-01-01", 9000, 9000))
     school.lessons.clear()
     assert ok(close(office, "2026-10", role="director")) == closed
-    assert len(school.calls) == 1
+    assert len(school.calls) == 2
     assert ok(office.get("/months")) == [closed]
 
 
@@ -181,6 +183,12 @@ def test_a_missing_rate_stores_nothing_and_closing_again_works(office, school):
     school.lessons.pop()
     ok(office.rate(jana, "2026-07-01", 300, 600))
     assert figures(ok(close(office))) == [("Jana", 60, 0, 300)]
+
+
+def test_finding_16_with_a_rate_missing_school_is_not_asked_to_lock(office, school):
+    school.lesson(uid(77), "Neznámý", "2026-07-07", "group", 60)
+    refused(close(office), 409, "rate_not_set")
+    assert school.calls == ["/internal/months/2026-07"]
 
 
 @pytest.mark.parametrize(
@@ -230,7 +238,7 @@ def test_no_lock_is_held_while_school_is_asked(office, school):
 
     school.on_call = lock_is_free
     ok(close(office))
-    assert len(school.calls) == 1
+    assert len(school.calls) == 2
 
 
 def test_closing_twice_at_once_makes_one_record(office, school):

@@ -52,7 +52,8 @@ docker compose exec identity python -m app.cli create-director --email boss@exam
 
 Office, director and teachers sign in with e-mail and password. Parents have no password:
 on the sign-in page they ask for a link, and it comes to them by e-mail. The screens for
-staff are in Czech; the names below are what the menu says.
+staff are in Czech; the names below are what the menu says. Staff change their own password
+on **Změna hesla** (they give the current one); that signs them out everywhere else.
 
 **Setting up (once, and each school year)**
 
@@ -72,7 +73,10 @@ staff are in Czech; the names below are what the menu says.
   There the office invites to a trial lesson, offers a place or puts the child on a waiting
   list (**Čekací listiny**). Group times are made on **Skupiny**.
 - The parent accepts the offer after signing in. The lessons then appear in **Rozvrh**.
-- **Rodiny** (Families): contacts, children, marking a family as left.
+- **Rodiny** (Families): contacts, children, marking a family as left. Marking it ends each
+  of its places from that day (from the next day for a place whose lesson that day has
+  already started). Lessons before that are still invoiced if they were not yet; no money
+  back is given for lessons from that day on.
 
 **Lessons**
 
@@ -84,13 +88,25 @@ staff are in Czech; the names below are what the menu says.
 **Money**
 
 - **Faktury**: choose the term and press **Vystavit faktury**. Check the preview first;
-  an issued invoice cannot be taken back.
+  an issued invoice cannot be taken back. A place that ended before it was invoiced is
+  charged for the lessons before its end. A term nobody is enrolled in is listed too, so
+  that an instrument rented on into it is invoiced. The school's address and company number
+  are printed if set (see [Before real use](#before-real-use)). When money back covers the
+  whole sum, the invoice and its e-mail ask for no payment.
 - **Banka**: download the statement from the bank and press **Nahrát výpis**. The file is a
   CSV whose first line is exactly
   `date;amount;currency;variable_symbol;account_name;message`, with dates as `2026-09-30`.
-  Payments that match no invoice are listed to be assigned by hand.
-- **Neuhrazené**: unpaid invoices. Reminders go out by themselves.
-- **Vratky**: money to be given back.
+  Payments that match no invoice are listed to be assigned by hand. A row that pays nothing
+  (not assigned, or set aside) loses the payer's name, the message and the note 365 days
+  after it was loaded (`BANK_WORDS_KEEP_DAYS`); so does a row paying an invoice of an erased
+  family. The amount, date and variable symbol stay.
+- **Neuhrazené**: unpaid invoices. Reminders go out by themselves. After a
+  [restore](#restore) reminders and new blocks are on hold; a banner here and on **Banka**
+  says so until a statement is loaded or the hold is lifted by its button.
+- **Vratky**: money back for lessons never made up. It is taken off the family's next
+  invoice made after it becomes due. Money for the first term is due only after 31 January,
+  usually after the second term's invoice: the screen lists the families for whom no invoice
+  is left to come, so that the office can repay them by transfer and record it.
 
 **Renting an instrument** (**Nástroje**)
 
@@ -99,19 +115,25 @@ staff are in Czech; the names below are what the menu says.
 3. When it comes back, **Zaznamenat vrácení** with its condition; then record the deposit
    as returned once you have sent it.
 
+A rental recorded by mistake can be deleted (**Smazat**) as long as it is on no invoice.
+
 **Closing a month** (**Odměny učitelů**, Teachers' pay)
 
 1. When the month is over, every lesson in it needs its attendance marked.
 2. **Uzavřít měsíc**. If lessons are unmarked, they are listed; mark them and try again.
-   If a teacher has no rate, the director sets it in **Sazby a nájemné**, then close again.
+   If a teacher has no rate, nothing is closed or locked: the director sets the rate in
+   **Sazby a nájemné**, then close again.
 3. **Stáhnout pro účetní (CSV)** gives the file for the accountant.
 
 A closed month cannot be changed.
 
 **Messages and the rest**
 
-- **Zprávy**: an e-mail to the whole school, a teacher's families or a course.
-  **Odeslané zprávy** shows what was sent.
+- **Zprávy**: an e-mail to the whole school, a teacher's families, a course, or the
+  families of everyone who learns one instrument. **Odeslané zprávy** shows what was sent.
+  Parents choose which notices they get, trial invitations and moved lessons included. The
+  text message about a lesson cancelled on the same day is not sent once the lesson has
+  started.
 - **Koncerty**: concerts. **Čísla**: numbers about the school.
 
 ## Sample data
@@ -142,7 +164,8 @@ scripts/backup.sh
 ```
 
 **Check now and then** that `docker compose ps` says `healthy` for `backup`. `unhealthy`
-means the last backup failed or the newest one is more than 26 hours old. The reason is in:
+means the last backup failed, the newest one is more than 26 hours old, or a restore did not
+finish (until it does, no backup is made and none is removed). The reason is in:
 
 ```sh
 docker compose logs backup
@@ -173,8 +196,12 @@ scripts/restore.sh 2026-12-03_19-12-04
 It checks the backup, asks you to type `yes`, stops the system, saves the present state as
 a backup ending `-before-restore` (so you can go back), restores, and starts again. A
 damaged backup is refused before anything is touched. If it stops with an error, read what
-it printed: it says what state the data is in and what to do. Do not run two restores at
-once.
+it printed: it says what state the data is in and what to do. A second restore started while
+one is running is refused.
+
+While a restore is unfinished the databases are marked: the four services refuse to start
+and report unhealthy, and no backup is made. Run the restore again until it finishes; do
+not start the system by hand.
 
 If the present databases are too damaged to be saved first, and only then:
 
@@ -189,11 +216,12 @@ scripts/restore.sh 2026-12-03_19-12-04 --yes --without-saving
 - Applications, marks, invoices and payments entered after the backup are gone.
 - Invoices issued after the backup are gone, and **their numbers will be used again**. Look
   in `data/outbox/email/` for invoices that already went out.
-- A family who paid after the backup **may already have been sent a reminder**, or be blocked
-  from booking make-ups: the daily check of unpaid invoices runs from 06:00 as soon as the
-  system is up, possibly before you can do anything. Load the latest bank statement **at
-  once** (a payment that matches its invoice lifts the block; assign unmatched ones in
-  **Banka**), then look in `data/outbox/email/` and tell those families.
+- Payments made after the backup are missing. So that nobody is reminded or newly blocked
+  from booking make-ups for them, **reminders and new blocks are on hold** after a restore.
+  Load the latest bank statement in **Banka** (that lifts the hold; assign unmatched
+  payments by hand), or lift the hold with the button there. A family already blocked in the
+  backup stays blocked until its payment is in. Card payments are in no statement of their
+  own: check them with the card provider.
 - Messages that were sent stay sent; ones still waiting at the time of the backup are sent
   again.
 - Message files of anything sent after the backup stay in `data/outbox/`, and erasing that
@@ -236,7 +264,8 @@ its data alone. Run one at a time.
 
 - **E-mail and text messages are not sent.** Each is written as a file in
   `data/outbox/email/` or `data/outbox/sms/`. Parents' sign-in links arrive there.
-- **Card payments are a test provider.** No money moves.
+- **Card payments are a test provider.** No money moves. `CARD_PROVIDER=none` removes card
+  payment altogether.
 - **The bank is a file you upload.** Nothing connects to a bank, and the file's format is
   the system's own (see above): a real bank's export may need converting.
 - The default bank account on invoices is not a real account.
@@ -246,19 +275,32 @@ its data alone. Run one at a time.
 
 ## Before real use
 
-- Choose and build a real **e-mail** sender and **text message** provider, and a **card**
-  provider (or leave cards out). Without e-mail, parents cannot sign in.
-- Check with an accountant: VAT, what an invoice must show, how long to keep it, and the
-  teachers' pay file. Check the handling of personal data, children's included, with
-  someone who knows the law. The answers the system assumes are listed in the
+Go through this list before the first real family. The settings go in `.env`
+(see [.env.example](.env.example)); on Kubernetes in `deploy/k8s/secret.yaml`.
+
+- [ ] **Card payments.** Set `CARD_PROVIDER=none` until a real provider has been chosen and
+  built. The default, `fake`, lets a parent "pay" with a test card and no money moves.
+- [ ] **Secrets**, your own, 32 random characters or more: `INTERNAL_TOKEN_SECRET` and
+  `CARD_CALLBACK_SECRET`.
+- [ ] **Database passwords** (`IDENTITY_DB_PASSWORD`, `SCHOOL_DB_PASSWORD`,
+  `BILLING_DB_PASSWORD`, `MESSAGES_DB_PASSWORD`), set **before the first start**.
+- [ ] **Bank account.** The default `SCHOOL_ACCOUNT_NUMBER` is a placeholder, not a real
+  account. Set it before the first invoice: an issued invoice cannot be changed.
+- [ ] **School details** on invoices: `SCHOOL_ACCOUNT_NAME` (the school's name),
+  `SCHOOL_ADDRESS` and `SCHOOL_COMPANY_ID` (IČO). Also before the first invoice.
+- [ ] **E-mail and text messages.** Nothing is sent: both only land as files in
+  `data/outbox/`. Real senders must be chosen and built; without e-mail, parents cannot
+  sign in.
+- [ ] **Address and HTTPS.** As it is, the system answers only on the computer it runs on.
+  For others you need a server, a domain and HTTPS in front of it, with `PUBLIC_URL`,
+  `COOKIE_SECURE=true` and `TRUSTED_PROXIES` set to match.
+- [ ] **Backups off the machine.** Arrange copies of `data/backups/` to another place,
+  someone who looks at their health, and try a restore on a spare computer.
+- [ ] **No sample data.** Start with an empty system, never one that had sample data.
+- [ ] **The first director's password.** A long one of your own, not one from this page.
+- [ ] **Legal checks** with an accountant and someone who knows the law: VAT (none is
+  charged), what an invoice must show, how long records are kept, the teachers' pay file,
+  and the handling of personal data, children's included. The answers the system assumes
+  are listed in the
   [requirements](_bmad-output/initiative-songthrush/prd-songthrush/prd-songthrush.md) for
   the owners to confirm.
-- In `.env`, **before the first start** with real data: your own `INTERNAL_TOKEN_SECRET`,
-  `CARD_CALLBACK_SECRET` and database passwords, the school's `SCHOOL_ACCOUNT_NAME` and
-  `SCHOOL_ACCOUNT_NUMBER`.
-- Decide where it runs. As it is, it answers only on the computer it runs on. For others to
-  reach it you need a server, a domain and HTTPS in front of it, with `PUBLIC_URL`,
-  `COOKIE_SECURE=true` and `TRUSTED_PROXIES` set to match.
-- Arrange copies of the backups to another place, someone who looks at their health, and
-  try a restore on a spare computer.
-- Start with an empty system, never one that had sample data.

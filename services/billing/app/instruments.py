@@ -188,6 +188,30 @@ def take_back(
     return rental_rows(session, [rental])[0]
 
 
+def _billed(session: Session, rentals: Sequence[Rental]) -> set[uuid.UUID]:
+    """Those any invoice line names."""
+    return set(
+        session.scalars(
+            select(InvoiceLine.rental_id).where(
+                InvoiceLine.rental_id.in_([r.id for r in rentals])
+            )
+        )
+    )
+
+
+def delete(session: Session, rental_id: uuid.UUID) -> None:
+    """A rental recorded by mistake, on no invoice yet. An open one frees the
+    instrument."""
+    payments.lock(session)
+    rental = _rental(session, rental_id)
+    if _billed(session, [rental]):
+        raise ApiError(409, "rental_billed", "The rental is on an invoice")
+    if rental.returned_on is None:
+        _instrument(session, rental.instrument_id).state = "available"
+    session.delete(rental)
+    session.flush()
+
+
 # --- deposits ----------------------------------------------------------------------------
 
 
@@ -238,6 +262,7 @@ def rental_rows(session: Session, rentals: Sequence[Rental]) -> list[dict]:
         )
     }
     families = dict(session.execute(select(Family.family_id, Family.name)).all())
+    billed = _billed(session, rentals)
     rows = []
     for rental in rentals:
         instrument = instruments[rental.instrument_id]
@@ -272,6 +297,7 @@ def rental_rows(session: Session, rentals: Sequence[Rental]) -> list[dict]:
                 ),
                 "deposit_repaid_on": rental.deposit_repaid_on,
                 "deposit_repaid_note": rental.deposit_repaid_note,
+                "deletable": rental.id not in billed,
             }
         )
     return rows

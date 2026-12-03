@@ -623,6 +623,10 @@ def add_application(family_id: uuid.UUID, body: NewApplication, session: Session
 def mark_left(family_id: uuid.UUID, session: SessionDep):
     """Withdraws open offers, closes open applications, ends enrolments, cancels trials.
 
+    Each ended enrolment gets the first day without lessons as its end date: today, or
+    tomorrow if today's lesson has started; an earlier one it already has stays. What was
+    had before that day can still be invoiced.
+
     Unmarked lessons still ahead go with the enrolments, make-up bookings are cancelled
     and pending re-enrolments declined (`lessons.sync`).
     """
@@ -641,6 +645,9 @@ def mark_left(family_id: uuid.UUID, session: SessionDep):
                 )
             ):
                 enrolment.status = "ended"
+                since = placement.first_day_without(session, enrolment, clock.today())
+                if enrolment.end_date is None or enrolment.end_date > since:
+                    enrolment.end_date = since
         # First: `sync` withdraws what an end date would otherwise keep.
         joining.change_family(session, family, {"status": "left", "left_at": clock.now()})
         lessons.sync_family(session, family.id)

@@ -67,7 +67,8 @@ def test_one_invoice_per_family_with_the_second_child_discounted(office):
     assert [i["id"] for i in ok(office.parent(family, "GET", "/family/invoices"))] == [
         invoice["id"]
     ]
-    assert ok(office.parent(family, "GET", f"/family/invoices/{invoice['id']}")) == invoice
+    shown = ok(office.parent(family, "GET", f"/family/invoices/{invoice['id']}"))
+    assert shown == {**invoice, "card": True}
     assert "vat" not in str(invoice).lower() and "dph" not in str(invoice).lower()
 
 
@@ -85,6 +86,7 @@ def test_the_issued_event_is_in_the_familys_language(office):
         "term_name": "2026/27, term 1",
         "account_name": "Songthrush",
         "account_number": "1000000001/0100",
+        "card": True,
         "lines": [
             {"kind": kind, "student_name": name, "course_name": course, "lesson_date": None,
              "amount": amount}

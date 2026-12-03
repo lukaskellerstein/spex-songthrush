@@ -276,6 +276,7 @@ def test_money_back_after_the_term_once(town):
         {
             "refund_id": due[0]["refund_id"],
             "lesson_id": lessons["never"]["id"],
+            "enrolment_id": lessons["who"]["enrolment"],
             "family_id": lessons["who"]["family"],
             "student_name": "Dítě 1",
             "course_name": due[0]["course_name"],

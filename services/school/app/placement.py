@@ -316,6 +316,25 @@ def _keep_last_week(
 # --- one enrolment -----------------------------------------------------------------------
 
 
+def first_day_without(session: Session, enrolment: Enrolment, since: date) -> date:
+    """`since`, or the day after it when it is today and a lesson is already under way:
+    that one was had."""
+    if since != clock.today():
+        return since
+    todays = session.scalars(
+        select(Lesson)
+        .join(LessonStudent, LessonStudent.lesson_id == Lesson.id)
+        .where(
+            LessonStudent.enrolment_id == enrolment.id,
+            Lesson.origin != "makeup",
+            Lesson.date == since,
+        )
+    )
+    if any(lessons.has_started(lesson) for lesson in todays):
+        return since + timedelta(days=1)
+    return since
+
+
 def change_enrolment(session: Session, enrolment_id: uuid.UUID, change: Change) -> date:
     """Another teacher, room or weekly time for an individual enrolment, from a date.
     Returns the day from which it applies."""
@@ -378,19 +397,7 @@ def end_enrolment(session: Session, enrolment_id: uuid.UUID, since: date) -> dat
     _check_since(session, since, term)
     if enrolment.end_date is not None and since >= enrolment.end_date:
         raise _date_invalid()
-    if since == clock.today():
-        # A lesson already under way was had.
-        todays = session.scalars(
-            select(Lesson)
-            .join(LessonStudent, LessonStudent.lesson_id == Lesson.id)
-            .where(
-                LessonStudent.enrolment_id == enrolment.id,
-                Lesson.origin != "makeup",
-                Lesson.date == since,
-            )
-        )
-        if any(lessons.has_started(lesson) for lesson in todays):
-            since += timedelta(days=1)
+    since = first_day_without(session, enrolment, since)
     slot = timetable.slot_on(session, enrolment, since)
     enrolment.end_date = since
     for confirmation in _pending(session, [enrolment.id]):

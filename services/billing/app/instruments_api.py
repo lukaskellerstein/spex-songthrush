@@ -89,6 +89,11 @@ def rentals(session: SessionDep):
     return instruments.rentals(session)
 
 
+@router.delete("/rentals/{rental_id}", status_code=204)
+def delete_rental(rental_id: uuid.UUID, session: SessionDep):
+    instruments.delete(session, rental_id)
+
+
 @router.post("/rentals/{rental_id}/return")
 def take_back(rental_id: uuid.UUID, body: ReturnBody, session: SessionDep):
     return instruments.take_back(session, rental_id, **body.model_dump())

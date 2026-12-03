@@ -35,6 +35,7 @@ class Enrolment(Base):
     course_name_cs: Mapped[str]
     term_end: Mapped[date]
     status: Mapped[str]  # active | ended
+    instrument: Mapped[str | None]  # individual lessons only
     version: Mapped[int]
 
 
@@ -88,8 +89,9 @@ class BulkEmail(Base):
     __tablename__ = "bulk_emails"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)  # chosen by the sender
-    target: Mapped[str]  # school | teacher | course
+    target: Mapped[str]  # school | teacher | course | instrument
     target_id: Mapped[uuid.UUID | None]
+    instrument: Mapped[str | None]  # of target "instrument"
     subject_cs: Mapped[str]
     body_cs: Mapped[str]
     subject_en: Mapped[str | None]

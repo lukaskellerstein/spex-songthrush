@@ -13,7 +13,11 @@ const confirmed = (answer = true) => {
   return confirm;
 };
 
-const targets = { teachers: [{ id: "t1", name: "Petr Dvořák" }], courses: [{ id: "c1", name: "Housle 45 min" }] };
+const targets = {
+  teachers: [{ id: "t1", name: "Petr Dvořák" }],
+  courses: [{ id: "c1", name: "Housle 45 min" }],
+  instruments: ["flute", "violin"],
+};
 const routes = {
   "GET /messages/bulk/targets": { body: targets },
   "POST /messages/bulk/preview": { body: { recipients: 3, english: 1, opted_out: 2 } },
@@ -176,7 +180,14 @@ describe("the office's sent log", () => {
 });
 
 const allOn: Preferences = {
-  email: { place_offer: true, lesson_cancellation: true, makeup_booking: true, announcement: true },
+  email: {
+    trial_invitation: true,
+    place_offer: true,
+    lesson_cancellation: true,
+    lesson_moved: true,
+    makeup_booking: true,
+    announcement: true,
+  },
   sms: { lesson_cancellation: true },
 };
 
@@ -184,7 +195,7 @@ describe("the parent's choices", () => {
   it.each([
     ["cs", "Které zprávy chcete dostávat", "Oznámení školy", "Lekce zrušená v týž den", "Uložit", "Uloženo."],
     ["en", "Which messages you get", "School announcements", "A lesson cancelled on the same day", "Save", "Saved."],
-  ] as const)("saves the five switches (%s)", async (language, title, announcement, sms, save, saved) => {
+  ] as const)("saves the seven switches (%s)", async (language, title, announcement, sms, save, saved) => {
     const chosen = {
       email: { ...allOn.email, announcement: false },
       sms: { lesson_cancellation: false },
@@ -195,7 +206,7 @@ describe("the parent's choices", () => {
     });
     renderAt("/family/messages");
     const choices = await form(title);
-    expect(choices.getAllByRole("checkbox")).toHaveLength(5);
+    expect(choices.getAllByRole("checkbox")).toHaveLength(7);
     await userEvent.click(choices.getByLabelText(announcement));
     await userEvent.click(choices.getByLabelText(sms));
     await userEvent.click(choices.getByRole("button", { name: save }));

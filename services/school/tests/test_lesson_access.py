@@ -39,7 +39,10 @@ STAFF = [
     ("PUT", "/lessons/{lesson_id}/marks"),
 ]
 TEACHER = [("GET", "/teaching/students")]
-SERVICE = [("POST", "/internal/months/{month}/close")]
+SERVICE = [
+    ("GET", "/internal/months/{month}"),
+    ("POST", "/internal/months/{month}/close"),
+]
 
 # Valid bodies and queries, so that nothing but the access decides the answer.
 ID = str(uuid.uuid4())
@@ -59,7 +62,7 @@ BODIES = {
 def request(town, role, method, template, user_id=None):
     path = concrete(template)
     if "{month}" in template:
-        path = "/internal/months/2026-07/close"
+        path = template.replace("{month}", "2026-07")
     if template in ("/lessons", "/trials"):
         path += "?from=2026-09-01&to=2026-09-30"
     body = BODIES.get(template) if method in ("POST", "PUT") else None

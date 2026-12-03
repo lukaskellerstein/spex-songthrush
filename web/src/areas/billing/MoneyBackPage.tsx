@@ -23,6 +23,7 @@ export function MoneyBackPage() {
       {data === null && !error && <p>{t("app.loading")}</p>}
       {data && (
         <>
+          <NoInvoiceToCome waiting={waiting} />
           <h2>{t("moneyBack.waiting")}</h2>
           {waiting.length === 0 && <p className="muted">{t("moneyBack.empty")}</p>}
           {waiting.map(card)}
@@ -35,6 +36,36 @@ export function MoneyBackPage() {
         </>
       )}
     </>
+  );
+}
+
+/** Money for term 1 is due only after it ends, usually when term 2 is invoiced already:
+ *  whom no further invoice waits for, and how much (A1). */
+function NoInvoiceToCome({ waiting }: { waiting: Credit[] }) {
+  const { t, language } = useI18n();
+  const families = new Map<string, { name: string; sum: number }>();
+  for (const credit of waiting) {
+    if (credit.next_invoice) continue;
+    const name = credit.family_name || t("invoices.unknownFamily");
+    const sum = (families.get(credit.family_id)?.sum ?? 0) + credit.remaining;
+    families.set(credit.family_id, { name, sum });
+  }
+  return (
+    <section className="card" aria-label={t("moneyBack.noInvoice")}>
+      <h2>{t("moneyBack.noInvoice")}</h2>
+      <p>{t("moneyBack.late")}</p>
+      {families.size === 0 ? (
+        <p className="muted">{t("moneyBack.noInvoiceNone")}</p>
+      ) : (
+        <ul>
+          {[...families].map(([id, family]) => (
+            <li key={id}>
+              {family.name}: {formatMoney(family.sum, language)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

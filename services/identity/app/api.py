@@ -23,6 +23,7 @@ router = APIRouter()
 Anyone = [Depends(public)]
 Signed = Depends(require("parent", "office", "director", "teacher"))
 Manager = Depends(require("office"))  # office, and so the director
+Staff = Depends(require("office", "director", "teacher"))  # who has a password
 
 
 class PasswordSignIn(BaseModel):
@@ -46,6 +47,11 @@ class NewAccount(BaseModel):
 
 
 class NewPassword(BaseModel):
+    password: str = Field(max_length=1024)
+
+
+class OwnPassword(BaseModel):
+    current: str = Field(max_length=1024)
     password: str = Field(max_length=1024)
 
 
@@ -222,6 +228,45 @@ def me(session: SessionDep, principal: Principal = Signed):
     if account is None or not account.active:
         raise ApiError(401, "not_signed_in", "Not signed in")
     return _me(account)
+
+
+@router.post("/me/password", status_code=204)
+def change_own_password(
+    body: OwnPassword, request: Request, response: Response, principal: Principal = Staff
+):
+    """Every other session of the account ends; this browser gets a new one. A wrong
+    current password counts against the same limits as a failed sign-in."""
+    _check_password(body.password)
+    token = role = None
+    # Its own transaction: a refused attempt must still be counted, so raise after it.
+    with request.app.state.db.session() as session:
+        account = session.get(Account, principal.id)
+        if account is None or not account.active:
+            raise ApiError(401, "not_signed_in", "Not signed in")
+        by_email = f"password:email:{account.email}"
+        by_address = f"password:address:{_client_address(request)}"
+        limited = ratelimit.exceeded(
+            session,
+            {
+                by_email: rules.PASSWORD_FAILURES_PER_EMAIL,
+                by_address: rules.PASSWORD_FAILURES_PER_ADDRESS,
+            },
+        )
+        if not limited:
+            # Read again under the lock: a reset or deactivation may be under way.
+            session.refresh(account, with_for_update=True)
+            if account.active and security.verify_password(account.password_hash, body.current):
+                service.set_password(session, account, body.password)
+                session.flush()
+                token = service.start_session(session, account)
+                role = account.role
+            else:
+                ratelimit.record(session, (by_email, by_address))
+    if limited:
+        raise ratelimit.too_many_attempts()
+    if token is None:
+        raise ApiError(401, "invalid_credentials", "Wrong password")
+    _set_cookie(request, response, token, role)
 
 
 # --- staff accounts --------------------------------------------------------------------

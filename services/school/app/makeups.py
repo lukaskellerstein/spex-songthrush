@@ -306,6 +306,7 @@ def refunds_due(session: Session) -> None:
             {
                 "refund_id": refund.id,
                 "lesson_id": lesson.id,
+                "enrolment_id": entry.enrolment_id,
                 "family_id": family.id,
                 "student_name": student.name,
                 "course_name": joining.course_name(course, course.instrument, family.language),
