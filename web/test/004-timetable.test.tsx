@@ -10,6 +10,7 @@ const CHILDREN = [
   {
     student_id: 1,
     name: 'Anna Smith',
+    notes: [],
     lessons: [
       {
         id: 1,

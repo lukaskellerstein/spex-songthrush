@@ -4,7 +4,9 @@ import type { Me, Role } from './api'
 import type { Key } from './i18n'
 import { Accounts } from './pages/Accounts'
 import { Applications } from './pages/Applications'
+import { Attendance } from './pages/Attendance'
 import { Buildings } from './pages/Buildings'
+import { Cancellations } from './pages/Cancellations'
 import { ChildLessons } from './pages/ChildLessons'
 import { Courses } from './pages/Courses'
 import { Families } from './pages/Families'
@@ -47,6 +49,7 @@ export const SCREENS: Screen[] = [
     render: () => <Accounts key="teacher" role="teacher" title="nav.teacherAccounts" />,
   },
   { path: '/timetable', label: 'nav.timetable', roles: ['office'], render: () => <Timetable /> },
+  { path: '/cancellations', label: 'nav.cancellations', roles: ['office'], render: () => <Cancellations /> },
   { path: '/applications', label: 'nav.applications', roles: ['office'], render: () => <Applications /> },
   { path: '/families', label: 'nav.families', roles: ['office'], render: () => <Families /> },
   { path: '/write', label: 'nav.write', roles: ['office'], render: () => <WriteParents /> },
@@ -56,6 +59,7 @@ export const SCREENS: Screen[] = [
   { path: '/courses', label: 'nav.courses', roles: ['office'], render: () => <Courses /> },
   { path: '/prices', label: 'nav.prices', roles: ['director'], render: () => <Prices /> },
   { path: '/my-timetable', label: 'nav.myTimetable', roles: ['teacher'], render: () => <MyTimetable /> },
+  { path: '/attendance', label: 'nav.attendance', roles: ['teacher'], render: () => <Attendance /> },
   { path: '/lessons', label: 'nav.lessons', roles: ['parent'], render: () => <ChildLessons /> },
   { path: '/offers', label: 'nav.offers', roles: ['parent'], render: () => <MyOffers /> },
   { path: '/my-hours', label: 'nav.myHours', roles: ['teacher'], render: () => <MyHours /> },

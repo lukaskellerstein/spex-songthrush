@@ -1,5 +1,7 @@
-// The coming lessons of a parent's children, in the language the parent chose.
-import { Stack, Table, Text, Title } from '@mantine/core'
+// The coming lessons of a parent's children, which the parent can excuse, and the teachers'
+// notes, in the language the parent chose.
+import { Button, Stack, Table, Text, Title } from '@mantine/core'
+import { api } from '../api'
 import { useLanguage, useT, type Key } from '../i18n'
 import { useData } from '../useData'
 import { Page } from './Page'
@@ -17,13 +19,24 @@ interface Child {
     building: string
     room: string
     status: 'planned' | 'cancelled_teacher' | 'cancelled_school'
+    mark: string | null
+    moved_from: string | null
+    can_excuse: boolean
+  }[]
+  notes: {
+    id: number
+    date: string
+    course: string
+    teacher: string
+    mark: string | null
+    note: string
   }[]
 }
 
 export function ChildLessons() {
   const t = useT()
   const locale = useLanguage() === 'cs' ? 'cs-CZ' : 'en-GB'
-  const { data, error } = useData<Child[]>('/api/school/my/timetable')
+  const { data, error, notice, run } = useData<Child[]>('/api/school/my/timetable')
   const day = (value: string) =>
     new Date(`${value}T12:00:00`).toLocaleDateString(locale, {
       weekday: 'long',
@@ -32,8 +45,13 @@ export function ChildLessons() {
       year: 'numeric',
     })
 
+  async function excuse(lesson: number, student: number) {
+    if (!window.confirm(t('excuse.confirm'))) return
+    await run(() => api(`/api/school/my/lessons/${lesson}/excuse`, { student_id: student }))
+  }
+
   return (
-    <Page title="nav.lessons" error={error}>
+    <Page title="nav.lessons" error={error} notice={notice}>
       {data?.map((child) => (
         <Stack key={child.student_id} gap="xs">
           <Title order={3}>{child.name}</Title>
@@ -52,12 +70,32 @@ export function ChildLessons() {
                     {lesson.building}, {lesson.room}
                   </Table.Td>
                   <Table.Td>
-                    {lesson.status !== 'planned' && t(`status.${lesson.status}` as Key)}
+                    {lesson.status !== 'planned'
+                      ? t(`status.${lesson.status}` as Key)
+                      : lesson.mark && t(`mark.${lesson.mark}` as Key)}
+                    {lesson.moved_from && (
+                      <Text size="sm">
+                        {t('lessons.movedFrom')} {day(lesson.moved_from)}
+                      </Text>
+                    )}
+                  </Table.Td>
+                  <Table.Td>
+                    {lesson.can_excuse && (
+                      <Button variant="subtle" onClick={() => excuse(lesson.id, child.student_id)}>
+                        {t('excuse.button')}
+                      </Button>
+                    )}
                   </Table.Td>
                 </Table.Tr>
               ))}
             </Table.Tbody>
           </Table>
+          {child.notes.length > 0 && <Title order={4}>{t('lessons.notes')}</Title>}
+          {child.notes.map((note) => (
+            <Text key={note.id}>
+              {day(note.date)}, {note.course}, {note.teacher}: {note.note}
+            </Text>
+          ))}
         </Stack>
       ))}
     </Page>

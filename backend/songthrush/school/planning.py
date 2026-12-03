@@ -5,7 +5,7 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from songthrush.common import clock
@@ -39,6 +39,12 @@ def day_of(moment: float) -> date:
 
 def today() -> date:
     return day_of(clock.now())
+
+
+def moment(day: date, clock_time: str) -> float:
+    """When a Prague date and time is, as the clock counts."""
+    at = datetime.strptime(clock_time, "%H:%M").time()
+    return datetime.combine(day, at, PRAGUE).timestamp()
 
 
 def minutes(clock_time: str) -> int:
@@ -270,6 +276,14 @@ def _check(
         for row in db.scalars(trials)
         if row.id != application_id and row.trial_date.weekday() == weekly.weekday
     ]
+    # Moved and make-up lessons are not at their weekly time.
+    extra = select(Lesson).where(
+        Lesson.status == "planned",
+        or_(Lesson.moved_from.is_not(None), Lesson.makeup_for.is_not(None)),
+        Lesson.date >= max(first, since),
+        Lesson.date <= last,
+    )
+    others += [_dated(db, row) for row in db.scalars(extra) if row.date.weekday() == weekly.weekday]
     wanted = Busy(weekly.teacher_id, weekly.room_id, weekly.start, weekly.end, set(student_ids))
     _check_clashes(db, wanted, others)
 
@@ -299,6 +313,12 @@ def _trial(row: Application) -> Busy:
     return Busy(
         row.trial_teacher_id, row.trial_room_id, row.trial_start, row.trial_end, {row.student_id}
     )
+
+
+def _dated(db: Session, lesson: Lesson) -> Busy:
+    query = select(LessonStudent.student_id).where(LessonStudent.lesson_id == lesson.id)
+    students = set(db.scalars(query))
+    return Busy(lesson.teacher_id, lesson.room_id, lesson.start, lesson.end, students)
 
 
 def _building_of(db: Session, room_id: int) -> int:
@@ -349,34 +369,51 @@ def check_trial(
     end = _end(start, TRIAL_MINUTES)
     _check_place(db, teacher, room, day.weekday(), start, end, instrument)
 
-    others = []
+    wanted = Busy(teacher_id, room_id, start, end, {application.student_id})
+    _check_day(db, year, day, wanted, application.id)
+    return end
+
+
+def _check_day(
+    db: Session,
+    year: SchoolYear,
+    day: date,
+    wanted: Busy,
+    application_id: int | None = None,
+) -> None:
+    """Compare with the dated lessons, the held places and the trials of one day."""
     lessons = select(Lesson).where(Lesson.date == day, Lesson.status == "planned")
-    for lesson in db.scalars(lessons):
-        query = select(LessonStudent.student_id).where(LessonStudent.lesson_id == lesson.id)
-        others.append(
-            Busy(
-                lesson.teacher_id,
-                lesson.room_id,
-                lesson.start,
-                lesson.end,
-                set(db.scalars(query)),
-            )
-        )
+    others = [_dated(db, lesson) for lesson in db.scalars(lessons)]
     for term in (1, 2):
         first, last = term_span(year, term)
         if first <= day <= last:
             others += [
                 _held(hold)
                 for hold in _holds(db, year.year, term, day.weekday())
-                if hold.id != application.id and hold.offer_starts_on <= day
+                if hold.id != application_id and hold.offer_starts_on <= day
             ]
-    trials = select(Application).where(
-        Application.status.in_(OPEN),
-        Application.trial_date == day,
-        Application.id != application.id,
-    )
-    others += [_trial(row) for row in db.scalars(trials)]
-    _check_clashes(db, Busy(teacher_id, room_id, start, end, {application.student_id}), others)
+    trials = select(Application).where(Application.status.in_(OPEN), Application.trial_date == day)
+    others += [_trial(row) for row in db.scalars(trials) if row.id != application_id]
+    _check_clashes(db, wanted, others)
+
+
+def check_move(
+    db: Session, weekly: WeeklyLesson, lesson: Lesson, day: date, start: str, room_id: int
+) -> str:
+    """Refuse a new time for a dated group lesson that breaks a rule; give back its end."""
+    year = db.get(SchoolYear, weekly.year)
+    assert year is not None
+    first, last = term_span(year, weekly.term)
+    if not first <= day <= last or day not in calendar.teaching_days(year):
+        raise _refuse("no_teaching")
+    teacher, room = _teacher_and_room(db, lesson.teacher_id, room_id)
+    end = _end(start, minutes(lesson.end) - minutes(lesson.start))
+    _check_place(db, teacher, room, day.weekday(), start, end, None)
+    wanted = _dated(db, lesson)
+    if len(wanted.students) > room.size:
+        raise _refuse("room_too_small")
+    wanted.room_id, wanted.start, wanted.end = room_id, start, end
+    _check_day(db, year, day, wanted)
     return end
 
 
@@ -414,12 +451,22 @@ def lock_year(db: Session, year: int) -> SchoolYear | None:
     return db.scalar(select(SchoolYear).where(SchoolYear.year == year).with_for_update())
 
 
+def _blank(lesson: Lesson, row: LessonStudent) -> bool:
+    """No note and no mark. An excuse for a lesson that has not begun does not hold the
+    lesson where it is: it moves with the timetable."""
+    if row.note:
+        return False
+    if row.mark is None:
+        return True
+    return row.excused_at is not None and moment(lesson.date, lesson.start) > clock.now()
+
+
 def _untouched(db: Session, lesson: Lesson) -> bool:
     """Nobody has marked, noted, cancelled or moved it, and it is no make-up lesson."""
     if lesson.status != "planned" or lesson.moved_from or lesson.makeup_for:
         return False
     rows = db.scalars(select(LessonStudent).where(LessonStudent.lesson_id == lesson.id))
-    return all(row.mark is None and not row.note for row in rows)
+    return all(_blank(lesson, row) for row in rows)
 
 
 def lessons_of(db: Session, weekly_id: int) -> list[Lesson]:
@@ -439,7 +486,7 @@ def _set_students(db: Session, lesson: Lesson, places: list[Place]) -> None:
     query = select(LessonStudent).where(LessonStudent.lesson_id == lesson.id)
     present = {row.student_id: row for row in db.scalars(query)}
     for student_id, row in present.items():
-        if student_id not in wanted and row.mark is None and not row.note:
+        if student_id not in wanted and _blank(lesson, row):
             db.delete(row)
     for student_id in wanted:
         if student_id not in present:

@@ -51,6 +51,7 @@ describe('A8 each role sees only its own screens', () => {
         'Účty kanceláře',
         'Účty učitelů',
         'Rozvrh',
+        'Zrušené hodiny',
         'Přihlášky',
         'Rodiny',
         'Napsat rodičům',
@@ -63,9 +64,9 @@ describe('A8 each role sees only its own screens', () => {
     ],
     [
       'office',
-      ['Přehled', 'Účty učitelů', 'Rozvrh', 'Přihlášky', 'Rodiny', 'Napsat rodičům', 'Učitelé', 'Budovy a učebny', 'Školní roky', 'Kurzy'],
+      ['Přehled', 'Účty učitelů', 'Rozvrh', 'Zrušené hodiny', 'Přihlášky', 'Rodiny', 'Napsat rodičům', 'Učitelé', 'Budovy a učebny', 'Školní roky', 'Kurzy'],
     ],
-    ['teacher', ['Přehled', 'Můj rozvrh', 'Moje hodiny']],
+    ['teacher', ['Přehled', 'Můj rozvrh', 'Docházka', 'Moje hodiny']],
     ['parent', ['Přehled', 'Rozvrh', 'Nabídky', 'Naše rodina', 'Zprávy']],
   ]
 

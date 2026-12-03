@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from songthrush.common import auth
+from songthrush.common import auth, clock
 from songthrush.common.db import get_db
 from songthrush.common.fields import Clock
 from songthrush.school import planning
@@ -113,12 +113,25 @@ class ChildLesson(Where):
     end: str
     teacher: str
     status: str
+    mark: str | None
+    moved_from: Day | None
+    can_excuse: bool
+
+
+class LessonNote(BaseModel):
+    id: int
+    date: Day
+    course: str
+    teacher: str
+    mark: str | None
+    note: str
 
 
 class Child(BaseModel):
     student_id: int
     name: str
     lessons: list[ChildLesson]
+    notes: list[LessonNote]  # the newest first
 
 
 def _view(db: Session, weekly: WeeklyLesson) -> WeeklyView:
@@ -257,7 +270,7 @@ def dated_lessons(weekly_id: int, db: Session = Depends(get_db)) -> list[DatedVi
     ]
 
 
-def _where(db: Session, weekly: WeeklyLesson, room_id: int) -> dict[str, str]:
+def where(db: Session, weekly: WeeklyLesson, room_id: int) -> dict[str, str]:
     course: GroupCourse | Instrument | None
     if weekly.group_id is not None:
         course = db.get(GroupCourse, weekly.group_id)
@@ -309,7 +322,7 @@ def my_classes(
                 start=weekly.start,
                 end=weekly.end,
                 students=names,
-                **_where(db, weekly, weekly.room_id),
+                **where(db, weekly, weekly.room_id),
             )
         )
     return Classes(lessons=lessons, students=sorted(contacts.values(), key=lambda c: c.name))
@@ -319,7 +332,8 @@ def my_classes(
 def my_timetable(
     principal: auth.Principal = Depends(auth.require("parent")), db: Session = Depends(get_db)
 ) -> list[Child]:
-    """The coming lessons of each of the parent's children, from today on."""
+    """For each of the parent's children: the coming lessons, from today on, and the
+    teachers' notes."""
     students = db.scalars(
         select(Student)
         .join(Family, Family.id == Student.family_id)
@@ -329,28 +343,50 @@ def my_timetable(
     children = []
     for student in students:
         query = (
-            select(Lesson, WeeklyLesson)
+            select(Lesson, WeeklyLesson, LessonStudent, Staff)
             .join(LessonStudent, LessonStudent.lesson_id == Lesson.id)
             .join(WeeklyLesson, WeeklyLesson.id == Lesson.weekly_id)
-            .where(LessonStudent.student_id == student.id, Lesson.date >= planning.today())
+            .join(Staff, Staff.id == Lesson.teacher_id)
+            .where(LessonStudent.student_id == student.id)
             .order_by(Lesson.date, Lesson.start)
         )
-        lessons = []
-        for lesson, weekly in db.execute(query).all():
-            teacher = db.get(Staff, lesson.teacher_id)
-            assert teacher is not None
-            lessons.append(
-                ChildLesson(
-                    id=lesson.id,
-                    date=lesson.date,
-                    start=lesson.start,
-                    end=lesson.end,
-                    teacher=teacher.name,
-                    status=lesson.status,
-                    **_where(db, weekly, lesson.room_id),
+        lessons, notes = [], []
+        for lesson, weekly, row, teacher in db.execute(query).all():
+            coming = lesson.date >= planning.today()
+            if not coming and not row.note:
+                continue
+            place = where(db, weekly, lesson.room_id)
+            if row.note:
+                notes.append(
+                    LessonNote(
+                        id=lesson.id,
+                        date=lesson.date,
+                        course=place["course"],
+                        teacher=teacher.name,
+                        mark=row.mark,
+                        note=row.note,
+                    )
                 )
-            )
-        children.append(Child(student_id=student.id, name=student.name, lessons=lessons))
+            if coming:
+                lessons.append(
+                    ChildLesson(
+                        id=lesson.id,
+                        date=lesson.date,
+                        start=lesson.start,
+                        end=lesson.end,
+                        teacher=teacher.name,
+                        status=lesson.status,
+                        mark=row.mark,
+                        moved_from=lesson.moved_from,
+                        can_excuse=lesson.status == "planned"
+                        and row.mark is None
+                        and planning.moment(lesson.date, lesson.start) > clock.now(),
+                        **place,
+                    )
+                )
+        children.append(
+            Child(student_id=student.id, name=student.name, lessons=lessons, notes=notes[::-1])
+        )
     return children
 
 

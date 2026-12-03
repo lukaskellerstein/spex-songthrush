@@ -172,6 +172,8 @@ class LessonStudent(Base):
     mark: Mapped[str | None] = mapped_column(String(20))
     # attended, excused, not_excused, cancelled_teacher
     note: Mapped[str] = mapped_column(Text, default="")
+    # Set while the mark comes from the parent's excuse, not from the teacher or office.
+    excused_at: Mapped[float | None] = mapped_column(Float(precision=53))
 
 
 class Application(Base):

@@ -70,6 +70,20 @@ the director's password.
 - **Teachers** see their week and their students' contacts under "Můj rozvrh".
   **Parents** see their children's coming lessons under "Rozvrh" ("Lessons").
 
+## Attendance and cancellations
+
+- **Teachers** mark each lesson after it ends under "Docházka": for each student attended,
+  excused, not excused or cancelled by the teacher, with a note such as the homework.
+- **Parents** see the notes under "Rozvrh" ("Lessons") and can excuse a child from a
+  coming lesson there. At least 24 hours before, it counts as excused; later, as not
+  excused. An excuse cannot be taken back.
+- When a teacher is ill, the **office** cancels all their lessons for those days under
+  "Zrušené hodiny". Parents get an email, and also a text message when the lesson is that
+  day. A cancellation cannot be undone for a lesson that has not taken place yet.
+- A cancelled group lesson can be moved there to another teaching day of its term, with
+  the same teacher. Moving it sends no message.
+- Trial lessons are not cancelled by this; plan them again under "Přihlášky".
+
 ## Joining the school
 
 - A **parent** applies without signing in, at <http://localhost:8080/apply> ("Přihláška do
