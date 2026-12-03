@@ -3,7 +3,7 @@ title: 'Instruments are rented and teachers are paid'
 type: feature
 ticket: '6'
 created: '2026-12-03'
-status: built
+status: done
 baseline_revision: 'b5d72ae48ede0aefbf69c4027d4776fe7f575be8'
 route: 'full'
 route_source: 'auto'
