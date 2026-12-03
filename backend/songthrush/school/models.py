@@ -249,3 +249,29 @@ class MoneyBack(Base):
     lesson_id: Mapped[int] = mapped_column(ForeignKey("lessons.id"))
     student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
     recorded_at: Mapped[float] = mapped_column(Float(precision=53))
+
+
+class ConfirmationRound(Base):
+    """The office asks current students to confirm their places in this term."""
+
+    __tablename__ = "confirmation_rounds"
+    __table_args__ = (UniqueConstraint("year", "term"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    year: Mapped[int] = mapped_column(ForeignKey("school_years.year"))
+    term: Mapped[int] = mapped_column(Integer)
+    last_date: Mapped[date] = mapped_column(Date)  # confirming is possible to its end
+    released: Mapped[bool] = mapped_column(Boolean)  # the unconfirmed places are recorded free
+
+
+class ConfirmationAnswer(Base):
+    """A parent confirmed or declined one place of the term before."""
+
+    __tablename__ = "confirmation_answers"
+    __table_args__ = (UniqueConstraint("round_id", "weekly_id", "student_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    round_id: Mapped[int] = mapped_column(ForeignKey("confirmation_rounds.id"))
+    weekly_id: Mapped[int] = mapped_column(Integer)  # of the term before; it may go later
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
+    confirmed: Mapped[bool] = mapped_column(Boolean)

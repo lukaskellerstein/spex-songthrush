@@ -578,30 +578,7 @@ def accept(
     row.status = "accepted"  # no longer a hold, so it does not clash with itself
     db.flush()
 
-    meeting = planning.meeting_like(db, slot)
-    students = []
-    if meeting is not None:
-        students = [
-            timetable.PlaceData(student_id=p.student_id)
-            for p in planning.places_of(db, meeting.id)
-            if p.student_id != row.student_id  # the office may have added them by hand
-        ]
-    students.append(timetable.PlaceData(student_id=row.student_id, starts_on=starts_on))
-    individual = row.instrument_id is not None
-    length = planning.minutes(row.offer_end) - planning.minutes(row.offer_start)
-    data = timetable.WeeklyData(
-        year=row.offer_year,
-        term=1 if row.offer_term == 1 else 2,
-        weekday=row.offer_weekday,
-        start=row.offer_start,
-        teacher_id=row.offer_teacher_id,
-        room_id=row.offer_room_id,
-        instrument_id=row.instrument_id,
-        length_minutes=length if individual else None,
-        group_id=row.group_id,
-        students=students,
-    )
-    timetable.save(db, meeting or WeeklyLesson(), data)
+    timetable.join(db, slot, row.student_id, starts_on)
     _, family = _student(db, row)
     if family.left_on is not None:  # a family that comes back
         family.left_on = None

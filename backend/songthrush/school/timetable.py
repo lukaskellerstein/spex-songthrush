@@ -195,6 +195,46 @@ def save(db: Session, weekly: WeeklyLesson, body: WeeklyData) -> None:
     planning.sync(db, weekly, since=None if new else planning.today())
 
 
+def join(db: Session, slot: WeeklyLesson, student_id: int, starts_on: date) -> None:
+    """Put the student into this weekly time: into the group that meets then, or into a
+    new weekly lesson. Callers commit."""
+    meeting = planning.meeting_like(db, slot)
+    students = []
+    if meeting is not None:
+        students = [
+            PlaceData(student_id=p.student_id)
+            for p in planning.places_of(db, meeting.id)
+            if p.student_id != student_id  # the office may have added them by hand
+        ]
+    students.append(PlaceData(student_id=student_id, starts_on=starts_on))
+    individual = slot.instrument_id is not None
+    length = planning.minutes(slot.end) - planning.minutes(slot.start)
+    data = WeeklyData(
+        year=slot.year,
+        term=1 if slot.term == 1 else 2,
+        weekday=slot.weekday,
+        start=slot.start,
+        teacher_id=slot.teacher_id,
+        room_id=slot.room_id,
+        instrument_id=slot.instrument_id,
+        length_minutes=length if individual else None,
+        group_id=slot.group_id,
+        students=students,
+    )
+    save(db, meeting or WeeklyLesson(), data)
+
+
+def own_place(db: Session, place_id: int, account_id: str) -> bool:
+    """The place belongs to a child of this parent account."""
+    query = (
+        select(Place.id)
+        .join(Student, Student.id == Place.student_id)
+        .join(Family, Family.id == Student.family_id)
+        .where(Place.id == place_id, Family.account_id == account_id)
+    )
+    return db.scalar(query) is not None
+
+
 def _weekly(db: Session, weekly_id: int) -> WeeklyLesson:
     weekly = db.get(WeeklyLesson, weekly_id)
     if weekly is None:
@@ -203,9 +243,11 @@ def _weekly(db: Session, weekly_id: int) -> WeeklyLesson:
 
 
 def _refuse_if_held(db: Session, weekly: WeeklyLesson) -> None:
-    """A group time with an offered place cannot move or go: withdraw the offer first."""
+    """A group time with an offered place, or one to be confirmed, cannot move or go."""
     if planning.holds_on(db, weekly):
         raise HTTPException(409, "offer_held")
+    if planning.pending_on(db, weekly):
+        raise HTTPException(409, "place_held")
 
 
 @office.get("")

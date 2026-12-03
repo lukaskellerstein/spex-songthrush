@@ -272,5 +272,21 @@
   "error.too_late": "Book at least 24 hours before.",
   "error.not_your_teacher": "This is not the child's own teacher.",
   "error.other_term": "The time is not in the same term.",
-  "error.wrong_length": "The time has another length than the lesson."
+  "error.wrong_length": "The time has another length than the lesson.",
+  "nav.confirmation": "Next term",
+  "nav.confirmations": "Confirm places",
+  "confirmation.lastDate": "Confirm by",
+  "confirmation.open": "Open confirmation",
+  "confirmation.unanswered": "Not answered",
+  "confirmation.confirmed": "Confirmed",
+  "confirmation.declined": "Declined",
+  "confirmation.released": "Not confirmed, the place is free",
+  "confirmations.none": "There is nothing to confirm now.",
+  "confirmations.confirm": "We go on",
+  "confirmations.confirmDecline": "Really decline this place?",
+  "error.no_next_term": "The next term is not entered.",
+  "error.bad_date": "The date must be from today to the day before the term starts.",
+  "error.confirmation_closed": "The date for confirming has passed.",
+  "error.already_answered": "This place has its answer already.",
+  "error.place_held": "A place here still waits for confirmation."
 }

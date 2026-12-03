@@ -272,5 +272,21 @@
   "error.too_late": "Rezervovat lze nejpozději 24 hodin předem.",
   "error.not_your_teacher": "Termín není u učitele dítěte.",
   "error.other_term": "Termín není ve stejném pololetí.",
-  "error.wrong_length": "Termín má jinou délku než hodina."
+  "error.wrong_length": "Termín má jinou délku než hodina.",
+  "nav.confirmation": "Další pololetí",
+  "nav.confirmations": "Potvrzení míst",
+  "confirmation.lastDate": "Potvrdit do",
+  "confirmation.open": "Otevřít potvrzování",
+  "confirmation.unanswered": "Bez odpovědi",
+  "confirmation.confirmed": "Potvrzeno",
+  "confirmation.declined": "Odmítnuto",
+  "confirmation.released": "Nepotvrzeno, místo je volné",
+  "confirmations.none": "Teď není co potvrzovat.",
+  "confirmations.confirm": "Pokračujeme",
+  "confirmations.confirmDecline": "Opravdu odmítnout toto místo?",
+  "error.no_next_term": "Další pololetí není zadáno.",
+  "error.bad_date": "Datum musí být od dneška do dne před začátkem pololetí.",
+  "error.confirmation_closed": "Termín pro potvrzení už uplynul.",
+  "error.already_answered": "Na toto místo už je odpovězeno.",
+  "error.place_held": "Na tomto místě se ještě čeká na potvrzení."
 }

@@ -114,6 +114,18 @@ the director's password.
 - **Parents** accept or decline under "Nabídky" ("Offers"). Accepting puts the student in
   the timetable from the start date.
 
+## Confirming the next term
+
+- Before a term starts, the **office** opens confirmation under "Další pololetí" with a
+  last date (confirming is possible to the end of that day). It can change the date until
+  it passes. Enter the school year of the next term first.
+- No message goes out by itself: tell the parents under "Napsat rodičům".
+- **Parents** confirm or decline each place under "Potvrzení míst" ("Confirm places"). A
+  confirmed place is in the next term's timetable with the same time and teacher. A group
+  place is refused if the child is outside the group's age range in that term.
+- Until the date, a place with no answer is held. After it, or when declined, it is free:
+  the page and the waiting list say who is first.
+
 ## Messages
 
 - The **office** writes one email under "Napsat rodičům": to the parents of one teacher's

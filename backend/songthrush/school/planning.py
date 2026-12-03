@@ -13,6 +13,9 @@ from songthrush.school import calendar
 from songthrush.school.models import (
     Application,
     Building,
+    ConfirmationAnswer,
+    ConfirmationRound,
+    Family,
     FreedPlace,
     FreeTime,
     GroupCourse,
@@ -73,6 +76,108 @@ def _refuse(rule: str, status: int = 422) -> HTTPException:
 
 def places_of(db: Session, weekly_id: int) -> list[Place]:
     return list(db.scalars(select(Place).where(Place.weekly_id == weekly_id).order_by(Place.id)))
+
+
+@dataclass
+class Current:
+    """A place of the term before the one that a confirmation round is for."""
+
+    place: Place
+    weekly: WeeklyLesson  # of the term before
+    student: Student
+    family: Family
+    confirmed: bool | None  # none: not answered
+
+
+def next_slot(round_: ConfirmationRound, weekly: WeeklyLesson) -> WeeklyLesson:
+    """The same weekly time in the round's term, as a lesson that is not saved."""
+    keys = ("weekday", "start", "end", "teacher_id", "room_id", "instrument_id", "group_id")
+    values = {key: getattr(weekly, key) for key in keys}
+    return WeeklyLesson(year=round_.year, term=round_.term, **values)
+
+
+def _in_term_already(db: Session, slot: WeeklyLesson, student_id: int) -> bool:
+    query = (
+        select(Place.id)
+        .join(WeeklyLesson, WeeklyLesson.id == Place.weekly_id)
+        .where(
+            Place.student_id == student_id,
+            WeeklyLesson.year == slot.year,
+            WeeklyLesson.term == slot.term,
+            WeeklyLesson.weekday == slot.weekday,
+            WeeklyLesson.start == slot.start,
+            WeeklyLesson.teacher_id == slot.teacher_id,
+            WeeklyLesson.instrument_id == slot.instrument_id,
+            WeeklyLesson.group_id == slot.group_id,
+        )
+    )
+    return db.scalar(query.limit(1)) is not None
+
+
+def current_places(db: Session, round_: ConfirmationRound) -> list[Current]:
+    """The places to confirm, with their answers. A family that leaves before the term
+    starts is not asked. A student who is in the next term at that time counts as
+    confirmed."""
+    year = db.get(SchoolYear, round_.year)
+    assert year is not None
+    first = term_span(year, round_.term)[0]
+    before = (round_.year, 1) if round_.term == 2 else (round_.year - 1, 2)
+    answers = {
+        (a.weekly_id, a.student_id): a.confirmed
+        for a in db.scalars(
+            select(ConfirmationAnswer).where(ConfirmationAnswer.round_id == round_.id)
+        )
+    }
+    query = (
+        select(Place, WeeklyLesson, Student, Family)
+        .join(WeeklyLesson, WeeklyLesson.id == Place.weekly_id)
+        .join(Student, Student.id == Place.student_id)
+        .join(Family, Family.id == Student.family_id)
+        .where(
+            WeeklyLesson.year == before[0],
+            WeeklyLesson.term == before[1],
+            or_(Family.left_on.is_(None), Family.left_on >= first),
+        )
+        .order_by(Student.name, WeeklyLesson.weekday, WeeklyLesson.start, Place.id)
+    )
+    found = []
+    for place, weekly, student, family in db.execute(query).all():
+        confirmed = answers.get((weekly.id, student.id))
+        if confirmed is None and _in_term_already(db, next_slot(round_, weekly), student.id):
+            confirmed = True
+        found.append(Current(place, weekly, student, family, confirmed))
+    return found
+
+
+def pending(db: Session, year: int, term: int, weekday: int) -> list[tuple[WeeklyLesson, int]]:
+    """The (weekly time, student) held in this term until the confirmation date ends."""
+    round_ = db.scalar(
+        select(ConfirmationRound).where(
+            ConfirmationRound.year == year,
+            ConfirmationRound.term == term,
+            ConfirmationRound.last_date >= today(),
+        )
+    )
+    if round_ is None:
+        return []
+    return [
+        (next_slot(round_, current.weekly), current.student.id)
+        for current in current_places(db, round_)
+        if current.confirmed is None and current.weekly.weekday == weekday
+    ]
+
+
+def _same_time(slot: WeeklyLesson, weekly: WeeklyLesson) -> bool:
+    keys = ("weekday", "start", "teacher_id", "room_id", "instrument_id", "group_id")
+    return all(getattr(slot, key) == getattr(weekly, key) for key in keys)
+
+
+def pending_on(db: Session, weekly: WeeklyLesson) -> bool:
+    """Somebody still has to confirm a place in this group meeting."""
+    return weekly.group_id is not None and any(
+        _same_time(slot, weekly)
+        for slot, _ in pending(db, weekly.year, weekly.term, weekly.weekday)
+    )
 
 
 def check(
@@ -247,10 +352,18 @@ def _check(
         for hold in _holds(db, weekly.year, weekly.term, weekly.weekday)
         if hold.id != application_id
     ]
+    # Places that wait for confirmation are held. The same group meeting, or the same
+    # student's own individual time, is no clash.
+    own, foreign = set(), []
+    for slot, student_id in pending(db, weekly.year, weekly.term, weekly.weekday):
+        if _same_time(slot, weekly) and (group is not None or student_id in student_ids):
+            own.add(student_id)
+        else:
+            foreign.append(_unconfirmed(slot, student_id))
     if group is not None:
         # Held places count as taken.
         joined = {hold.student_id for hold in holds if _same_meeting(hold, weekly)}
-        count = len(joined | set(student_ids))
+        count = len(joined | own | set(student_ids))
         if count > group.size_limit:
             raise _refuse("group_full")
         if count > room.size:
@@ -261,7 +374,7 @@ def _check(
             if not group.min_age <= age_on(student.birth_date, first_day) <= group.max_age:
                 raise _refuse("wrong_age")
 
-    others = []
+    others = foreign
     query = select(WeeklyLesson).where(
         WeeklyLesson.year == weekly.year,
         WeeklyLesson.term == weekly.term,
@@ -310,6 +423,10 @@ class Busy:
     start: str
     end: str
     students: set[int]
+
+
+def _unconfirmed(slot: WeeklyLesson, student_id: int) -> Busy:
+    return Busy(slot.teacher_id, slot.room_id, slot.start, slot.end, {student_id})
 
 
 def _held(hold: Application) -> Busy:
@@ -409,6 +526,10 @@ def _check_day(
                 _held(hold)
                 for hold in _holds(db, year.year, term, day.weekday())
                 if hold.id != application_id and hold.offer_starts_on <= day
+            ]
+            others += [
+                _unconfirmed(slot, student_id)
+                for slot, student_id in pending(db, year.year, term, day.weekday())
             ]
     trials = select(Application).where(Application.status.in_(OPEN), Application.trial_date == day)
     others += [_trial(row) for row in db.scalars(trials) if row.id != application_id]
