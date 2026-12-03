@@ -1,0 +1,27 @@
+# Worktrees — one per spec, made by .claude/hooks/worktree-create.sh
+.worktrees/
+
+# Claude Code — machine-local
+.claude/settings.local.json
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Node
+node_modules/
+
+# Build output
+dist/
+build/
+
+# Editor / OS
+.DS_Store
+*.swp
+*~
+
+# Python
+.venv/
+__pycache__/
+*.pyc
