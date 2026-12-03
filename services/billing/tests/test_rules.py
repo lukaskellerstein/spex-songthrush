@@ -217,3 +217,119 @@ def test_the_card_page_writes_money_in_its_language(language, amount, shown):
         language, number="2026-0001", amount=Decimal(amount), back_url="/", problem=None
     )
     assert f"<strong>{shown}</strong>" in html
+
+
+# --- rentals -----------------------------------------------------------------------------
+
+T1, T2 = date(2026, 9, 1), date(2027, 2, 1)
+FIRST, SECOND, EARLIER = (UUID(uid(n)) for n in (11, 12, 10))
+
+
+@pytest.mark.parametrize(
+    ("term", "start", "returned", "covered"),
+    [
+        (FIRST, T1, None, True),
+        (FIRST, T1, date(2026, 8, 20), True),  # the term it was rented for, even if back early
+        (SECOND, T2, None, True),
+        (SECOND, T2, date(2027, 1, 31), False),
+        (SECOND, T2, date(2027, 2, 1), True),
+        (SECOND, T2, date(2027, 3, 1), True),
+        (EARLIER, date(2026, 2, 1), None, False),
+    ],
+)
+def test_which_terms_a_rental_owes_rent_for(term, start, returned, covered):
+    assert rules.rental_covers(term, start, FIRST, T1, returned) is covered
+
+
+@pytest.mark.parametrize(
+    ("billed", "good", "due"),
+    [(False, None, True), (False, False, True), (False, True, False), (True, None, False)],
+)
+def test_the_deposit_is_billed_once(billed, good, due):
+    assert rules.deposit_due(billed, good) is due
+
+
+@pytest.mark.parametrize(
+    ("billed", "paid", "good", "repaid", "state"),
+    [
+        (False, False, None, False, "not_billed"),
+        (False, False, False, False, "not_billed"),
+        (False, False, True, False, "not_charged"),
+        (True, False, True, False, "unpaid"),
+        (True, True, None, False, "paid"),
+        (True, True, True, False, "to_repay"),
+        (True, True, False, False, "kept"),
+        (True, True, True, True, "repaid"),
+    ],
+)
+def test_where_a_deposit_is(billed, paid, good, repaid, state):
+    assert rules.deposit_state(billed, paid, good, repaid) == state
+
+
+def test_instrument_labels():
+    assert rules.instrument_label("violin", "3/4", "V-01", "cs") == "Housle 3/4, č. V-01"
+    assert rules.instrument_label("violin", "3/4", "V-01", "en") == "Violin 3/4, no. V-01"
+    assert rules.instrument_label("flute", None, "F-2", "cs") == "Flétna, č. F-2"
+
+
+# --- pay ---------------------------------------------------------------------------------
+
+
+def taught(teacher, day, kind, minutes):
+    return rules.Taught(teacher, "Jana", date.fromisoformat(day), kind, minutes)
+
+
+def test_the_rate_of_a_date():
+    old, new = rules.Rate(date(2026, 1, 1), 400, 600), rules.Rate(date(2026, 10, 15), 500, 700)
+    assert rules.rate_on([new, old], date(2025, 12, 31)) is None
+    assert rules.rate_on([new, old], date(2026, 10, 14)) == old
+    assert rules.rate_on([new, old], date(2026, 10, 15)) == new
+
+
+def test_pay_uses_each_dates_rate_and_rounds_down_once():
+    rates = {A: [rules.Rate(date(2026, 1, 1), 401, 600), rules.Rate(date(2026, 10, 15), 500, 700)]}
+    lessons = [
+        taught(A, "2026-10-05", "individual", 45),  # 45 x 401 = 18045
+        taught(A, "2026-10-12", "group", 60),  # 60 x 600 = 36000
+        taught(A, "2026-10-19", "individual", 45),  # 45 x 500 = 22500
+        taught(A, "2026-10-20", "group", 45),  # 45 x 700 = 31500
+        taught(A, "2026-10-26", "individual", 30),  # 30 x 500 = 15000
+    ]
+    rows, missing = rules.month_pay(lessons, rates)
+    # 123045 / 60 = 2050.75
+    assert rows == [rules.Pay(A, "Jana", 120, 105, 2050)]
+    assert missing == []
+
+
+def test_a_lesson_before_the_first_rate_names_the_teacher():
+    rates = {A: [rules.Rate(date(2026, 10, 10), 400, 600)]}
+    rows, missing = rules.month_pay(
+        [taught(A, "2026-10-05", "individual", 45), taught(B, "2026-10-12", "group", 45)], rates
+    )
+    assert rows == []
+    assert sorted(t for t, _ in missing) == [A, B]
+
+
+@pytest.mark.parametrize(
+    ("minutes", "text"), [(0, "0,00"), (30, "0,50"), (105, "1,75"), (40, "0,66"), (6000, "100,00")]
+)
+def test_hours_have_a_decimal_comma(minutes, text):
+    assert rules.hours_text(minutes) == text
+
+
+def test_the_pay_file():
+    rows = [
+        rules.Pay(A, "Dvořák; Petr", 90, 45, 900),
+        *(rules.Pay(B, f"{sign}1+1", 30, 0, 1) for sign in "=+-@"),
+    ]
+    data = rules.pay_csv("2026-10", rows)
+    assert data.startswith(b"\xef\xbb\xbf")
+    assert data.decode("utf-8-sig").split("\r\n") == [
+        "měsíc;učitel;individuální hodiny;skupinové hodiny;hodiny celkem;odměna Kč",
+        '2026-10;"Dvořák; Petr";1,50;0,75;2,25;900',
+        "2026-10;'=1+1;0,50;0,00;0,50;1",
+        "2026-10;'+1+1;0,50;0,00;0,50;1",
+        "2026-10;'-1+1;0,50;0,00;0,50;1",
+        "2026-10;'@1+1;0,50;0,00;0,50;1",
+        "",
+    ]

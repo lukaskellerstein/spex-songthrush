@@ -14,6 +14,8 @@ export function lineText(line: Line, language: Language): string {
       course,
       date: formatDate(line.lesson_date!, language),
     });
+  if (line.kind === "rent" || line.kind === "deposit")
+    return t(`invoice.line.${line.kind}`, { name: line.student_name, instrument: course });
   const part =
     line.lessons_billable !== null && line.lessons_billable !== line.lessons_total
       ? ` (${t("invoice.line.part", { billable: line.lessons_billable, total: line.lessons_total })})`

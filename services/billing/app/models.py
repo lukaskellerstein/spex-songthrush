@@ -90,16 +90,18 @@ class InvoiceLine(Base):
     id: Mapped[UuidPk]
     invoice_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("invoices.id"))
     position: Mapped[int]
-    kind: Mapped[str]  # course | discount | money_back
+    kind: Mapped[str]  # course | discount | money_back | rent | deposit
     student_id: Mapped[uuid.UUID | None]
     student_name: Mapped[str]
     enrolment_id: Mapped[uuid.UUID | None]
-    course_name_cs: Mapped[str]  # empty on a discount line
+    course_name_cs: Mapped[str]  # empty on a discount line; the instrument on rent and deposit
     course_name_en: Mapped[str]
     lesson_date: Mapped[date | None]  # money_back
     term_price: Mapped[int | None]  # course
     lessons_total: Mapped[int | None]
     lessons_billable: Mapped[int | None]
+    rental_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("rentals.id"))
+    rent_term_id: Mapped[uuid.UUID | None]  # rent: the term it pays for
     amount: Mapped[int]  # signed
 
 
@@ -192,3 +194,89 @@ class FamilyBlock(Base):
     family_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     blocked: Mapped[bool]
     version: Mapped[int]
+
+
+class Instrument(Base):
+    __tablename__ = "instruments"
+
+    id: Mapped[UuidPk]
+    number: Mapped[str] = mapped_column(unique=True)
+    kind: Mapped[str]  # violin | cello | flute | guitar
+    size: Mapped[str | None]  # violins only
+    condition: Mapped[str]
+    state: Mapped[str]  # available | rented | repair; changed with the rental
+
+
+class Rental(Base):
+    __tablename__ = "rentals"
+
+    id: Mapped[UuidPk]
+    instrument_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("instruments.id"))
+    family_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    student_id: Mapped[uuid.UUID]
+    student_name: Mapped[str]
+    term_id: Mapped[uuid.UUID]  # the term it was rented for
+    term_start: Mapped[date]
+    term_name_cs: Mapped[str]
+    term_name_en: Mapped[str]
+    rented_on: Mapped[date]
+    returned_on: Mapped[date | None]
+    returned_good: Mapped[bool | None]
+    return_note: Mapped[str | None]
+    deposit_repaid_on: Mapped[date | None]
+    deposit_repaid_note: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(default=clock.now)
+
+
+class RentalPrices(Base):
+    """One row, made by the migration."""
+
+    __tablename__ = "rental_prices"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    rent: Mapped[int]  # per term
+    deposit: Mapped[int]  # once
+
+
+class Teacher(Base):
+    """Projection of `identity.account_changed` for role `teacher`."""
+
+    __tablename__ = "teachers"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    name: Mapped[str]
+    active: Mapped[bool]
+    version: Mapped[int]
+
+
+class TeacherRate(Base):
+    """CZK per hour from a date on."""
+
+    __tablename__ = "teacher_rates"
+
+    teacher_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("teachers.id"), primary_key=True)
+    valid_from: Mapped[date] = mapped_column(primary_key=True)
+    individual_rate: Mapped[int]
+    group_rate: Mapped[int]
+
+
+class ClosedMonth(Base):
+    """Never updated and never deleted, nor are its rows (a database trigger)."""
+
+    __tablename__ = "closed_months"
+
+    month: Mapped[str] = mapped_column(primary_key=True)  # YYYY-MM
+    closed_at: Mapped[datetime] = mapped_column(default=clock.now)
+
+
+class PayRow(Base):
+    """One teacher's month as it was on closing."""
+
+    __tablename__ = "pay_rows"
+
+    month: Mapped[str] = mapped_column(ForeignKey("closed_months.month"), primary_key=True)
+    teacher_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    teacher_name: Mapped[str]
+    individual_minutes: Mapped[int]
+    group_minutes: Mapped[int]
+    pay: Mapped[int]

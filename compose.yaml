@@ -90,6 +90,7 @@ services:
       CARD_PROVIDER: ${CARD_PROVIDER:-fake}
       CARD_CALLBACK_SECRET: ${CARD_CALLBACK_SECRET:-dev-only-card-callback-secret-change-me}
       CARD_CALLBACK_URL: ${CARD_CALLBACK_URL:-http://127.0.0.1:8000/card/callback}
+      SCHOOL_URL: ${SCHOOL_URL:-http://school:8000}
     depends_on:
       billing-db: { condition: service_healthy }
       nats: { condition: service_started }

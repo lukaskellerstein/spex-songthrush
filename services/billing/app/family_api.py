@@ -1,4 +1,4 @@
-"""A parent's own invoices (INV-4)."""
+"""A parent's own invoices and rentals (INV-4)."""
 
 import uuid
 from typing import Annotated
@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Request
 from songthrush_common.auth import Principal, require
 from songthrush_common.db import SessionDep
 
-from . import card, invoicing
+from . import card, instruments, invoicing
 
 router = APIRouter(prefix="/family")
 
@@ -20,6 +20,13 @@ def invoices(parent: Parent, session: SessionDep):
     if parent.family_id is None:
         return []
     return invoicing.invoices(session, parent.family_id)
+
+
+@router.get("/rentals")
+def rentals(parent: Parent, session: SessionDep):
+    if parent.family_id is None:
+        return []
+    return instruments.family_rentals(session, parent.family_id)
 
 
 @router.get("/invoices/{invoice_id}")

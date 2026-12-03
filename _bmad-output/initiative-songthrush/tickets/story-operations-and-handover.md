@@ -62,3 +62,4 @@ Nightly backups with one-command restore, one-command sample data, Kubernetes fi
 
 - Decision: 2026-12-03 the web screens for these criteria are part of this story, with automated tests of the domain rules and of access control.
 - From ticket 1: rate limits use the gateway's X-Real-IP (remote address); behind an ingress the gateway must take the real client address, or all users share one limit. Add the e2e suite to scripts/test.sh.
+- From story 6: billing needs SCHOOL_URL (default http://school:8000; k8s env too); billing migration 0003 inserts rental prices 900/2000; sample instruments and rates belong to the seed (POST /instruments, PUT /teachers/{id}/rates); the e2e path can close only a past, fully marked month; the README needs instrument rental and month close.

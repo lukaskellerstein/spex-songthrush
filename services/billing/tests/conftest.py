@@ -8,6 +8,7 @@ from app.config import Settings
 from app.handlers import SUBSCRIPTIONS
 from app.jobs import JOBS
 from app.main import build_app
+from app.models import RentalPrices
 from songthrush_common import clock, testing
 from songthrush_common.db import Database
 from songthrush_common.migrations import run_migrations
@@ -46,6 +47,8 @@ def migrated():
 def db(migrated):
     database = Database(migrated.database_url)
     testing.clean_tables(database)
+    with database.session() as session:  # the row the migration makes
+        session.add(RentalPrices(id=1, rent=900, deposit=2000))
     yield database
     database.dispose()
 
@@ -191,6 +194,59 @@ class Office:
         self.enrol(family, 1, "theory", 2900)
         self.enrol(family, 2, "piano", 5400)
         return family
+
+    # --- instruments ---
+
+    def instrument(
+        self, number: str = "V-01", kind: str = "violin", size: str | None = "3/4", **changes
+    ) -> dict:
+        body = {"number": number, "kind": kind, "size": size, "condition": "dobrý", **changes}
+        return ok(self.post("/instruments", body))
+
+    def try_rent(self, instrument: dict, child: int = 1, term: str = TERM1):
+        return self.post(
+            f"/instruments/{instrument['id']}/rent", {"student_id": uid(child), "term_id": term}
+        )
+
+    def rent(self, instrument: dict, child: int = 1, term: str = TERM1) -> dict:
+        return ok(self.try_rent(instrument, child, term))
+
+    def take_back(self, rental: dict, good: bool = True, repair: bool = False, **changes):
+        body = {"good": good, "condition": "po vrácení", "repair": repair, **changes}
+        return self.post(f"/rentals/{rental['id']}/return", body)
+
+    def rentals(self) -> list[dict]:
+        return ok(self.get("/rentals"))
+
+    def stock(self) -> dict:
+        return {i["number"]: i for i in ok(self.get("/instruments"))}
+
+    # --- teachers and pay ---
+
+    def teacher(self, number: int, name: str, **changes) -> str:
+        """Deliver `identity.account_changed` of a teacher; returns the id."""
+        teacher_id = uid(500_000 + number)
+        self.event(
+            "identity.account_changed",
+            {
+                "account_id": teacher_id,
+                "email": f"teacher{number}@school.test",
+                "name": name,
+                "role": "teacher",
+                "active": True,
+                "version": self._version(teacher_id),
+                **changes,
+            },
+        )
+        return teacher_id
+
+    def rate(self, teacher: str, since: str, individual: int, group: int, role="director"):
+        return self.call(
+            role,
+            "PUT",
+            f"/teachers/{teacher}/rates",
+            json={"valid_from": since, "individual": individual, "group": group},
+        )
 
     # --- the office ---
 

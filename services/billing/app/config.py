@@ -5,6 +5,8 @@ DEV_CARD_CALLBACK_SECRET = "dev-only-card-callback-secret-change-me"
 
 class Settings(CommonSettings):
     service_name: str = "billing"
+    # Asked to lock a month and say what was taught in it.
+    school_url: str = "http://school:8000"
     # Printed on every invoice, and kept on it as it was on the day of issue.
     school_account_name: str = "Songthrush"
     school_account_number: str = "1000000001/0100"

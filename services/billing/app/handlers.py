@@ -1,4 +1,4 @@
-"""Events billing listens to: school's, kept as projections (AD-5)."""
+"""Events billing listens to: school's and identity's, kept as projections (AD-5)."""
 
 import uuid
 from datetime import date
@@ -9,7 +9,7 @@ from songthrush_common.consumer import Subscription
 from songthrush_common.events import Envelope
 
 from . import invoicing
-from .models import Enrolment, Family
+from .models import Enrolment, Family, Teacher
 
 
 def _newer(session: Session, model, key: uuid.UUID, column: str, version: int):
@@ -70,7 +70,20 @@ def refund_due(session: Session, envelope: Envelope) -> None:
     invoicing.add_credit(session, envelope.data)
 
 
+def account_changed(session: Session, envelope: Envelope) -> None:
+    """Teachers' names, for their rates; other accounts are not billing's concern."""
+    data = envelope.data
+    if data["role"] != "teacher":
+        return
+    teacher = _newer(session, Teacher, uuid.UUID(data["account_id"]), "id", int(data["version"]))
+    if teacher is None:
+        return
+    teacher.name = data["name"]
+    teacher.active = bool(data["active"])
+
+
 SUBSCRIPTIONS = [
+    Subscription("identity.account_changed", account_changed),
     Subscription("school.family_changed", family_changed),
     Subscription("school.enrolment_changed", enrolment_changed),
     Subscription("school.refund_due", refund_due),

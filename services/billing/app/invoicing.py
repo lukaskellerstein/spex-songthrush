@@ -1,6 +1,6 @@
 """Invoices: what a family should be charged for a term, issuing, reading, money back.
 
-Story 6 adds rental and deposit lines to `_plan_family`.
+Courses, instrument rent and deposits all go through the one builder `_plan_family`.
 """
 
 import uuid
@@ -18,7 +18,17 @@ from songthrush_common.errors import ApiError
 
 from . import payments, rules
 from .config import Settings
-from .models import Credit, CreditUse, Enrolment, Family, Invoice, InvoiceLine
+from .models import (
+    Credit,
+    CreditUse,
+    Enrolment,
+    Family,
+    Instrument,
+    Invoice,
+    InvoiceLine,
+    Rental,
+    RentalPrices,
+)
 
 
 def _language_name(item, field: str, language: str) -> str:
@@ -36,7 +46,7 @@ def _year_and_number(enrolments: Sequence[Enrolment]) -> tuple[str | None, int |
     return None, None
 
 
-def _term_names(enrolments: Sequence[Enrolment]) -> tuple[str, str]:
+def term_names(enrolments: Sequence[Enrolment]) -> tuple[str, str]:
     """The term's name in Czech and English; of old events, the one name there is."""
     year, number = _year_and_number(enrolments)
     if year is None:
@@ -55,7 +65,7 @@ def terms(session: Session) -> list[dict]:
     for term_id, enrolments in found.items():
         # The newest data wins if the office has changed the dates meanwhile.
         newest = max(enrolments, key=lambda e: e.version)
-        name_cs, name_en = _term_names(enrolments)
+        name_cs, name_en = term_names(enrolments)
         year_name, term_number = _year_and_number(enrolments)
         result.append(
             {
@@ -101,6 +111,8 @@ def _line(kind: str, student_name: str, amount: int, **columns) -> dict:
         "term_price": None,
         "lessons_total": None,
         "lessons_billable": None,
+        "rental_id": None,
+        "rent_term_id": None,
         "amount": amount,
         **columns,
     }
@@ -119,15 +131,82 @@ def waiting_credits(session: Session, family_id: uuid.UUID | None = None) -> dic
     return {c.id: (c, c.amount - int(used.get(c.id, 0))) for c in session.scalars(query)}
 
 
-def _plan_family(
-    session: Session,
-    family: Family,
+@dataclass(frozen=True)
+class RentalDue:
+    """What one rental of the family still has to be charged on an invoice of the term."""
+
+    rental: Rental
+    instrument: Instrument
+    rent: bool
+    deposit: bool
+
+
+def rentals_due(
+    session: Session, term_id: uuid.UUID, term_start: date
+) -> dict[uuid.UUID, list[RentalDue]]:
+    """By family: the rentals that cover the term and have its rent or the deposit open."""
+    rented = set(
+        session.scalars(
+            select(InvoiceLine.rental_id).where(
+                InvoiceLine.kind == "rent", InvoiceLine.rent_term_id == term_id
+            )
+        )
+    )
+    deposited = set(
+        session.scalars(select(InvoiceLine.rental_id).where(InvoiceLine.kind == "deposit"))
+    )
+    due: dict[uuid.UUID, list[RentalDue]] = {}
+    for rental, instrument in session.execute(
+        select(Rental, Instrument)
+        .join(Instrument, Instrument.id == Rental.instrument_id)
+        .order_by(Rental.student_name, Instrument.number, Rental.rented_on, Rental.id)
+    ):
+        if not rules.rental_covers(
+            term_id, term_start, rental.term_id, rental.term_start, rental.returned_on
+        ):
+            continue
+        rent = rental.id not in rented
+        deposit = rules.deposit_due(rental.id in deposited, rental.returned_good)
+        if rent or deposit:
+            due.setdefault(rental.family_id, []).append(
+                RentalDue(rental, instrument, rent, deposit)
+            )
+    return due
+
+
+def _rental_lines(session: Session, term_id: uuid.UUID, due: Sequence[RentalDue]) -> list[dict]:
+    """Rent and deposit at the prices of the day; no discount on either (D7)."""
+    if not due:
+        return []
+    prices = session.get(RentalPrices, 1)
+    lines = []
+    for item in due:
+        instrument = item.instrument
+        columns = {
+            "student_id": item.rental.student_id,
+            "rental_id": item.rental.id,
+            "course_name_cs": rules.instrument_label(
+                instrument.kind, instrument.size, instrument.number, "cs"
+            ),
+            "course_name_en": rules.instrument_label(
+                instrument.kind, instrument.size, instrument.number, "en"
+            ),
+        }
+        name = item.rental.student_name
+        if item.rent:
+            lines.append(_line("rent", name, prices.rent, rent_term_id=term_id, **columns))
+        if item.deposit:
+            lines.append(_line("deposit", name, prices.deposit, **columns))
+    return lines
+
+
+def _course_lines(
     enrolments: Sequence[Enrolment],
     invoiced: Sequence[InvoiceLine],
     candidates: Sequence[Enrolment],
-) -> Plan | None:
-    """`enrolments` are the family's in the term, `invoiced` the lines it already has for
-    the term, `candidates` the active enrolments not on any of them."""
+) -> list[dict]:
+    """The new courses and the change of discounts; nothing unless there is a new course
+    and the whole course part is above 0."""
     new = {}
     for enrolment in candidates:
         amount = rules.course_amount(
@@ -151,7 +230,7 @@ def _plan_family(
             given[line.student_id] = given.get(line.student_id, 0) - line.amount
     part = rules.course_part(charges, given)
     if not part.issue:
-        return None
+        return []
 
     names = {line.student_id: line.student_name for line in invoiced if line.student_id}
     names |= {e.student_id: e.student_name for e in sorted(enrolments, key=lambda e: e.version)}
@@ -182,9 +261,31 @@ def _plan_family(
                 _line("discount", names[student], -part.discounts[student], student_id=student)
             )
 
+    return lines
+
+
+def _plan_family(
+    session: Session,
+    family: Family,
+    term_id: uuid.UUID,
+    names: tuple[str, str],
+    enrolments: Sequence[Enrolment],
+    invoiced: Sequence[InvoiceLine],
+    candidates: Sequence[Enrolment],
+    rentals: Sequence[RentalDue],
+) -> Plan | None:
+    """`enrolments` are the family's in the term, `invoiced` the lines it already has for
+    the term, `candidates` the active enrolments not on any of them, `rentals` what its
+    instruments still owe for it."""
+    lines = _course_lines(enrolments, invoiced, candidates)
+    lines += _rental_lines(session, term_id, rentals)
+    if not lines:
+        return None
+
     credits = waiting_credits(session, family.family_id)
     used = rules.allocate_credits(
-        (rules.Waiting(c.id, c.lesson_date, left) for c, left in credits.values()), part.amount
+        (rules.Waiting(c.id, c.lesson_date, left) for c, left in credits.values()),
+        sum(line["amount"] for line in lines),
     )
     for credit_id, amount in used:
         credit = credits[credit_id][0]
@@ -198,21 +299,25 @@ def _plan_family(
                 lesson_date=credit.lesson_date,
             )
         )
-    return Plan(family, _term_names(enrolments), lines, used)
+    return Plan(family, names, lines, used)
 
 
 def plan_term(session: Session, term_id: uuid.UUID) -> tuple[list[Plan], list[dict]]:
     """The invoices that issuing the term would make now, in family-id order, and the
     families that cannot be invoiced with the reason."""
-    by_family: dict[uuid.UUID, list[Enrolment]] = {}
-    for enrolment in session.scalars(
+    every = session.scalars(
         select(Enrolment)
         .where(Enrolment.term_id == term_id)
         .order_by(Enrolment.student_name, Enrolment.enrolment_id)
-    ):
-        by_family.setdefault(enrolment.family_id, []).append(enrolment)
-    if not by_family:
+    ).all()
+    if not every:
         raise ApiError(404, "term_not_found", "Nobody is enrolled in such a term")
+    by_family: dict[uuid.UUID, list[Enrolment]] = {}
+    for enrolment in every:
+        by_family.setdefault(enrolment.family_id, []).append(enrolment)
+    # The newest data wins, as in `terms`.
+    term_start = max(every, key=lambda e: e.version).term_start
+    due = rentals_due(session, term_id, term_start)
     invoiced: dict[uuid.UUID, list[InvoiceLine]] = {}
     for line, family_id in session.execute(
         select(InvoiceLine, Invoice.family_id)
@@ -223,14 +328,15 @@ def plan_term(session: Session, term_id: uuid.UUID) -> tuple[list[Plan], list[di
         invoiced.setdefault(family_id, []).append(line)
 
     plans, skipped = [], []
-    for family_id in sorted(by_family, key=str):
-        enrolments = by_family[family_id]
+    for family_id in sorted(set(by_family) | set(due), key=str):
+        enrolments = by_family.get(family_id, [])
+        rentals = due.get(family_id, [])
         lines = invoiced.get(family_id, [])
         done = {line.enrolment_id for line in lines if line.kind == "course"}
         candidates = [
             e for e in enrolments if e.status == "active" and e.enrolment_id not in done
         ]
-        if not candidates:
+        if not candidates and not rentals:
             continue
         family = session.get(Family, family_id)
         reason = None
@@ -243,12 +349,27 @@ def plan_term(session: Session, term_id: uuid.UUID) -> tuple[list[Plan], list[di
                 {
                     "family_id": family_id,
                     "family_name": family.name if family else None,
-                    "student_names": list(dict.fromkeys(e.student_name for e in candidates)),
+                    "student_names": list(
+                        dict.fromkeys(
+                            [e.student_name for e in candidates]
+                            + [item.rental.student_name for item in rentals]
+                        )
+                    ),
                     "reason": reason,
                 }
             )
             continue
-        plan = _plan_family(session, family, enrolments, lines, candidates)
+        plan = _plan_family(
+            session,
+            family,
+            term_id,
+            # A family with only a rental takes the term's name from the others.
+            term_names(enrolments or every),
+            enrolments,
+            lines,
+            candidates,
+            rentals,
+        )
         if plan is not None:
             plans.append(plan)
     return plans, skipped

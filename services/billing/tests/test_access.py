@@ -2,10 +2,12 @@
 
 import uuid
 
+import httpx
 from fastapi.routing import APIRoute
 
-from app import api, bank_api, card_api, family_api
+from app import api, bank_api, card_api, family_api, instruments_api, pay_api
 from songthrush_common import testing
+from songthrush_common.client import ServiceClient
 
 from .conftest import ok, refused
 
@@ -14,7 +16,14 @@ OFFICE = [
     ("GET", "/credits"),
     ("GET", "/invoices"),
     ("GET", "/invoices/preview"),
+    ("GET", "/instruments"),
     ("GET", "/invoices/{invoice_id}"),
+    ("GET", "/months"),
+    ("GET", "/months/{month}/pay.csv"),
+    ("GET", "/rentable"),
+    ("GET", "/rental-prices"),
+    ("GET", "/rentals"),
+    ("GET", "/teacher-rates"),
     ("GET", "/terms"),
     ("GET", "/unpaid"),
     ("POST", "/bank/files"),
@@ -22,11 +31,22 @@ OFFICE = [
     ("POST", "/bank/rows/{row_id}/assign"),
     ("POST", "/bank/rows/{row_id}/undo"),
     ("POST", "/credits/{credit_id}/repaid"),
+    ("POST", "/instruments"),
+    ("POST", "/instruments/{instrument_id}/rent"),
     ("POST", "/invoices/issue"),
+    ("POST", "/months/{month}/close"),
+    ("POST", "/rentals/{rental_id}/deposit-repaid"),
+    ("POST", "/rentals/{rental_id}/return"),
+    ("PUT", "/instruments/{instrument_id}"),
+]
+DIRECTOR = [
+    ("PUT", "/rental-prices"),
+    ("PUT", "/teachers/{teacher_id}/rates"),
 ]
 PARENT = [
     ("GET", "/family/invoices"),
     ("GET", "/family/invoices/{invoice_id}"),
+    ("GET", "/family/rentals"),
     ("POST", "/family/invoices/{invoice_id}/pay"),
 ]
 PUBLIC = [
@@ -40,30 +60,62 @@ BODIES = {
     "/invoices/issue": {"term_id": ID},
     "/bank/rows/{row_id}/aside": {"note": "x"},
     "/bank/rows/{row_id}/assign": {"invoice_id": ID},
+    "/instruments": {"number": "V-1", "kind": "flute", "condition": "x"},
+    "/instruments/{instrument_id}": {"number": "V-1", "kind": "flute", "condition": "x"},
+    "/instruments/{instrument_id}/rent": {"student_id": ID, "term_id": ID},
+    "/rentals/{rental_id}/return": {"good": True, "condition": "x", "repair": False},
+    "/rental-prices": {"rent": 900, "deposit": 2000},
+    "/teachers/{teacher_id}/rates": {"valid_from": "2026-09-01", "individual": 1, "group": 1},
 }
 
 
 def call(office, role, method, template, family=None):
     path = template
-    for name in ("invoice_id", "row_id", "credit_id", "payment_id"):
+    for name in (
+        "invoice_id",
+        "row_id",
+        "credit_id",
+        "payment_id",
+        "instrument_id",
+        "rental_id",
+        "teacher_id",
+    ):
         path = path.replace("{%s}" % name, ID)
+    path = path.replace("{month}", "2026-07")
+    # GET /instruments and the like take no body.
+    body = BODIES.get(template) if method != "GET" else None
     if path == "/invoices/preview":
         path += f"?term_id={ID}"
-    return office.call(role, method, path, family, json=BODIES.get(template))
+    return office.call(role, method, path, family, json=body)
 
 
 def test_every_endpoint_is_listed_here():
     declared = sorted(
         (method, route.path)
-        for module in (api, bank_api, family_api, card_api)
+        for module in (api, bank_api, family_api, card_api, instruments_api, pay_api)
         for route in module.router.routes
         if isinstance(route, APIRoute)
         for method in route.methods
     )
-    assert declared == sorted(OFFICE + PARENT + PUBLIC)
+    assert declared == sorted(OFFICE + DIRECTOR + PARENT + PUBLIC)
+
+
+def test_director_endpoints(office):
+    for method, template in DIRECTOR:
+        refused(call(office, None, method, template), 401, "not_signed_in")
+        for role in ("teacher", "office"):
+            refused(call(office, role, method, template), 403, "forbidden")
+        refused(call(office, "parent", method, template, uuid.uuid4()), 403, "forbidden")
+        assert call(office, "director", method, template).status_code not in (401, 403)
 
 
 def test_office_endpoints(office):
+    # Closing a month asks school, which is not there.
+    office.app.state.school = ServiceClient(
+        "http://school",
+        office.app.state.settings,
+        transport=httpx.MockTransport(lambda request: httpx.Response(500)),
+    )
     for method, template in OFFICE:
         refused(call(office, None, method, template), 401, "not_signed_in")
         refused(call(office, "teacher", method, template), 403, "forbidden")

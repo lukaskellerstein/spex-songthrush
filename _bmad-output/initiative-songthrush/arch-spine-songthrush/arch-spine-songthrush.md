@@ -51,7 +51,7 @@ Docker build context is the repository root so services can install `libs/common
 
 | Event | Data (all carry `version` where it is a projection) | Consumers |
 |---|---|---|
-| identity.account_changed | account_id, email, name, role, family_id?, active, version | school (teachers), messages |
+| identity.account_changed | account_id, email, name, role, family_id?, active, version | school (teachers), billing (teachers' names), messages |
 | identity.signin_link_requested | email, name, language, url, expires_at | messages |
 | school.family_changed | family_id, name, parent_name, email, phone, language, address, status(active/left), version | identity (creates/updates parent account), billing, messages |
 | school.family_erased | family_id | identity, billing, messages |
@@ -62,11 +62,11 @@ Docker build context is the repository root so services can install `libs/common
 | school.lesson_cancelled | lesson_id, families[{family_id, student_name, course_name}], starts_at, teacher_name, same_day | messages |
 | school.lesson_moved | lesson_id (the new lesson), families[{family_id, student_name, course_name}], old_starts_at, new_starts_at, room, building | messages |
 | school.makeup_booked | family_id, student_name, teacher_name, starts_at, room, building | messages |
-| billing.invoice_issued | invoice_id, number, family_id, total, due_date, variable_symbol, term_name, lines[{kind(course/discount/money_back), student_name, course_name (empty on discount), lesson_date (money_back only), amount (signed)}] | messages |
+| billing.invoice_issued | invoice_id, number, family_id, total, due_date, variable_symbol, term_name, lines[{kind(course/discount/money_back/rent/deposit), student_name, course_name (empty on discount; the instrument on rent and deposit), lesson_date (money_back only), amount (signed)}] | messages |
 | billing.reminder_due | invoice_id, number, family_id, total, outstanding (decimal string), due_date, variable_symbol | messages |
 | billing.family_block_changed | family_id, blocked, version | school |
 
-Values: ids are UUID strings, times ISO 8601 with offset, `weekday` 0 is Monday, `time` is `HH:MM` Prague wall-clock, `course_name` is in the family's language (the instrument's name when there is no course), `language` is `cs` or `en`, `family_id` of `identity.account_changed` is null for staff. identity names a parent account `parent_name` (else `name`), applies only a higher `version`, and keeps the account active when `status` is `left`.
+Values: ids are UUID strings, times ISO 8601 with offset, `weekday` 0 is Monday, `time` is `HH:MM` Prague wall-clock, `course_name` is in the family's language (the instrument's name when there is no course; on rent and deposit lines the instrument with size and number), `language` is `cs` or `en`, `family_id` of `identity.account_changed` is null for staff. identity names a parent account `parent_name` (else `name`), applies only a higher `version`, and keeps the account active when `status` is `left`.
 
 ## Synchronous calls (internal network, `/internal/...`, authorised by a service JWT `role=service`)
 
@@ -215,14 +215,14 @@ identity: accounts, sessions, sign-in links. school: school years, terms, breaks
 
 **Modules** (`services/billing/app/`): `rules` (pure), `invoicing` (plan, preview, issue, documents, money back), `payments` (money lock, paid state, bank statement, reminders, block), `card` + `card_page` (provider), `api` (office), `bank_api`, `family_api`, `card_api`.
 
-**Entities** (`billing`, migration `0002`): `families`, `enrolments` (projections of school, higher `version` only; `year_name`, `term_number`, `course_name_cs/en` may be missing), `invoices` ((year, seq) and number unique; snapshot of family name, parent name, address, term names, school account), `invoice_lines` (kind course/discount/money_back; `amount` signed whole CZK, their sum is the total; one course line per enrolment ever), `card_payments` (pending/declined/succeeded), `bank_rows` (state unmatched/matched/assigned/aside; unique `identity`), `payments` (source card/bank, amount `numeric(12,2)`, `undone_at`), `credits` (id = `refund_id`; unique `lesson_id`), `credit_uses` (on an invoice, or repaid when `invoice_id` is null), `reminders` (one per invoice), `family_blocks` (what was last published).
+**Entities** (`billing`, migration `0002`): `families`, `enrolments` (projections of school, higher `version` only; `year_name`, `term_number`, `course_name_cs/en` may be missing), `invoices` ((year, seq) and number unique; snapshot of family name, parent name, address, term names, school account), `invoice_lines` (kind course/discount/money_back/rent/deposit; `amount` signed whole CZK, their sum is the total; one course line per enrolment ever), `card_payments` (pending/declined/succeeded), `bank_rows` (state unmatched/matched/assigned/aside; unique `identity`), `payments` (source card/bank, amount `numeric(12,2)`, `undone_at`), `credits` (id = `refund_id`; unique `lesson_id`), `credit_uses` (on an invoice, or repaid when `invoice_id` is null), `reminders` (one per invoice), `family_blocks` (what was last published).
 
 **Rules for later stories**
 
 - Every write of invoices, payments, bank rows, credits and block state takes the advisory lock `billing:money` (`payments.lock`) before it reads anything.
 - Invoices and lines are never updated or deleted (trigger `refuse_invoice_change`). Numbers `YYYY-NNNN` of the issue year (Prague) are `max(seq)+1` under the lock, given in family-id order in one transaction; variable symbol = number without the dash; due = issue + 14 days.
 - Paid is derived: the payments not undone add up to at least the total (a total of 0 is paid; more than the total is possible and shows). Undo sets `undone_at`.
-- One invoice builder, `invoicing._plan_family`. An enrolment's charge is `term_price * lessons_billable // lessons_total` while uninvoiced (active only) and frozen once on a line. The child with the highest course total (tie: lowest student id) pays full; others `a - a*9//10` off each line. A new invoice holds the new course lines and each child's change of discount against the earlier invoices of the same family and term, and is made only if there is a new enrolment and that course part is above 0; then waiting credits go on it, oldest lesson first, never below 0. Story 6 adds rental and deposit lines here, with their own reason to issue.
+- One invoice builder, `invoicing._plan_family`. An enrolment's charge is `term_price * lessons_billable // lessons_total` while uninvoiced (active only) and frozen once on a line. The child with the highest course total (tie: lowest student id) pays full; others `a - a*9//10` off each line. A new invoice holds the new course lines and each child's change of discount against the earlier invoices of the same family and term, and is made only if there is a new enrolment and that course part is above 0; then waiting credits go on it, oldest lesson first, never below 0. Rent and deposit lines have their own reason to issue (see "Instruments and pay").
 - A family with an active uninvoiced enrolment without a price (`price_not_set`) or without a family projection (`family_unknown`) is skipped whole and listed.
 - Money that may have haléře (`paid`, `outstanding`, `owed`, bank amounts) is `Decimal` and a string with 2 places in JSON and events.
 - Bank file: the file is the request body; UTF-8 (BOM allowed) else cp1250; header exactly `date;amount;currency;variable_symbol;account_name;message`; blank lines ignored; refused whole with the line (header = 1). A row is identified by its six normalised fields and its occurrence number among equal rows of the file. A row pays by itself only if CZK, its symbol equals an unpaid invoice's and the amount equals that invoice's full total.
@@ -244,3 +244,33 @@ identity: accounts, sessions, sign-in links. school: school years, terms, breaks
 | `POST /card/callback` (the only CSRF exemption; signature checked) | public |
 
 **Codes:** `bank_file_invalid` with `params.line`, `card_number_unknown` (422); `invoice_paid`, `bank_row_state`, `bank_row_not_assignable`, `credit_used`, `payment_outdated` (409); `invoice_not_found`, `bank_row_not_found`, `credit_not_found`, `payment_not_found`, `term_not_found` (404); `bad_signature` (403); `card_callback_failed` (502).
+
+## Instruments and pay (set by story 6)
+
+**Modules** (`services/billing/app/`): `instruments` (stock, rentals, returns, deposits, rental prices), `pay` (rates, month close, file), `instruments_api`, `pay_api`; their rules are in `rules`.
+
+**Entities** (`billing`, migration `0003`): `instruments` (unique `number`; kind violin/cello/flute/guitar; `size` 1/4, 1/2, 3/4, 4/4 for violins only; state available/rented/repair, changed with the rental in one transaction), `rentals` (instrument, family, student, student name, the term rented for with its start and names, `rented_on`, `returned_on`, `returned_good`, `return_note`, `deposit_repaid_on/_note`; one open rental per instrument), `rental_prices` (one row, 900 / 2000 from the migration), `teachers` (projection of `identity.account_changed` for role `teacher`, higher `version`), `teacher_rates` (teacher, `valid_from`, individual and group CZK per hour), `closed_months` and `pay_rows` (teacher name, individual and group minutes, pay; a trigger refuses update and delete). `invoice_lines` gain `rental_id` (rent, deposit) and `rent_term_id` (rent); unique: one deposit line per rental, one rent line per rental and term.
+
+**Rules**
+
+- Every write of instruments, rentals, prices, rates, closed months and money takes `payments.lock` before it reads.
+- A rental covers the term it was rented for, always, and a term starting on or after that one's start while it is open or was returned on or after that term's first day. Terms and dates are those billing knows from enrolments.
+- `invoicing._plan_family`: course and discount lines only under the course rule; rent (once per rental and term) and deposit (once; not if returned in good condition before it was billed) whenever due, also for a family without an enrolment in the term. No lines, no invoice; waiting credits come off the whole sum. A family skipped for price or unknown family is skipped whole. Prices are those of the moment of issue. Order: courses and discounts, rent and deposit, money back.
+- Rent: an active enrolment of the student in a term not ended. A deposit is recorded as repaid only after a good return and once the invoice holding it is paid. Deposit state: not_billed, not_charged, unpaid, paid, to_repay, kept, repaid.
+- Close: a stored month is returned without asking school. Else billing calls school with no transaction open, then locks, returns the stored month if another request won, and stores. Pay per teacher and month = floor(sum(minutes x hourly rate of the lesson's date and kind) / 60) over held lessons. A held lesson without a rate refuses the whole close (`rate_not_set`); school's month stays locked, and closing again works.
+- File: CSV `;`, UTF-8 with BOM, header `měsíc;učitel;individuální hodiny;skupinové hodiny;hodiny celkem;odměna Kč`; hours with a decimal comma and two places, rounded down; a name starting `=`, `+`, `-` or `@` gets a leading `'`.
+- Setting: `SCHOOL_URL` (default `http://school:8000`).
+
+**Endpoints** (behind `/api/billing`; "office" includes the director; teachers have none):
+
+| Endpoint | Roles |
+|---|---|
+| `GET /instruments`; `POST /instruments` `{number,kind,size?,condition}`; `PUT /instruments/{id}` `{number,kind,size?,condition,state? available\|repair}` | office |
+| `GET /rentable` (terms not ended with their students); `POST /instruments/{id}/rent` `{student_id,term_id}` | office |
+| `GET /rentals`; `POST /rentals/{id}/return` `{good,condition,repair,returned_on?}`; `POST /rentals/{id}/deposit-repaid` `{note?}` | office |
+| `GET /rental-prices`; `GET /teacher-rates` | office |
+| `PUT /rental-prices` `{rent,deposit}`; `PUT /teachers/{id}/rates` `{valid_from,individual,group}` (same date replaces) | director |
+| `GET /months`; `POST /months/{YYYY-MM}/close`; `GET /months/{YYYY-MM}/pay.csv` | office |
+| `GET /family/rentals` | parent, own `family_id` only |
+
+**Codes:** `instrument_not_found`, `rental_not_found`, `teacher_not_found`, `month_not_closed` (404); `instrument_number_taken`, `instrument_rented`, `instrument_in_repair`, `student_not_enrolled`, `term_ended`, `family_left`, `rental_returned`, `rental_not_returned`, `deposit_not_returnable`, `deposit_not_paid`, `deposit_repaid`, `rate_not_set` (`params.teachers[{teacher_id,teacher_name}]`), `month_unmarked`, `month_not_ended` (409, school's, passed on); `return_date_invalid` (422); `service_unavailable` (503, school out of reach).

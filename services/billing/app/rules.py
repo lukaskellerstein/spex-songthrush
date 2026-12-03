@@ -1,4 +1,4 @@
-"""Money rules as pure functions (AD-13).
+"""Money, rental and pay rules as pure functions (AD-13).
 
 Money is whole CZK rounded down. Bank amounts and their sums are `Decimal`.
 """
@@ -7,6 +7,7 @@ import codecs
 import csv
 import hashlib
 import hmac
+import io
 import json
 import re
 from collections.abc import Iterable, Mapping, Sequence
@@ -114,6 +115,165 @@ def allocate_credits(credits: Iterable[Waiting], amount: int) -> list[tuple[UUID
             used.append((credit.credit_id, part))
             amount -= part
     return used
+
+
+# --- rentals -----------------------------------------------------------------------------
+
+_INSTRUMENT_NAMES = {
+    "violin": ("Housle", "Violin"),
+    "cello": ("Violoncello", "Cello"),
+    "flute": ("Flétna", "Flute"),
+    "guitar": ("Kytara", "Guitar"),
+}
+
+
+def instrument_label(kind: str, size: str | None, number: str, language: str) -> str:
+    """How an instrument is named on an invoice and to its family."""
+    name = _INSTRUMENT_NAMES[kind][1 if language == "en" else 0]
+    sized = f"{name} {size}" if size else name
+    return f"{sized}, {'no.' if language == 'en' else 'č.'} {number}"
+
+
+def rental_covers(
+    term_id: UUID,
+    term_start: date,
+    rented_term_id: UUID,
+    rented_term_start: date,
+    returned_on: date | None,
+) -> bool:
+    """A9: whether a rental owes rent for a term. The term it was rented for always; a
+    later one while the instrument had not come back before it began."""
+    if term_id == rented_term_id:
+        return True
+    return term_start >= rented_term_start and (returned_on is None or returned_on >= term_start)
+
+
+def deposit_due(billed: bool, returned_good: bool | None) -> bool:
+    """Once; no longer if the instrument is already back in good condition."""
+    return not billed and returned_good is not True
+
+
+def deposit_state(billed: bool, paid: bool, returned_good: bool | None, repaid: bool) -> str:
+    """Where a rental's deposit is; `returned_good` is None while the rental is open."""
+    if repaid:
+        return "repaid"
+    if not billed:
+        return "not_charged" if returned_good else "not_billed"
+    if not paid:
+        return "unpaid"
+    if returned_good is None:
+        return "paid"
+    return "to_repay" if returned_good else "kept"
+
+
+# --- teachers' pay -----------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Rate:
+    valid_from: date
+    individual: int  # CZK per hour
+    group: int
+
+
+def rate_on(rates: Iterable[Rate], day: date) -> Rate | None:
+    """The newest rate that applies on the day."""
+    return max((r for r in rates if r.valid_from <= day), key=lambda r: r.valid_from, default=None)
+
+
+@dataclass(frozen=True)
+class Taught:
+    """A lesson that was held."""
+
+    teacher_id: UUID
+    teacher_name: str
+    date: date
+    kind: str  # individual | group
+    minutes: int
+
+
+@dataclass(frozen=True)
+class Pay:
+    teacher_id: UUID
+    teacher_name: str
+    individual_minutes: int
+    group_minutes: int
+    pay: int
+
+
+def month_pay(
+    lessons: Iterable[Taught], rates: Mapping[UUID, Sequence[Rate]]
+) -> tuple[list[Pay], list[tuple[UUID, str]]]:
+    """A10: each teacher's minutes and pay, at the rate of each lesson's date, rounded down
+    once for the month; and the teachers with a lesson for which no rate applies."""
+    names: dict[UUID, str] = {}
+    minutes: dict[tuple[UUID, str], int] = {}
+    sixtieths: dict[UUID, int] = {}
+    missing: set[UUID] = set()
+    for lesson in lessons:
+        teacher = lesson.teacher_id
+        names[teacher] = lesson.teacher_name
+        key = (teacher, lesson.kind)
+        minutes[key] = minutes.get(key, 0) + lesson.minutes
+        rate = rate_on(rates.get(teacher, ()), lesson.date)
+        if rate is None:
+            missing.add(teacher)
+            continue
+        hourly = rate.group if lesson.kind == "group" else rate.individual
+        sixtieths[teacher] = sixtieths.get(teacher, 0) + lesson.minutes * hourly
+    order = sorted(names, key=lambda t: (names[t], str(t)))
+    rows = [
+        Pay(
+            t,
+            names[t],
+            minutes.get((t, "individual"), 0),
+            minutes.get((t, "group"), 0),
+            sixtieths.get(t, 0) // 60,
+        )
+        for t in order
+        if t not in missing
+    ]
+    return rows, [(t, names[t]) for t in order if t in missing]
+
+
+def hours_text(minutes: int) -> str:
+    """Hours with a decimal comma and two places, rounded down: 105 -> "1,75"."""
+    hundredths = minutes * 100 // 60
+    return f"{hundredths // 100},{hundredths % 100:02d}"
+
+
+PAY_HEADER = (
+    "měsíc",
+    "učitel",
+    "individuální hodiny",
+    "skupinové hodiny",
+    "hodiny celkem",
+    "odměna Kč",
+)
+
+
+def _plain_text(value: str) -> str:
+    """A spreadsheet must not read a name as a formula."""
+    return f"'{value}" if value.startswith(("=", "+", "-", "@")) else value
+
+
+def pay_csv(month: str, rows: Iterable[Pay]) -> bytes:
+    """The accountant's file: `;`, UTF-8 with a byte order mark."""
+    out = io.StringIO()
+    writer = csv.writer(out, delimiter=";", lineterminator="\r\n")
+    writer.writerow(PAY_HEADER)
+    for row in rows:
+        writer.writerow(
+            [
+                month,
+                _plain_text(row.teacher_name),
+                hours_text(row.individual_minutes),
+                hours_text(row.group_minutes),
+                hours_text(row.individual_minutes + row.group_minutes),
+                row.pay,
+            ]
+        )
+    return codecs.BOM_UTF8 + out.getvalue().encode()
 
 
 # --- numbers and dates -------------------------------------------------------------------

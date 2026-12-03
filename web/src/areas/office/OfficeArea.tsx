@@ -5,8 +5,11 @@ import { Layout, type NavItem } from "../../components/Layout";
 import { Welcome } from "../../components/Welcome";
 import { AccountsPage } from "../accounts/AccountsPage";
 import { BankPage } from "../billing/BankPage";
+import { InstrumentsPage } from "../billing/InstrumentsPage";
 import { InvoicesPage, OfficeInvoicePage } from "../billing/InvoicesPage";
 import { MoneyBackPage } from "../billing/MoneyBackPage";
+import { PayPage } from "../billing/PayPage";
+import { RatesPage } from "../billing/RatesPage";
 import { UnpaidPage } from "../billing/UnpaidPage";
 import { BuildingsPage } from "../buildings/BuildingsPage";
 import { CoursesPage } from "../courses/CoursesPage";
@@ -38,6 +41,9 @@ export function OfficeArea() {
     { to: "/office/bank", label: "nav.bank" },
     { to: "/office/unpaid", label: "nav.unpaid" },
     { to: "/office/money-back", label: "nav.moneyBack" },
+    { to: "/office/instruments", label: "nav.instruments" },
+    { to: "/office/pay", label: "nav.pay" },
+    { to: "/office/rates", label: "nav.rates" },
     { to: "/office/year", label: "nav.year" },
     { to: "/office/buildings", label: "nav.buildings" },
     { to: "/office/courses", label: "nav.courses" },
@@ -63,6 +69,9 @@ export function OfficeArea() {
         <Route path="bank" element={<BankPage />} />
         <Route path="unpaid" element={<UnpaidPage />} />
         <Route path="money-back" element={<MoneyBackPage />} />
+        <Route path="instruments" element={<InstrumentsPage />} />
+        <Route path="pay" element={<PayPage />} />
+        <Route path="rates" element={<RatesPage />} />
         <Route path="year" element={<YearPage />} />
         <Route path="buildings" element={<BuildingsPage />} />
         <Route path="courses" element={<CoursesPage />} />
