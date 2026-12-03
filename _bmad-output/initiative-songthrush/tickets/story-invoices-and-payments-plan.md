@@ -3,7 +3,7 @@ title: 'Families are invoiced and payments are matched'
 type: feature
 ticket: '5'
 created: '2026-12-03'
-status: built
+status: done
 baseline_revision: '2107d73519696b8559d0926db6144fb204d051d2'
 route: 'full'
 route_source: 'auto'
