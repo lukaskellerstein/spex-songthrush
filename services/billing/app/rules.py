@@ -10,6 +10,7 @@ import hmac
 import io
 import json
 import re
+import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -424,6 +425,26 @@ def pays_alone(row: BankLine, total: int) -> bool:
 
 def assignable(currency: str, amount: Decimal) -> bool:
     return currency == CURRENCY and amount > 0
+
+
+# --- personal data -----------------------------------------------------------------------
+
+INVOICE_YEARS = 10  # the law
+
+
+def years_before(day: date, years: int) -> date:
+    """The same day `years` earlier; for a 29 February that is not there, the 28th."""
+    try:
+        return day.replace(year=day.year - years)
+    except ValueError:
+        return day.replace(year=day.year - years, day=28)
+
+
+def name_words(name: str) -> tuple[str, ...]:
+    """A name's words without case, accents and order: "NOVAKOVA Jana" = "Jana Nováková"."""
+    decomposed = unicodedata.normalize("NFKD", name.casefold())
+    plain = "".join(c for c in decomposed if not unicodedata.combining(c))
+    return tuple(sorted(re.findall(r"\w+", plain)))
 
 
 # --- the card provider's callback --------------------------------------------------------

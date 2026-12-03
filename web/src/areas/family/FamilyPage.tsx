@@ -37,6 +37,12 @@ export function FamilyPage() {
           ))}
           <h2>{t("family.contacts")}</h2>
           <ContactsForm family={data.family} onSaved={reload} />
+          <h2>{t("family.data")}</h2>
+          <p>{t("family.dataHint")}</p>
+          <p>
+            {/* A plain link: the server answers with a file to save. */}
+            <a href="/api/school/family/export">{t("family.download")}</a>
+          </p>
         </>
       )}
     </>

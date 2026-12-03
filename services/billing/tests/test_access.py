@@ -5,7 +5,7 @@ import uuid
 import httpx
 from fastapi.routing import APIRoute
 
-from app import api, bank_api, card_api, family_api, instruments_api, pay_api
+from app import api, bank_api, card_api, family_api, instruments_api, pay_api, privacy
 from songthrush_common import testing
 from songthrush_common.client import ServiceClient
 
@@ -20,6 +20,7 @@ OFFICE = [
     ("GET", "/invoices/{invoice_id}"),
     ("GET", "/months"),
     ("GET", "/months/{month}/pay.csv"),
+    ("GET", "/numbers/unpaid"),
     ("GET", "/rentable"),
     ("GET", "/rental-prices"),
     ("GET", "/rentals"),
@@ -89,15 +90,26 @@ def call(office, role, method, template, family=None):
     return office.call(role, method, path, family, json=body)
 
 
+SERVICE = [("GET", "/internal/families/{family_id}/export")]
+
+
+def test_only_services_may_export(office):
+    path = f"/internal/families/{ID}/export"
+    refused(office.get(path, role=None), 401, "not_signed_in")
+    for role in ("parent", "teacher", "office", "director"):
+        refused(office.get(path, role=role), 403, "forbidden")
+    assert office.get(path, role="service").status_code == 200
+
+
 def test_every_endpoint_is_listed_here():
     declared = sorted(
         (method, route.path)
-        for module in (api, bank_api, family_api, card_api, instruments_api, pay_api)
+        for module in (api, bank_api, family_api, card_api, instruments_api, pay_api, privacy)
         for route in module.router.routes
         if isinstance(route, APIRoute)
         for method in route.methods
     )
-    assert declared == sorted(OFFICE + DIRECTOR + PARENT + PUBLIC)
+    assert declared == sorted(OFFICE + DIRECTOR + PARENT + PUBLIC + SERVICE)
 
 
 def test_director_endpoints(office):

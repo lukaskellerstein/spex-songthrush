@@ -24,7 +24,7 @@ def _family(session: SessionDep, principal: Principal, lock: bool = False) -> Fa
         if principal.family_id
         else None
     )
-    if family is None:
+    if family is None or family.erased_at is not None:
         raise ApiError(404, "family_not_found", "No family for this account")
     return family
 

@@ -69,7 +69,7 @@ class Message(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)  # delivery.message_id
     channel: Mapped[str]  # email | sms
     kind: Mapped[str]
-    family_id: Mapped[uuid.UUID | None]  # none for a sign-in link
+    family_id: Mapped[uuid.UUID | None]  # none for a sign-in link of an older event
     to_name: Mapped[str]
     to_address: Mapped[str]  # email address or phone number
     subject: Mapped[str]  # empty for SMS

@@ -5,7 +5,8 @@ import sys
 from songthrush_common import cli
 
 from .config import Settings
-from .jobs import JOBS
+from .jobs import jobs
 
 if __name__ == "__main__":
-    sys.exit(cli.run(Settings(), jobs=JOBS))
+    settings = Settings()
+    sys.exit(cli.run(settings, jobs=jobs(settings)))

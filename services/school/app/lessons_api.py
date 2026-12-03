@@ -65,7 +65,8 @@ def _contacts(session: Session, entry: LessonStudent, principal: Principal) -> d
         "student_id": str(student.id),
         "name": student.name,
         "phone": family.phone,
-        "email": family.email,
+        # An erased family's stored address is a placeholder.
+        "email": "" if family.erased_at else family.email,
     }
     if principal.role != "teacher":
         shown["family_id"] = str(family.id)
@@ -133,7 +134,13 @@ def my_students(session: SessionDep, principal: Principal = Depends(teaching)):
     rows = session.execute(
         select(Lesson, LessonStudent)
         .join(LessonStudent, LessonStudent.lesson_id == Lesson.id)
-        .where(Lesson.teacher_id == principal.id, Lesson.date >= current_year_start(session))
+        .join(Student, Student.id == LessonStudent.student_id)
+        .join(Family, Family.id == Student.family_id)
+        .where(
+            Lesson.teacher_id == principal.id,
+            Lesson.date >= current_year_start(session),
+            Family.erased_at.is_(None),
+        )
         .order_by(Lesson.date.desc(), Lesson.starts_at.desc())
     ).all()
     students: dict[uuid.UUID, dict] = {}

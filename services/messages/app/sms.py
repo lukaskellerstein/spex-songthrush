@@ -22,6 +22,9 @@ class SmsSender(Protocol):
     def send(self, sms: Sms) -> None:
         """Deliver, or raise. Sending the same `id` again must not add a second message."""
 
+    def erase(self, message_id: uuid.UUID) -> None:
+        """Remove whatever is kept of a message, or raise; also if nothing is."""
+
 
 class FileSmsSender:
     """One `.txt` file per message in `<outbox>/sms/`: `To: <number>`, a blank line, the text."""
@@ -40,6 +43,11 @@ class FileSmsSender:
             file.flush()
             os.fsync(file.fileno())
         os.replace(temporary, target)  # appears complete or not at all
+
+    def erase(self, message_id: uuid.UUID) -> None:
+        # The file and one left half written (`.<name>.tmp`).
+        for path in self.directory.glob(f"*-{message_id}.txt*"):
+            path.unlink(missing_ok=True)
 
 
 def make_sms_sender(settings: Settings) -> SmsSender:

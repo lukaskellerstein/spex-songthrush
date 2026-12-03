@@ -133,7 +133,7 @@ def test_link_request_answers_the_same_for_everyone(world):
     assert link["name"] == "Jana Nováková"
     assert link["language"] == "cs"
     assert link["url"].startswith("http://school.test/signin/link#token=")
-    assert set(link) == {"email", "name", "language", "url", "expires_at"}
+    assert set(link) == {"family_id", "email", "name", "language", "url", "expires_at"}
 
 
 def test_shared_address_gets_one_link_per_family(world):

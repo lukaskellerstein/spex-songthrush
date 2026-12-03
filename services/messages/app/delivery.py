@@ -45,10 +45,12 @@ def queue(
     expires_at: datetime | None = None,
 ) -> None:
     """Add the message unless it is already there, so nothing is ever queued twice."""
+    # A sign-in link's id never names the family: events used not to carry it.
+    named = None if kind == rules.SIGNIN_LINK else family_id
     session.execute(
         insert(Message)
         .values(
-            id=message_id(source_id, channel, family_id),
+            id=message_id(source_id, channel, named),
             channel=channel,
             kind=kind,
             family_id=family_id,

@@ -13,7 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from songthrush_common import clock, outbox
+from songthrush_common import clock, erasure, outbox
 from songthrush_common.errors import ApiError
 
 from . import payments, rules
@@ -302,6 +302,11 @@ def _plan_family(
     return Plan(family, names, lines, used)
 
 
+def erased_families(session: Session) -> set[uuid.UUID]:
+    """They get no invoice and no money back. Read under `payments.lock` to write."""
+    return set(session.scalars(select(erasure.ErasedFamily.family_id)))
+
+
 def plan_term(session: Session, term_id: uuid.UUID) -> tuple[list[Plan], list[dict]]:
     """The invoices that issuing the term would make now, in family-id order, and the
     families that cannot be invoiced with the reason."""
@@ -328,7 +333,7 @@ def plan_term(session: Session, term_id: uuid.UUID) -> tuple[list[Plan], list[di
         invoiced.setdefault(family_id, []).append(line)
 
     plans, skipped = [], []
-    for family_id in sorted(set(by_family) | set(due), key=str):
+    for family_id in sorted((set(by_family) | set(due)) - erased_families(session), key=str):
         enrolments = by_family.get(family_id, [])
         rentals = due.get(family_id, [])
         lines = invoiced.get(family_id, [])
@@ -568,6 +573,8 @@ def document(session: Session, invoice: Invoice) -> dict:
 def add_credit(session: Session, data: dict) -> None:
     """One credit per refund and per lesson, however often it is said."""
     payments.lock(session)
+    if erasure.erased(session, data["family_id"]):
+        return
     course_name = data["course_name"]
     session.execute(
         insert(Credit)
@@ -605,6 +612,7 @@ def credit_rows(session: Session) -> list[dict]:
             }
         )
     names = dict(session.execute(select(Family.family_id, Family.name)).all())
+    gone = erased_families(session)
     rows = [
         {
             "id": credit.id,
@@ -619,6 +627,7 @@ def credit_rows(session: Session) -> list[dict]:
             "uses": uses.get(credit.id, []),
         }
         for credit, remaining in waiting_credits(session).values()
+        if credit.family_id not in gone
     ]
     return sorted(rows, key=lambda r: (r["family_name"], r["lesson_date"], str(r["id"])))
 
@@ -627,7 +636,7 @@ def repay(session: Session, credit_id: uuid.UUID, note: str | None) -> None:
     """The office has sent what is left of a credit by bank transfer."""
     payments.lock(session)
     credit = session.get(Credit, credit_id)
-    if credit is None:
+    if credit is None or erasure.erased(session, credit.family_id):
         raise ApiError(404, "credit_not_found", "No such money back")
     remaining = waiting_credits(session, credit.family_id)[credit.id][1]
     if remaining <= 0:

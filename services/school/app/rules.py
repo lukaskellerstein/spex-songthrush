@@ -7,7 +7,7 @@ Dates and times are Prague wall-clock `date` / `time` (AD-6). Weekdays are 0 (Mo
 
 import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from datetime import date, time, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Hashable, Protocol
 
 INSTRUMENTS = ("piano", "violin", "cello", "guitar", "flute", "drums", "singing")
@@ -253,3 +253,33 @@ def same_child(name: str, birth_date: date, other_name: str, other_birth_date: d
         return " ".join(value.split()).casefold()
 
     return birth_date == other_birth_date and plain(name) == plain(other_name)
+
+
+# --- personal data -----------------------------------------------------------------------
+
+ERASED_STUDENT = "(smazáno)"
+ERASED_BIRTH_DATE = date(1900, 1, 1)
+
+
+def erasure_date(left_on: date) -> date:
+    """One calendar year after a family left (A20); of 29 February that is 1 March."""
+    try:
+        return left_on.replace(year=left_on.year + 1)
+    except ValueError:
+        return date(left_on.year + 1, 3, 1)
+
+
+def stream_message_goes(
+    event_type: str, data: Mapping, erased: Collection[str], now: datetime
+) -> bool:
+    """Whether a message leaves the stream: one that names an erased family, or a sign-in
+    link past its time (it holds an address and a link). The word that a family was
+    erased stays: a service may not have heard it yet."""
+    if event_type == "school.family_erased":
+        return False
+    if event_type == "identity.signin_link_requested":
+        if datetime.fromisoformat(data["expires_at"]) <= now:
+            return True
+    if data.get("family_id") in erased:
+        return True
+    return any(ref.get("family_id") in erased for ref in data.get("families") or ())

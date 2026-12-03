@@ -50,6 +50,11 @@ def invoice(invoice_id: uuid.UUID, session: SessionDep):
     return invoicing.document(session, invoicing.found(session, invoice_id))
 
 
+@router.get("/numbers/unpaid")
+def unpaid_numbers(session: SessionDep):
+    return payments.owed(session)
+
+
 @router.get("/unpaid")
 def unpaid(session: SessionDep):
     return payments.unpaid_list(session)

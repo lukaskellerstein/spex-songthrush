@@ -17,6 +17,10 @@ from songthrush_common import clock, testing
 
 from .conftest import send
 
+
+def handlers(settings):
+    return subscriptions(settings.public_url, make_sender(settings), make_sms_sender(settings))
+
 URL = "http://localhost:8080/signin/link#token=" + "Ab1-_" * 30
 EXPIRES = datetime(2026, 12, 3, 11, 30, tzinfo=UTC)
 
@@ -47,7 +51,7 @@ def files(settings):
 
 def handle(db, settings, message) -> bool:
     """Take the event and run the delivery."""
-    new = testing.deliver(db, subscriptions(settings.public_url), message)
+    new = testing.deliver(db, handlers(settings), message)
     send(db, settings)
     return new
 
@@ -103,7 +107,7 @@ def test_redelivery_leaves_one_file(db, settings, before_expiry):
 def test_failure_to_write_is_tried_again(db, settings, tmp_path, before_expiry):
     (tmp_path / "blocked").write_text("a file where the directory should be")
     broken = Settings(**{**settings.model_dump(), "outbox_dir": str(tmp_path / "blocked")})
-    testing.deliver(db, subscriptions(settings.public_url), event())
+    testing.deliver(db, handlers(settings), event())
     send(db, broken)
     clock.advance(timedelta(seconds=1))
     send(db, settings)

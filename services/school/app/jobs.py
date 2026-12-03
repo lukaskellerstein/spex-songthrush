@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 from songthrush_common import clock
 from songthrush_common.scheduler import Job
 
-from . import lessons, makeups, reenrolment, rules
+from . import lessons, makeups, privacy, reenrolment, rules
+from .config import Settings
 from .models import ApplyAttempt
 
 
@@ -24,4 +25,15 @@ JOBS: list[Job] = [
     Job("sync-lessons", lessons.sync_all, every=timedelta(hours=1)),
     Job("expire-reenrolments", reenrolment.expire, daily_at=time(0, 5)),
     Job("refunds-due", makeups.refunds_due, daily_at=time(2, 0)),
+    Job("erase-families", privacy.erase_families, daily_at=time(3, 0)),
 ]
+
+
+def jobs(settings: Settings) -> list[Job]:
+    """With the jobs that need to know where things are."""
+    clear = Job(
+        "clear-stream",
+        lambda session: privacy.clear_stream(session, settings.nats_url),
+        daily_at=time(3, 30),
+    )
+    return [*JOBS, clear]

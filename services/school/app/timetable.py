@@ -8,6 +8,10 @@ What is occupied: scheduled lessons; class group slots on the dates that have no
 lesson of the group (a cancelled one frees the date); open offers; trials; open make-up
 times; and the places held for pending re-enrolments until their deadline. Time ranges are
 half open; between two buildings a teacher and a student need `MOVE_MINUTES`.
+
+A planned concert takes its hall and the teachers of its program for one-off things only (a
+trial, a make-up time or booking, a moved or restored lesson). Weekly times are not refused
+for it: the lesson that falls on the evening is cancelled when it is made.
 """
 
 import uuid
@@ -28,6 +32,8 @@ from .models import (
     Application,
     Availability,
     ClassGroup,
+    Concert,
+    ConcertItem,
     Confirmation,
     Enrolment,
     Lesson,
@@ -265,6 +271,7 @@ def _bookings(
     replaces_trials_of: uuid.UUID | None = None,
     ignore_makeup_time: uuid.UUID | None = None,
     ignore_confirmation: uuid.UUID | None = None,
+    concerts: bool = False,
 ) -> list[Booking]:
     """What already takes this teacher, room or one of these students on one of `dates`."""
     buildings = dict(session.execute(select(Room.id, Room.building_id)).all())
@@ -369,6 +376,13 @@ def _bookings(
         if offered.id != ignore_makeup_time:
             add(offered, offered.date)
 
+    if concerts:
+        found += [
+            booking
+            for booking in concert_bookings(session, dates)
+            if booking.room_id == room_id or booking.teacher_id == teacher_id
+        ]
+
     pending = session.execute(
         select(Confirmation, Enrolment)
         .join(Enrolment, Enrolment.id == Confirmation.enrolment_id)
@@ -402,6 +416,26 @@ def _bookings(
     return found
 
 
+def concert_bookings(session: Session, dates: Collection[date]) -> list[Booking]:
+    """What planned concerts take on `dates`: the hall, and each teacher of the program."""
+    found = []
+    rows = session.execute(
+        select(Concert, Room.building_id)
+        .join(Room, Room.id == Concert.room_id)
+        .where(Concert.status == "planned", Concert.date.in_(dates))
+    ).all()
+    for concert, building in rows:
+        teachers = session.scalars(
+            select(ConcertItem.teacher_id).where(ConcertItem.concert_id == concert.id).distinct()
+        )
+        found += [
+            Booking(concert.date, concert.starts_at, _end(concert), teacher, concert.room_id,
+                    building)
+            for teacher in [None, *teachers]
+        ]
+    return found
+
+
 def _wanted(
     day: date,
     start: time,
@@ -428,6 +462,7 @@ def clashing_dates(
     student_ids: Collection[uuid.UUID] = (),
     group_id: uuid.UUID | None = None,
     new_lesson: bool = True,
+    concerts: bool = False,
 ) -> dict[date, str]:
     """The dates on which a time already held would clash, each with the code.
 
@@ -440,7 +475,13 @@ def clashing_dates(
     room = session.get(Room, room_id)
     end = end_time(start, minutes) or time.max
     existing = _bookings(
-        session, set(dates), teacher_id, room_id, set(student_ids), new_lesson=new_lesson
+        session,
+        set(dates),
+        teacher_id,
+        room_id,
+        set(student_ids),
+        new_lesson=new_lesson,
+        concerts=concerts,
     )
     problems = {}
     for day in dates:
@@ -551,6 +592,7 @@ def place(
         replaces_trials_of=replaces_trials_of,
         ignore_makeup_time=ignore_makeup_time,
         ignore_confirmation=ignore_confirmation,
+        concerts=trial or new_lesson,
     )
     if problem := first_clash(wanted, existing):
         raise ApiError(409, problem, "Already taken at this time")

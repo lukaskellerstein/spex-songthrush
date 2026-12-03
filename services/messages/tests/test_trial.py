@@ -9,8 +9,10 @@ import pytest
 from sqlalchemy import select, text
 
 from app import delivery
+from app.email import make_sender
 from app.handlers import ContactMissing, subscriptions
 from app.models import Contact
+from app.sms import make_sms_sender
 from songthrush_common import testing
 
 from .conftest import send
@@ -20,7 +22,7 @@ FAMILY = str(uuid.uuid4())
 
 @pytest.fixture
 def handlers(settings):
-    return subscriptions(settings.public_url)
+    return subscriptions(settings.public_url, make_sender(settings), make_sms_sender(settings))
 
 
 def family(version=1, **changes):

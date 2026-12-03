@@ -5,10 +5,11 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
+from songthrush_common import erasure
 from songthrush_common.consumer import Subscription
 from songthrush_common.events import Envelope
 
-from . import invoicing
+from . import invoicing, privacy
 from .models import Enrolment, Family, Teacher
 
 
@@ -26,6 +27,8 @@ def _newer(session: Session, model, key: uuid.UUID, column: str, version: int):
 
 def family_changed(session: Session, envelope: Envelope) -> None:
     data = envelope.data
+    if erasure.erased(session, data["family_id"]):
+        return
     family = _newer(
         session, Family, uuid.UUID(data["family_id"]), "family_id", int(data["version"])
     )
@@ -37,6 +40,8 @@ def family_changed(session: Session, envelope: Envelope) -> None:
 
 def enrolment_changed(session: Session, envelope: Envelope) -> None:
     data = envelope.data
+    if erasure.erased(session, data["family_id"]):
+        return
     enrolment = _newer(
         session,
         Enrolment,
@@ -70,6 +75,10 @@ def refund_due(session: Session, envelope: Envelope) -> None:
     invoicing.add_credit(session, envelope.data)
 
 
+def family_erased(session: Session, envelope: Envelope) -> None:
+    privacy.erase(session, uuid.UUID(envelope.data["family_id"]))
+
+
 def account_changed(session: Session, envelope: Envelope) -> None:
     """Teachers' names, for their rates; other accounts are not billing's concern."""
     data = envelope.data
@@ -85,6 +94,7 @@ def account_changed(session: Session, envelope: Envelope) -> None:
 SUBSCRIPTIONS = [
     Subscription("identity.account_changed", account_changed),
     Subscription("school.family_changed", family_changed),
+    Subscription("school.family_erased", family_erased),
     Subscription("school.enrolment_changed", enrolment_changed),
     Subscription("school.refund_due", refund_due),
 ]

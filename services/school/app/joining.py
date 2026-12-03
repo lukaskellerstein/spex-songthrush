@@ -41,8 +41,10 @@ def lock_email(session: Session, email: str) -> None:
     advisory_xact_lock(session, f"school:family-email:{email}")
 
 
-def family_by_email(session: Session, email: str) -> Family | None:
-    return session.scalar(select(Family).where(Family.email == email))
+def family_by_email(session: Session, email: str, lock: bool = False) -> Family | None:
+    """With `lock` the row is held; one being erased meanwhile is then not found."""
+    query = select(Family).where(Family.email == email)
+    return session.scalar(query.with_for_update() if lock else query)
 
 
 def email_taken() -> ApiError:

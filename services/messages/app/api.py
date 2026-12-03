@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, StrictBool, StringConstraints
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
-from songthrush_common import clock
+from songthrush_common import clock, erasure
 from songthrush_common.auth import Principal, require
 from songthrush_common.db import SessionDep, advisory_xact_lock
 from songthrush_common.errors import ApiError
@@ -115,6 +115,12 @@ def send_bulk(body: Bulk, request: Request, session: SessionDep, principal: Prin
     if earlier is not None:
         return {"recipients": earlier.recipients}
     wanting, _ = _recipients(session, body)
+    # Not one being erased meanwhile (locks in id order).
+    wanting = [
+        contact
+        for contact in sorted(wanting, key=lambda c: str(c.family_id))
+        if not erasure.erased(session, contact.family_id)
+    ]
     if not wanting:
         raise ApiError(409, "no_recipients", "Nobody would get this email")
     english = bool(body.subject_en and body.body_en)
@@ -239,6 +245,8 @@ def preferences(session: SessionDep, principal: Principal = Parent):
 @router.put("/family/preferences")
 def set_preferences(body: Choices, session: SessionDep, principal: Principal = Parent):
     family_id = _family(principal)
+    if erasure.erased(session, family_id):
+        raise ApiError(404, "family_not_found", "This account has no family")
     off = rules.switched_off_in(body.model_dump())
     choices.replace(session, family_id, off)
     return rules.choices(off)

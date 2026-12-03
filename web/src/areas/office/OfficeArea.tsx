@@ -12,6 +12,7 @@ import { PayPage } from "../billing/PayPage";
 import { RatesPage } from "../billing/RatesPage";
 import { UnpaidPage } from "../billing/UnpaidPage";
 import { BuildingsPage } from "../buildings/BuildingsPage";
+import { ConcertsPage } from "../concerts/ConcertsPage";
 import { CoursesPage } from "../courses/CoursesPage";
 import { ApplicationsPage } from "../joining/ApplicationsPage";
 import { FamiliesPage } from "../joining/FamiliesPage";
@@ -24,6 +25,7 @@ import { TimetablePage } from "../lessons/TimetablePage";
 import { ToMovePage } from "../lessons/ToMovePage";
 import { BulkEmailPage } from "../messages/BulkEmailPage";
 import { SentLogPage } from "../messages/SentLogPage";
+import { NumbersPage } from "../numbers/NumbersPage";
 import { TeachersPage } from "../teachers/TeachersPage";
 import { YearPage } from "../year/YearPage";
 
@@ -31,7 +33,9 @@ export function OfficeArea() {
   const { user } = useSession();
   const nav: NavItem[] = [
     { to: "/office", label: "nav.home" },
+    { to: "/office/numbers", label: "nav.numbers" },
     { to: "/office/timetable", label: "nav.timetable" },
+    { to: "/office/concerts", label: "nav.concerts" },
     { to: "/office/cancellations", label: "nav.cancellations" },
     { to: "/office/to-move", label: "nav.toMove" },
     { to: "/office/reenrolment", label: "nav.reenrolment" },
@@ -59,6 +63,8 @@ export function OfficeArea() {
   return (
     <Layout nav={nav}>
       <Routes>
+        <Route path="numbers" element={<NumbersPage />} />
+        <Route path="concerts" element={<ConcertsPage />} />
         <Route path="timetable" element={<TimetablePage role="office" />} />
         <Route path="cancellations" element={<CancellationsPage />} />
         <Route path="to-move" element={<ToMovePage />} />

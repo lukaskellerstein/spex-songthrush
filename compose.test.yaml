@@ -49,6 +49,9 @@ services:
   test-school:
     <<: *test
     build: { context: ., dockerfile: services/school/Dockerfile, target: test }
+    depends_on:
+      test-postgres: { condition: service_healthy }
+      test-nats: { condition: service_started }
 
   test-billing:
     <<: *test

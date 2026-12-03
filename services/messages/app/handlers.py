@@ -1,7 +1,7 @@
 """Events messages listens to: they update the projections and queue messages.
 
 Nothing is sent from here (see `delivery`). Whether a family wants a message is decided
-now, when it is queued (PRD A21).
+now, when it is queued (PRD A21). Whatever concerns an erased family is dropped.
 """
 
 import uuid
@@ -9,11 +9,14 @@ from datetime import date, datetime
 
 from sqlalchemy.orm import Session
 
+from songthrush_common import erasure
 from songthrush_common.consumer import Subscription
 from songthrush_common.events import Envelope
 
-from . import choices, delivery, rules
+from . import choices, delivery, privacy, rules
+from .email import EmailSender
 from .models import Contact, Enrolment, Teacher
+from .sms import SmsSender
 
 
 class ContactMissing(Exception):
@@ -35,6 +38,8 @@ def _newer(session: Session, model, key: uuid.UUID, column: str, version: int):
 def family_changed(session: Session, envelope: Envelope) -> None:
     """A newer version of the family wins; older and repeated ones are ignored."""
     data = envelope.data
+    if erasure.erased(session, data["family_id"]):
+        return
     contact = _newer(
         session, Contact, uuid.UUID(data["family_id"]), "family_id", int(data["version"])
     )
@@ -50,6 +55,8 @@ def family_changed(session: Session, envelope: Envelope) -> None:
 
 def enrolment_changed(session: Session, envelope: Envelope) -> None:
     data = envelope.data
+    if erasure.erased(session, data["family_id"]):
+        return
     enrolment = _newer(
         session,
         Enrolment,
@@ -138,12 +145,21 @@ def _by_family(refs: list[dict]) -> dict[str, list[tuple[str, str]]]:
     return families
 
 
-def subscriptions(public_url: str) -> list[Subscription]:
+def subscriptions(
+    public_url: str, email_sender: EmailSender, sms_sender: SmsSender
+) -> list[Subscription]:
     base = public_url.rstrip("/")
+
+    def family_erased(session: Session, envelope: Envelope) -> None:
+        family_id = uuid.UUID(envelope.data["family_id"])
+        privacy.erase(session, family_id, email_sender, sms_sender)
 
     def signin_link_requested(session: Session, envelope: Envelope) -> None:
         # Sign-in links always go (PRD A21): no choice is consulted.
         data = envelope.data
+        family_id = data.get("family_id")  # missing in older events
+        if family_id and erasure.erased(session, family_id):
+            return
         expires_at = datetime.fromisoformat(data["expires_at"])
         subject, body = rules.signin_link_email(
             data["language"], data["name"], data["url"], expires_at
@@ -153,7 +169,7 @@ def subscriptions(public_url: str) -> list[Subscription]:
             source_id=envelope.id,
             channel="email",
             kind=rules.SIGNIN_LINK,
-            family_id=None,
+            family_id=uuid.UUID(family_id) if family_id else None,
             to_name=data["name"],
             to_address=data["email"],
             subject=subject,
@@ -164,6 +180,8 @@ def subscriptions(public_url: str) -> list[Subscription]:
 
     def trial_invited(session: Session, envelope: Envelope) -> None:
         data = envelope.data
+        if erasure.erased(session, data["family_id"]):
+            return
         contact = _contact(session, data["family_id"])
         text = rules.trial_email(
             contact.language,
@@ -181,6 +199,8 @@ def subscriptions(public_url: str) -> list[Subscription]:
 
     def place_offered(session: Session, envelope: Envelope) -> None:
         data = envelope.data
+        if erasure.erased(session, data["family_id"]):
+            return
         contact = _contact(session, data["family_id"])
         text = rules.place_offer_email(
             contact.language,
@@ -200,7 +220,9 @@ def subscriptions(public_url: str) -> list[Subscription]:
     def lesson_cancelled(session: Session, envelope: Envelope) -> None:
         data = envelope.data
         starts_at = datetime.fromisoformat(data["starts_at"])
-        for family_id, pupils in _by_family(data["families"]).items():
+        for family_id, pupils in sorted(_by_family(data["families"]).items()):
+            if erasure.erased(session, family_id):
+                continue
             contact = _contact(session, family_id)
             text = rules.cancellation_email(
                 contact.language,
@@ -222,7 +244,9 @@ def subscriptions(public_url: str) -> list[Subscription]:
 
     def lesson_moved(session: Session, envelope: Envelope) -> None:
         data = envelope.data
-        for family_id, pupils in _by_family(data["families"]).items():
+        for family_id, pupils in sorted(_by_family(data["families"]).items()):
+            if erasure.erased(session, family_id):
+                continue
             contact = _contact(session, family_id)
             text = rules.moved_email(
                 contact.language,
@@ -238,6 +262,8 @@ def subscriptions(public_url: str) -> list[Subscription]:
 
     def makeup_booked(session: Session, envelope: Envelope) -> None:
         data = envelope.data
+        if erasure.erased(session, data["family_id"]):
+            return
         contact = _contact(session, data["family_id"])
         text = rules.makeup_email(
             contact.language,
@@ -253,6 +279,8 @@ def subscriptions(public_url: str) -> list[Subscription]:
 
     def invoice_issued(session: Session, envelope: Envelope) -> None:
         data = envelope.data
+        if erasure.erased(session, data["family_id"]):
+            return
         contact = _contact(session, data["family_id"])
         text = rules.invoice_email(
             contact.language,
@@ -272,6 +300,8 @@ def subscriptions(public_url: str) -> list[Subscription]:
 
     def reminder_due(session: Session, envelope: Envelope) -> None:
         data = envelope.data
+        if erasure.erased(session, data["family_id"]):
+            return
         contact = _contact(session, data["family_id"])
         text = rules.reminder_email(
             contact.language,
@@ -291,6 +321,7 @@ def subscriptions(public_url: str) -> list[Subscription]:
         Subscription("identity.account_changed", account_changed),
         Subscription("identity.signin_link_requested", signin_link_requested),
         Subscription("school.family_changed", family_changed),
+        Subscription("school.family_erased", family_erased),
         Subscription("school.enrolment_changed", enrolment_changed),
         Subscription("school.place_offered", place_offered),
         Subscription("school.trial_invited", trial_invited),

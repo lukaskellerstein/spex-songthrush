@@ -75,6 +75,9 @@ services:
     environment:
       <<: *service-env
       DATABASE_URL: postgresql+psycopg://school:${SCHOOL_DB_PASSWORD:-school-dev}@school-db:5432/school
+      IDENTITY_URL: ${IDENTITY_URL:-http://identity:8000}
+      BILLING_URL: ${BILLING_URL:-http://billing:8000}
+      MESSAGES_URL: ${MESSAGES_URL:-http://messages:8000}
     depends_on:
       school-db: { condition: service_healthy }
       nats: { condition: service_started }

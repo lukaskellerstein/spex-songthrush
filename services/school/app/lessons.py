@@ -19,6 +19,9 @@ from songthrush_common.errors import ApiError
 from . import joining, lesson_rules, timetable
 from .models import (
     Building,
+    Concert,
+    ConcertCancellation,
+    ConcertItem,
     Confirmation,
     Course,
     Enrolment,
@@ -109,6 +112,12 @@ def row(session: Session, lesson: Lesson) -> dict:
     }
 
 
+def erased(session: Session, student_id: uuid.UUID) -> bool:
+    """Whether the student's family has been erased: nothing is written about it again."""
+    student = session.get(Student, student_id)
+    return session.get(Family, student.family_id).erased_at is not None
+
+
 def family_refs(session: Session, lesson: Lesson) -> list[dict]:
     """The families of a lesson for an event, the course named in each one's language."""
     course = session.get(Course, lesson.course_id)
@@ -116,6 +125,8 @@ def family_refs(session: Session, lesson: Lesson) -> list[dict]:
     for entry in students_of(session, lesson.id):
         student = session.get(Student, entry.student_id)
         family = session.get(Family, student.family_id)
+        if family.erased_at is not None:
+            continue
         refs.append(
             {
                 "family_id": str(family.id),
@@ -203,7 +214,7 @@ def _drop_unqualified_booking(session: Session, lesson: Lesson) -> None:
 def cancel(session: Session, lesson: Lesson, by: str, note: str | None = None) -> None:
     """Cancel one scheduled lesson, by "teacher", "school" or "parent".
 
-    The one way a lesson is cancelled (concerts will use it too). A make-up time is free
+    The one way a lesson is cancelled (concerts use it too). A make-up time is free
     again when the parent cancels and withdrawn otherwise; the teacher's and the school's
     cancellations publish `school.lesson_cancelled`.
     """
@@ -216,19 +227,24 @@ def cancel(session: Session, lesson: Lesson, by: str, note: str | None = None) -
     lesson.cancelled_at = clock.now()
     if note is not None:
         for entry in students_of(session, lesson.id):
-            entry.note = note
+            if not erased(session, entry.student_id):
+                entry.note = note
     if lesson.makeup_time_id is not None:
         offered = session.get(MakeupTime, lesson.makeup_time_id)
         offered.status = "open" if by == "parent" else "withdrawn"
     session.flush()
     if by == "parent":
         return
+    _tell_cancelled(session, lesson, family_refs(session, lesson))
+
+
+def _tell_cancelled(session: Session, lesson: Lesson, families: list[dict]) -> None:
     outbox.publish(
         session,
         "school.lesson_cancelled",
         {
             "lesson_id": lesson.id,
-            "families": family_refs(session, lesson),
+            "families": families,
             "starts_at": starts_iso(lesson),
             "teacher_name": session.get(Teacher, lesson.teacher_id).name,
             "same_day": lesson.date == clock.today(),
@@ -274,6 +290,7 @@ def _restore(session: Session, lesson: Lesson) -> None:
         dates=[lesson.date],
         student_ids=[entry.student_id for entry in entries],
         group_id=lesson.group_id,
+        concerts=True,
     )
     if problems:
         raise ApiError(409, problems[lesson.date], "The time has been taken since")
@@ -308,10 +325,59 @@ def mark(
     for student_id, value, note in entries:
         entry = students[student_id]
         entry.mark, entry.marked_by, entry.excused_at = value, "staff", None
-        if note is not None:
+        if note is not None and not erased(session, student_id):
             entry.note = note
     session.flush()
     _drop_unqualified_booking(session, lesson)
+
+
+# --- concerts ----------------------------------------------------------------------------
+
+
+def clashes_with(session: Session, lesson: Lesson, concert: Concert) -> bool:
+    """Whether the lesson cannot take place beside the concert: the hall at the same time,
+    or a teacher of the program (with the time to change buildings)."""
+    taken = timetable.Booking(
+        concert.date,
+        concert.starts_at,
+        timetable.end_time(concert.starts_at, concert.minutes),
+        None,
+        concert.room_id,
+        session.get(Room, concert.room_id).building_id,
+    )
+    mine = timetable.Booking(
+        lesson.date,
+        lesson.starts_at,
+        timetable.end_time(lesson.starts_at, lesson.minutes),
+        lesson.teacher_id,
+        lesson.room_id,
+        session.get(Room, lesson.room_id).building_id,
+    )
+    if mine.day != taken.day:
+        return False
+    if mine.room_id == taken.room_id and timetable.overlaps(mine, taken):
+        return True
+    performs = session.scalar(
+        select(ConcertItem.position)
+        .where(ConcertItem.concert_id == concert.id, ConcertItem.teacher_id == lesson.teacher_id)
+        .limit(1)
+    )
+    return performs is not None and timetable.too_close(mine, taken)
+
+
+def _cancel_for_concert(session: Session, lesson: Lesson) -> None:
+    """A lesson made on the evening of a planned concert is cancelled at once."""
+    concerts = session.scalars(
+        select(Concert)
+        .where(Concert.status == "planned", Concert.date == lesson.date)
+        .order_by(Concert.starts_at, Concert.id)
+    )
+    for concert in concerts:
+        if clashes_with(session, lesson, concert):
+            cancel(session, lesson, "school")
+            session.add(ConcertCancellation(concert_id=concert.id, lesson_id=lesson.id))
+            session.flush()
+            return
 
 
 # --- lessons of an enrolment -------------------------------------------------------------
@@ -391,6 +457,20 @@ def _join(session: Session, enrolment: Enrolment, lessons: Sequence[Lesson]) -> 
             )
         )
         session.flush()
+        _tell_joiner(session, lesson, enrolment.student_id)
+
+
+def _tell_joiner(session: Session, lesson: Lesson, student_id: uuid.UUID) -> None:
+    """A member who joins a lesson already cancelled for a concert is told, alone."""
+    if lesson.status != "cancelled" or not session.scalar(
+        select(ConcertCancellation.lesson_id)
+        .where(ConcertCancellation.lesson_id == lesson.id)
+        .limit(1)
+    ):
+        return
+    family_id = str(session.get(Student, student_id).family_id)
+    refs = [ref for ref in family_refs(session, lesson) if ref["family_id"] == family_id]
+    _tell_cancelled(session, lesson, refs)
 
 
 def _add_missing(
@@ -449,6 +529,7 @@ def _add_missing(
             )
         )
         session.flush()
+        _cancel_for_concert(session, lesson)
     if group:
         joined = [existing[day] for day in wanted_dates if day in existing]
         # Lessons of the group that were moved, from the member's start date.
@@ -537,9 +618,12 @@ def _publish_if_changed(
 
 
 def sync(session: Session, enrolment: Enrolment) -> None:
-    """Make the lessons and the event of one enrolment match it. Safe to repeat."""
+    """Make the lessons and the event of one enrolment match it. Safe to repeat.
+    An erased family's enrolment is left as it is."""
     timetable.lock(session)
     session.flush()
+    if erased(session, enrolment.student_id):
+        return
     term = session.get(Term, enrolment.term_id)
     locked = locked_months(session)
     whole = timetable.weekly_dates(session, term, enrolment.weekday, term.starts_on)

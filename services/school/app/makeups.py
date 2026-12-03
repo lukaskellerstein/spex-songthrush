@@ -254,7 +254,10 @@ def refunds_due(session: Session) -> None:
         select(Lesson, LessonStudent, Term)
         .join(LessonStudent, LessonStudent.lesson_id == Lesson.id)
         .join(Term, Term.id == Lesson.term_id)
+        .join(Student, Student.id == LessonStudent.student_id)
+        .join(Family, Family.id == Student.family_id)
         .where(
+            Family.erased_at.is_(None),
             Lesson.kind == "individual",
             Lesson.origin == "regular",
             Lesson.status == "cancelled",

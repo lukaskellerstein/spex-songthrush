@@ -10,7 +10,7 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from songthrush_common import clock, outbox
+from songthrush_common import clock, erasure, outbox
 from songthrush_common.db import advisory_xact_lock
 from songthrush_common.errors import ApiError
 
@@ -72,8 +72,18 @@ def unpaid_invoices(
 # --- the family block --------------------------------------------------------------------
 
 
+def blank(row: BankRow) -> None:
+    """Take the personal words out of a bank row. It stays, and its identity (made from
+    the file's own fields) still recognises it in another upload."""
+    row.account_name = row.message = ""
+    row.note = None
+
+
 def refresh_block(session: Session, family_id: uuid.UUID) -> None:
-    """Blocked while any invoice of the family is 30 days late; said only on a change."""
+    """Blocked while any invoice of the family is 30 days late; said only on a change.
+    Nothing is said of an erased family."""
+    if erasure.erased(session, family_id):
+        return
     session.flush()
     today = clock.today()
     blocked = any(
@@ -112,7 +122,8 @@ def unpaid_job(session: Session) -> None:
     date."""
     lock(session)
     today = clock.today()
-    unpaid = unpaid_invoices(session)
+    gone = set(session.scalars(select(erasure.ErasedFamily.family_id)))
+    unpaid = [(i, s) for i, s in unpaid_invoices(session) if i.family_id not in gone]
     reminded = set(session.scalars(select(Reminder.invoice_id)))
     for invoice, sum_ in unpaid:
         if invoice.id in reminded or not rules.reminder_due(invoice.due_on, today):
@@ -176,6 +187,28 @@ def unpaid_list(session: Session) -> list[dict]:
     return sorted(families.values(), key=lambda row: (row["family_name"], str(row["family_id"])))
 
 
+def owed(session: Session) -> dict:
+    """The director's numbers: every unpaid invoice, however old, and what is owed."""
+    total = ZERO
+    rows = []
+    for invoice, sum_ in unpaid_invoices(session):
+        outstanding = rules.outstanding(invoice.total, sum_)
+        total += outstanding
+        rows.append(
+            {
+                "id": invoice.id,
+                "number": invoice.number,
+                "family_id": invoice.family_id,
+                "family_name": invoice.family_name,
+                "issued_on": invoice.issued_on,
+                "due_on": invoice.due_on,
+                "total": invoice.total,
+                "outstanding": amount_text(outstanding),
+            }
+        )
+    return {"owed": amount_text(total), "invoices": rows}
+
+
 # --- the bank statement ------------------------------------------------------------------
 
 
@@ -215,6 +248,10 @@ def load_statement(session: Session, raw: bytes) -> dict:
             message=line.message,
             state="matched" if matched else "unmatched",
         )
+        # Money that by itself pays an erased family's invoice brings no names back. A
+        # row that only names it may be another family's mistake, so it keeps its words.
+        if matched and erasure.erased(session, invoice.family_id):
+            blank(row)
         session.add(row)
         session.flush()  # in file order: `seq` keeps it
         if matched:

@@ -168,6 +168,7 @@ def request_signin_link(body: LinkRequest, request: Request):
                     session,
                     "identity.signin_link_requested",
                     {
+                        "family_id": parent.family_id,
                         "email": parent.email,
                         "name": parent.name,
                         "language": parent.language or "cs",

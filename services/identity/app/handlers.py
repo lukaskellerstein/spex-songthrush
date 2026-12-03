@@ -5,10 +5,11 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from songthrush_common import erasure
 from songthrush_common.consumer import Subscription
 from songthrush_common.events import Envelope
 
-from . import rules, service
+from . import privacy, rules, service
 from .models import Account
 
 
@@ -16,10 +17,13 @@ def family_changed(session: Session, envelope: Envelope) -> None:
     """`school.family_changed` creates or updates the family's parent account.
 
     The account stays active when the family has left: invoices stay reachable.
-    A newer version wins; older and repeated ones are ignored.
+    A newer version wins; older and repeated ones are ignored, as is every one for a
+    family that has been erased.
     """
     data = envelope.data
     family_id = uuid.UUID(data["family_id"])
+    if erasure.erased(session, family_id):
+        return
     version = int(data["version"])
     email = rules.normalise_email(data["email"])
     name = data.get("parent_name") or data["name"]
@@ -57,4 +61,11 @@ def family_changed(session: Session, envelope: Envelope) -> None:
         service.announce(session, account)
 
 
-SUBSCRIPTIONS = [Subscription("school.family_changed", family_changed)]
+def family_erased(session: Session, envelope: Envelope) -> None:
+    privacy.erase(session, uuid.UUID(envelope.data["family_id"]))
+
+
+SUBSCRIPTIONS = [
+    Subscription("school.family_changed", family_changed),
+    Subscription("school.family_erased", family_erased),
+]

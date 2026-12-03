@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from songthrush_common.app import create_app
 from songthrush_common.client import ServiceClient
 
-from . import api, bank_api, card, card_api, family_api, instruments_api, pay_api
+from . import api, bank_api, card, card_api, family_api, instruments_api, pay_api, privacy
 from .config import Settings
 from .handlers import SUBSCRIPTIONS
 from .jobs import JOBS
@@ -21,6 +21,7 @@ def build_app(settings: Settings | None = None) -> FastAPI:
             pay_api.router,
             family_api.router,
             card_api.router,
+            privacy.router,
         ],
         subscriptions=SUBSCRIPTIONS,
         jobs=JOBS,

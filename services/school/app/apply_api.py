@@ -90,7 +90,8 @@ def apply(body: ApplyBody, request: Request, session: SessionDep):
     _count_attempt(session, address)
 
     joining.lock_email(session, body.email)
-    family = joining.family_by_email(session, body.email)
+    # Held, so that an erasure cannot pass between finding it and adding a child to it.
+    family = joining.family_by_email(session, body.email, lock=True)
     if family is None:
         contacts = Contacts(
             parent_name=body.parent_name,

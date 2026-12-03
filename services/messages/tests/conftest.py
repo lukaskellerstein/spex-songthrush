@@ -66,7 +66,9 @@ class World:
         self.db, self.settings = db, settings
         self.app = build_app(settings)
         self.http = TestClient(self.app)
-        self.handlers = subscriptions(settings.public_url)
+        self.handlers = subscriptions(
+            settings.public_url, make_sender(settings), make_sms_sender(settings)
+        )
         self.versions: dict[str, int] = {}
 
     # --- events ---------------------------------------------------------------------------
@@ -173,6 +175,10 @@ class World:
 
     def office(self, method: str, path: str, **kwargs):
         return self.http.request(method, path, headers=testing.headers("office"), **kwargs)
+
+    def export(self, family: str) -> dict:
+        path = f"/internal/families/{family}/export"
+        return ok(self.http.get(path, headers=testing.headers("service")))
 
     def parent(self, family: str | None, method: str, path: str, **kwargs):
         headers = testing.headers("parent", family_id=family)

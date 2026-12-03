@@ -11,7 +11,7 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from songthrush_common import clock
+from songthrush_common import clock, erasure
 from songthrush_common.errors import ApiError
 
 from . import invoicing, payments, rules
@@ -179,7 +179,8 @@ def take_back(
         raise ApiError(422, "return_date_invalid", "Not before the rental, not in the future")
     rental.returned_on = day
     rental.returned_good = good
-    rental.return_note = condition
+    # Of an erased family only the instrument's condition is kept.
+    rental.return_note = None if erasure.erased(session, rental.family_id) else condition
     instrument = _instrument(session, rental.instrument_id)
     instrument.condition = condition
     instrument.state = "repair" if repair else "available"
@@ -218,7 +219,7 @@ def repay_deposit(session: Session, rental_id: uuid.UUID, note: str | None) -> d
     if invoice is None or not payments.is_paid(session, invoice):
         raise ApiError(409, "deposit_not_paid", "The deposit has not been paid")
     rental.deposit_repaid_on = clock.today()
-    rental.deposit_repaid_note = note
+    rental.deposit_repaid_note = None if erasure.erased(session, rental.family_id) else note
     session.flush()
     return rental_rows(session, [rental])[0]
 

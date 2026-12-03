@@ -52,7 +52,7 @@ Docker build context is the repository root so services can install `libs/common
 | Event | Data (all carry `version` where it is a projection) | Consumers |
 |---|---|---|
 | identity.account_changed | account_id, email, name, role, family_id?, active, version | school (teachers), billing (teachers' names), messages |
-| identity.signin_link_requested | email, name, language, url, expires_at | messages |
+| identity.signin_link_requested | family_id, email, name, language, url, expires_at | messages |
 | school.family_changed | family_id, name, parent_name, email, phone, language, address, status(active/left), version | identity (creates/updates parent account), billing, messages |
 | school.family_erased | family_id | identity, billing, messages |
 | school.enrolment_changed | enrolment_id, family_id, student_id, student_name, term_id, term_name, year_name, term_number(1/2), term_start, term_end, course_id, course_name, course_name_cs, course_name_en, kind(individual/group), teacher_id, term_price (null while not set), lessons_total, lessons_billable, status(active/ended), version | billing, messages |
@@ -74,7 +74,7 @@ Values: ids are UUID strings, times ISO 8601 with offset, `weekday` 0 is Monday,
 |---|---|
 | gateway → identity `/internal/auth` | session check |
 | billing → school `POST /internal/months/{YYYY-MM}/close` | atomically refuse if any lesson is unmarked, else lock the month and return its lessons (teacher, kind, minutes, status; shape under "Lessons"). Idempotent |
-| school → billing, messages, identity `GET /internal/families/{id}/export` | personal data download |
+| school → identity, billing, messages `GET /internal/families/{id}/export` | personal data download: each answers a JSON object of lists, one per kind of row, of that family only |
 
 The exception to the service JWT is gateway → identity `/internal/auth`: it is public and authorised by the session cookie.
 
@@ -220,7 +220,7 @@ identity: accounts, sessions, sign-in links. school: school years, terms, breaks
 **Rules for later stories**
 
 - Every write of invoices, payments, bank rows, credits and block state takes the advisory lock `billing:money` (`payments.lock`) before it reads anything.
-- Invoices and lines are never updated or deleted (trigger `refuse_invoice_change`). Numbers `YYYY-NNNN` of the issue year (Prague) are `max(seq)+1` under the lock, given in family-id order in one transaction; variable symbol = number without the dash; due = issue + 14 days.
+- Invoices and lines are never updated or deleted (trigger `refuse_invoice_change`; the one exception is the ten-year purge, see "Numbers, personal data and concerts"). Numbers `YYYY-NNNN` of the issue year (Prague) are `max(seq)+1` under the lock, given in family-id order in one transaction; variable symbol = number without the dash; due = issue + 14 days.
 - Paid is derived: the payments not undone add up to at least the total (a total of 0 is paid; more than the total is possible and shows). Undo sets `undone_at`.
 - One invoice builder, `invoicing._plan_family`. An enrolment's charge is `term_price * lessons_billable // lessons_total` while uninvoiced (active only) and frozen once on a line. The child with the highest course total (tie: lowest student id) pays full; others `a - a*9//10` off each line. A new invoice holds the new course lines and each child's change of discount against the earlier invoices of the same family and term, and is made only if there is a new enrolment and that course part is above 0; then waiting credits go on it, oldest lesson first, never below 0. Rent and deposit lines have their own reason to issue (see "Instruments and pay").
 - A family with an active uninvoiced enrolment without a price (`price_not_set`) or without a family projection (`family_unknown`) is skipped whole and listed.
@@ -279,7 +279,7 @@ identity: accounts, sessions, sign-in links. school: school years, terms, breaks
 
 **Modules** (`services/messages/app/`): `rules` (pure: choices, expiry, recipients, formats, every text in cs and en), `handlers` (events), `delivery` (queue and send), `email`, `sms` (providers), `choices`, `api`.
 
-**Entities** (`messages`, migration `0003`): `contacts` gain `phone`, `family_name`, `status`; `enrolments` (projection of `school.enrolment_changed`: family, teacher, course, `course_name_cs`, `term_end`, status) and `teachers` (projection of `identity.account_changed` for role `teacher`: name), both by higher `version`; `switched_off` (family, channel, category; no row = on); `messages` (channel email/sms, kind, family (none for a sign-in link), name, address, subject, body, `created_at` = event time, `expires_at`, status queued/sent/expired, `attempts`, `next_attempt_at`, `sent_at`); `bulk_emails` (id chosen by the client, target, texts, sender, time, recipient count).
+**Entities** (`messages`, migration `0003`): `contacts` gain `phone`, `family_name`, `status`; `enrolments` (projection of `school.enrolment_changed`: family, teacher, course, `course_name_cs`, `term_end`, status) and `teachers` (projection of `identity.account_changed` for role `teacher`: name), both by higher `version`; `switched_off` (family, channel, category; no row = on); `messages` (channel email/sms, kind, family (sign-in links from before story 8: none), name, address, subject, body, `created_at` = event time, `expires_at`, status queued/sent/expired, `attempts`, `next_attempt_at`, `sent_at`); `bulk_emails` (id chosen by the client, target, texts, sender, time, recipient count).
 
 **Rules for later stories**
 
@@ -289,7 +289,7 @@ identity: accounts, sessions, sign-in links. school: school years, terms, breaks
 - Kinds: `signin_link`, `trial_invitation`, `place_offer`, `invoice`, `reminder`, `lesson_cancellation`, `lesson_moved`, `makeup_booking`, `announcement`. Switchable (A21), checked when queueing: email `place_offer`, `lesson_cancellation`, `makeup_booking`, `announcement`; SMS `lesson_cancellation`. Everything else always goes.
 - A handler whose family has no contact yet raises: the event is retried and nothing of it is queued. A lesson event makes one message per family, naming all its children. SMS only for a same-day cancellation and a family with a phone number.
 - "The parents of": families with an active enrolment (of that teacher or course) in a term not ended, the family not left; each once.
-- `messages` does not consume `school.family_erased` yet (ticket 8): `contacts`, `enrolments`, `switched_off` and `messages` hold family data.
+- `contacts`, `enrolments`, `switched_off`, `messages` and the outbox files hold family data (erasure: "Numbers, personal data and concerts"). A sign-in row has the family of its event, but its id does not include it.
 - Setting: `SMS_SENDER` (`file`).
 
 **Endpoints** (behind `/api/messages`; "office" includes the director; teachers have none):
@@ -303,3 +303,40 @@ identity: accounts, sessions, sign-in links. school: school years, terms, breaks
 | `GET`/`PUT /family/preferences` `{email:{place_offer,lesson_cancellation,makeup_booking,announcement}, sms:{lesson_cancellation}}` | parent, own `family_id` only |
 
 **Codes:** `no_recipients` (409); `english_text_missing` (422); `family_not_found` (404).
+
+## Numbers, personal data and concerts (set by story 8)
+
+**Numbers** are computed when asked, never stored. School `GET /numbers?term_id=&week=` (default: the current term, else the next, else the latest; the week of today) -> `{terms, term_id, week, instruments[{instrument, students, waiting}], groups[{course_id, name_cs, students, waiting}], rooms[{room_id, room, building, booked_minutes, open_minutes}], teachers[{teacher_id, name, minutes{"YYYY-MM"}}], lessons[{course, held, excused, not_excused, cancelled}]}`. Students: distinct, over the term's enrolments that are active or have a lesson row. Waiting: applications now waiting. Rooms: scheduled lessons, trials and planned concerts inside the building's hours, nothing open on a holiday or in a break. Teachers: started, scheduled lessons of the term's dates. `held` = a scheduled lesson with someone attended; `excused`/`not_excused` count student marks; `cancelled` = not by a parent. Billing `GET /numbers/unpaid` -> `{owed, invoices[{id, number, family_id, family_name, issued_on, due_on, total, outstanding}]}`: every unpaid invoice, however old.
+
+**Export.** `GET /family/export` (school, parent; the family is the token's) -> a zip of `identity.json`, `school.json`, `billing.json`, `messages.json`; 503 `service_unavailable` if one service cannot answer (no partial file). Settings of school: `IDENTITY_URL`, `BILLING_URL`, `MESSAGES_URL`. Left out: password and token hashes, sign-in links and their texts, card payment ids, bank row hashes.
+
+**Rules for later stories**
+
+- Every table of a service is in `app/privacy.py` as `FAMILY_TABLES` (exported and erased) or `OTHER_TABLES`; a test fails on a table in neither. A new table with family data extends `export` and `erase`.
+- A handler that writes family data drops events of an erased family: `songthrush_common.erasure.erased` (table `erased_families` in identity, billing, messages; it takes a per-family advisory lock); school marks `families.erased_at`.
+- A new event that carries family data names it as `family_id` or `families[].family_id`: outbox clean-up and stream clearing find it by that.
+
+**Erasure.** School job `erase-families` (daily 03:00) erases a family with status left whose `left_at` is a calendar year old (29 February: 1 March) and publishes `school.family_erased` once; a family that returned is not left. School keeps the family, student and enrolment rows blanked (student name `(smazáno)`, placeholder email), lessons, marks and refunds without notes; an erased family is 404 and in no list. identity, billing and messages consume the event idempotently:
+
+- identity: the parent account with its sessions, links and rate events.
+- billing: everything but invoices and lines (and their payments, reminders, rentals they refer to, open rentals, amounts of money back); names, messages and notes of its bank rows are blanked, as are those of a row uploaded later that by itself pays its invoice. An unmatched or hand-assigned later row keeps its words: its symbol may be another family's mistake. It gets no new invoice, reminder, block or money back. Job `purge-invoices` (daily 04:00) deletes an erased family's invoices issued more than ten years ago; the trigger allows a delete only under `songthrush.purge_before`.
+- messages: contact, enrolments, choices, messages and their outbox files (`EmailSender.erase(id)`, `SmsSender.erase(id)`).
+- every service: its outbox rows that name only that family; the family is taken out of shared ones (`outbox.forget_family`).
+- Stream: school job `clear-stream` (daily 03:30) securely deletes every `SONGTHRUSH` message naming an erased family (not `school.family_erased`) and every expired sign-in link event. `families.stream_cleared_at` is set a day after erasure.
+
+Backups age out within 30 days (A20, story 9). Teachers and staff are not erased.
+
+**Concerts** (`school`, migration `0006`): `concerts` (date, start, minutes, hall, title, planned|cancelled), `concert_items` (position, student, piece, teacher), `concert_cancellations` (concert, lesson).
+
+- A planned concert takes the hall and the program's teachers (30-minute building move included). `timetable._bookings` counts it for one-off things only (trial, make-up time and booking, moved and restored lesson). Weekly offers, groups and re-enrolment ignore it; a lesson generated onto the evening is cancelled by school at once. Opening hours and availability are not asked of a concert.
+- Planning is refused by another concert or a trial, and by a clashing lesson that has started. It cancels clashing scheduled lessons (hall, or a program teacher) through `lessons.cancel(.., "school")` and withdraws clashing open make-up times; `cancel_lesson_ids` must equal what would be cancelled now.
+- Cancelling a concert that has not begun frees the time; its lessons stay cancelled and are listed in the answer.
+
+| Endpoint (behind `/api/school`) | Roles |
+|---|---|
+| `GET /numbers` | office |
+| `GET /family/export`; `GET /family/concerts` (coming ones with an own child; whole program) | parent |
+| `GET /concerts` (office: all, with photo consent and cancelled lessons; teacher: coming ones with own entries) | office, teacher |
+| `GET /concerts/options`; `POST /concerts/preview` `{date,start,minutes,room_id,items[{student_id,piece,teacher_id}]}` -> `{lessons, makeup_times}`; `POST /concerts` (the same and `title`, `cancel_lesson_ids`); `POST /concerts/{id}/cancel` | office |
+
+**Codes:** `concert_not_found` (404); `concert_changed`, `concert_cancelled`, `lesson_started`, `family_left`, `room_busy`, `teacher_busy` (409); `room_not_suitable` (not a hall), `date_in_past`, `outside_hours` (past midnight), `teacher_not_suitable` (422).

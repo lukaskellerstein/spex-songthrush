@@ -144,6 +144,9 @@ class Family(Base):
     address: Mapped[str]
     status: Mapped[str] = mapped_column(default="active")  # active | left
     left_at: Mapped[datetime | None]
+    # A year after leaving; the row stays as a skeleton for the lessons that refer to it.
+    erased_at: Mapped[datetime | None]
+    stream_cleared_at: Mapped[datetime | None]
     version: Mapped[int] = mapped_column(default=0)  # of school.family_changed
     created_at: Mapped[datetime] = mapped_column(default=clock.now)
 
@@ -364,3 +367,44 @@ class Confirmation(Base):
     status: Mapped[str] = mapped_column(default="pending")  # pending|confirmed|declined|expired
     new_enrolment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("enrolments.id"))
     decided_at: Mapped[datetime | None]
+
+
+# --- concerts (migration 0006) -----------------------------------------------------------
+
+
+class Concert(Base):
+    """An evening in the hall: it takes the hall and the teachers of its program."""
+
+    __tablename__ = "concerts"
+
+    id: Mapped[UuidPk]
+    date: Mapped[Day] = mapped_column(index=True)
+    starts_at: Mapped[time]
+    minutes: Mapped[int]
+    room_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rooms.id"))
+    title: Mapped[str]
+    status: Mapped[str] = mapped_column(default="planned")  # planned | cancelled
+    created_at: Mapped[datetime] = mapped_column(default=clock.now)
+
+
+class ConcertItem(Base):
+    """One entry of a program."""
+
+    __tablename__ = "concert_items"
+
+    concert_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("concerts.id"), primary_key=True)
+    position: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("students.id"), index=True)
+    piece: Mapped[str]
+    teacher_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("teachers.id"))
+
+
+class ConcertCancellation(Base):
+    """A lesson cancelled for a concert; it stays cancelled if the concert is not held."""
+
+    __tablename__ = "concert_cancellations"
+
+    concert_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("concerts.id"), primary_key=True)
+    lesson_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("lessons.id", ondelete="CASCADE"), primary_key=True
+    )

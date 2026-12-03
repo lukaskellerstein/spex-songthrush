@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from songthrush_common.consumer import Subscription
 from songthrush_common.events import Envelope
 
-from .models import FamilyBlock, Teacher
+from .models import Family, FamilyBlock, Teacher
 
 
 def account_changed(session: Session, envelope: Envelope) -> None:
@@ -38,6 +38,10 @@ def family_block_changed(session: Session, envelope: Envelope) -> None:
     data = envelope.data
     family_id = uuid.UUID(data["family_id"])
     version = int(data["version"])
+    # The row lock makes this and an erasure of the family take turns.
+    family = session.get(Family, family_id, with_for_update=True)
+    if family is not None and family.erased_at is not None:
+        return
     block = session.get(FamilyBlock, family_id, with_for_update=True)
     if block is None:
         block = FamilyBlock(family_id=family_id)

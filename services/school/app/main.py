@@ -1,19 +1,23 @@
 from fastapi import FastAPI
 
 from songthrush_common.app import create_app
+from songthrush_common.client import ServiceClient
 
 from . import (
     api,
     apply_api,
+    concerts_api,
     family_api,
     lessons_api,
     makeups_api,
+    numbers_api,
     office_api,
+    privacy_api,
     reenrolment_api,
 )
 from .config import Settings
 from .handlers import SUBSCRIPTIONS
-from .jobs import JOBS
+from .jobs import jobs
 
 
 def build_app(settings: Settings | None = None) -> FastAPI:
@@ -25,7 +29,15 @@ def build_app(settings: Settings | None = None) -> FastAPI:
         lessons_api.router,
         makeups_api.router,
         reenrolment_api.router,
+        privacy_api.router,
+        concerts_api.router,
+        numbers_api.router,
     ]
-    return create_app(
-        settings or Settings(), routers=routers, subscriptions=SUBSCRIPTIONS, jobs=JOBS
+    settings = settings or Settings()
+    app = create_app(
+        settings, routers=routers, subscriptions=SUBSCRIPTIONS, jobs=jobs(settings)
     )
+    app.state.identity = ServiceClient(settings.identity_url, settings)
+    app.state.billing = ServiceClient(settings.billing_url, settings)
+    app.state.messages = ServiceClient(settings.messages_url, settings)
+    return app

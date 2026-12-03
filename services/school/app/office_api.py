@@ -107,7 +107,13 @@ def _course_name(session, application: Application, family: Family, course=None)
 
 @router.get("/applications", dependencies=Office)
 def list_applications(session: SessionDep):
-    query = select(Application).order_by(Application.created_at, Application.id)
+    query = (
+        select(Application)
+        .join(Student, Student.id == Application.student_id)
+        .join(Family, Family.id == Student.family_id)
+        .where(Family.erased_at.is_(None))
+        .order_by(Application.created_at, Application.id)
+    )
     applications = session.scalars(query).all()
     return joining.application_rows(session, applications)
 
@@ -452,7 +458,8 @@ def search_families(session: SessionDep, q: str = ""):
         students[family_id].append(name)
     wanted = _plain(q.strip())
     found = []
-    for family in session.scalars(select(Family).order_by(Family.name, Family.email)):
+    query = select(Family).where(Family.erased_at.is_(None)).order_by(Family.name, Family.email)
+    for family in session.scalars(query):
         texts = [family.name, family.parent_name, family.email, family.phone, *students[family.id]]
         if any(wanted in _plain(text) for text in texts):
             found.append({**joining.family_row(family), "students": students[family.id]})
@@ -460,7 +467,11 @@ def search_families(session: SessionDep, q: str = ""):
 
 
 def _family(session, family_id: uuid.UUID, lock: bool = False) -> Family:
-    return _found(session, Family, family_id, "family_not_found", lock=lock)
+    """An erased family is gone: it is not read, changed or returned."""
+    family = _found(session, Family, family_id, "family_not_found", lock=lock)
+    if family.erased_at is not None:
+        raise ApiError(404, "family_not_found", "No such family")
+    return family
 
 
 @router.get("/families/{family_id}", dependencies=Office)
@@ -500,6 +511,8 @@ def add_child(family_id: uuid.UUID, body: NewChild, session: SessionDep):
 def change_student(student_id: uuid.UUID, body: ChildBody, session: SessionDep):
     timetable.lock(session)  # before the row: lesson events carry the name
     student = _found(session, Student, student_id, "student_not_found", lock=True)
+    if lessons.erased(session, student.id):
+        raise ApiError(404, "student_not_found", "No such child")
     for field, value in body.model_dump().items():
         setattr(student, field, value)
     session.flush()
