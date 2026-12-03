@@ -25,7 +25,9 @@
   "courses": "Kurzy",
   "teachers": "Učitelé",
   "prices": "Ceny",
-  "accounts": "Účty"
+  "accounts": "Účty",
+  "lessons": "Hodiny",
+  "timetable": "Rozvrh"
  },
  "signIn": {
   "parents": "Rodiče",
@@ -146,6 +148,75 @@
   "backup_pause": "Probíhá záloha, zkuste to za chvíli.",
   "service_unavailable": "Služba je dočasně nedostupná.",
   "terms_overlap": "Pololetí se překrývají.",
-  "rate_exists": "Sazba od tohoto data už existuje."
+  "rate_exists": "Sazba od tohoto data už existuje.",
+  "teacher_busy": "Učitel už v tu dobu učí.",
+  "room_busy": "Učebna je v tu dobu obsazená.",
+  "student_busy": "Žák má v tu dobu jinou hodinu.",
+  "travel_time": "Na přechod mezi budovami je méně než 30 minut.",
+  "needs_drum_room": "Bicí lze učit jen v bicí učebně.",
+  "needs_piano": "V učebně není klavír.",
+  "room_too_small": "Učebna je pro skupinu malá.",
+  "outside_availability": "Mimo hodiny, kdy učitel může.",
+  "outside_opening_hours": "Mimo otevírací dobu budovy.",
+  "group_full": "Skupina je plná.",
+  "age_outside_range": "Věk žáka neodpovídá skupině.",
+  "no_lesson_dates": "V pololetí nevychází žádný termín.",
+  "unknown_teacher_or_room": "Neznámý učitel nebo učebna.",
+  "not_a_group_course": "Kurz není skupinový.",
+  "not_an_individual_course": "Kurz není individuální.",
+  "outside_term": "Datum je mimo pololetí.",
+  "already_enrolled": "Žák už je zapsán.",
+  "cannot_change": "Tento zápis nelze takto změnit.",
+  "term_has_lessons": "V pololetí jsou hodiny mimo nové datum.",
+  "lesson_not_planned": "Hodina už je zrušená nebo přesunutá.",
+  "only_cancelled_group_lessons": "Přesunout lze jen zrušenou skupinovou hodinu.",
+  "closed_day": "V ten den se neučí.",
+  "in_the_past": "Termín je v minulosti."
+ },
+ "timetable": {
+  "previousWeek": "Předchozí týden",
+  "nextWeek": "Další týden",
+  "week": "Týden",
+  "room": "Učebna",
+  "state": "Stav",
+  "show": "Zobrazit",
+  "all": "vše",
+  "affected": "Změna se dotkne těchto hodin. Pokračovat?",
+  "term": "Pololetí",
+  "student": "Žák",
+  "startsOn": "Začíná od (jinak od začátku pololetí)",
+  "cancelThese": "Zrušit tyto hodiny?",
+  "cancelBySchool": "Zrušit školou",
+  "move": "Přesunout",
+  "newLesson": "Nová individuální hodina",
+  "newGroup": "Nová skupina",
+  "groups": "Skupiny",
+  "group": "Skupina",
+  "join": "Zapsat do skupiny",
+  "sizeLimit": "Nejvíc žáků",
+  "minAge": "Věk od",
+  "maxAge": "Věk do",
+  "cancelDays": "Zrušit dny učitele",
+  "enrolments": "Zápisy"
+ },
+ "lessonStates": {
+  "planned": "naplánovaná",
+  "cancelled_teacher": "zrušil učitel",
+  "cancelled_school": "zrušila škola",
+  "moved": "přesunutá"
+ },
+ "marks": {
+  "attended": "byl(a)",
+  "excused": "omluven(a)",
+  "not_excused": "neomluven(a)",
+  "cancelled_teacher": "zrušil učitel",
+  "cancelled_school": "zrušila škola"
+ },
+ "enrolmentStates": {
+  "offered": "nabídnuto",
+  "active": "zapsán",
+  "ended": "ukončeno",
+  "awaiting_confirmation": "čeká na potvrzení",
+  "lapsed": "propadlo"
  }
 }

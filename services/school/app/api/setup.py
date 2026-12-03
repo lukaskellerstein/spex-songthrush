@@ -9,13 +9,14 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db import publish
+from app.db import calendar_changes, publish
 from app.db.models import (
     INSTRUMENTS,
     Availability,
     Building,
     ClosedDay,
     Course,
+    Lesson,
     OpeningHours,
     Room,
     SchoolYear,
@@ -112,8 +113,35 @@ def no_overlapping_terms(session: Session, term: Term, _: Identity) -> None:
             raise conflict("terms_overlap")
 
 
+def lessons_stay_inside_the_term(session: Session, term: Term, identity: Identity) -> None:
+    no_overlapping_terms(session, term, identity)
+    if not term.id:
+        return
+    outside = select(Lesson.id).where(
+        Lesson.term_id == term.id, (Lesson.day < term.first_day) | (Lesson.day > term.last_day)
+    )
+    if session.scalar(outside.limit(1)):
+        raise conflict("term_has_lessons")
+
+
+def closed_day_added(session: Session, day: ClosedDay, _: Identity) -> None:
+    calendar_changes.apply(session, calendar_changes.on_day(session, day.day))
+
+
+def hours_changed(session: Session, hours: OpeningHours, _: Identity) -> None:
+    calendar_changes.apply_opening_hours(session, hours.building_id, hours.weekday)
+
+
 resource(router, "/buildings", Building, BuildingIn, order=Building.name)
-resource(router, "/opening-hours", OpeningHours, OpeningHoursIn, order=OpeningHours.weekday)
+resource(
+    router,
+    "/opening-hours",
+    OpeningHours,
+    OpeningHoursIn,
+    changed=hours_changed,
+    removed=hours_changed,
+    order=OpeningHours.weekday,
+)
 resource(router, "/rooms", Room, RoomIn, order=Room.name)
 resource(router, "/years", SchoolYear, SchoolYearIn, order=SchoolYear.label)
 resource(
@@ -121,11 +149,18 @@ resource(
     "/terms",
     Term,
     TermIn,
-    check=no_overlapping_terms,
+    check=lessons_stay_inside_the_term,
     changed=lambda s, t, _: publish.term_changed(s, t),
     order=Term.first_day,
 )
-resource(router, "/closed-days", ClosedDay, ClosedDayIn, order=ClosedDay.day)
+resource(
+    router,
+    "/closed-days",
+    ClosedDay,
+    ClosedDayIn,
+    changed=closed_day_added,
+    order=ClosedDay.day,
+)
 resource(
     router,
     "/courses",

@@ -57,6 +57,7 @@ def resource(
     read: tuple[str, ...] = ("office", "teacher"),
     check: Hook | None = None,
     changed: Hook | None = None,
+    removed: Hook | None = None,
     order: Any = None,
 ) -> None:
     """List, create, change and delete one kind of set-up record."""
@@ -99,8 +100,11 @@ def resource(
     def remove(
         ident: uuid.UUID, session: Tx, identity: Identity = Depends(require(*write))
     ) -> dict[str, bool]:
-        session.delete(get_or_404(session, model, ident))
+        item: Any = get_or_404(session, model, ident)
+        session.delete(item)
         session.flush()
+        if removed:
+            removed(session, item, identity)
         return {"deleted": True}
 
     router.add_api_route(path, listing, methods=["GET"], name=f"list_{name}")

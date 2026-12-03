@@ -4,6 +4,7 @@ import { api } from "../../../api/client";
 import { useGet, useSend } from "../../../api/hooks";
 import { Crud } from "../../../components/Crud";
 import { ErrorText, Form, Section, Table, type Field, type Values } from "../../../components/ui";
+import { affected } from "../../../components/lessons";
 
 type Named = { id: string; name: string };
 type Year = { id: string; label: string };
@@ -32,7 +33,7 @@ export function Buildings() {
         { name: "is_drum_room", label: t("setup.drumRoom"), type: "checkbox" },
         { name: "is_hall", label: t("setup.hall"), type: "checkbox" },
       ]} />
-      <Crud title={t("setup.openingHours")} service="school" path="/opening-hours" fields={[
+      <Crud title={t("setup.openingHours")} service="school" path="/opening-hours" warn={(v) => affected("/opening-hours/preview", v, t("timetable.affected"))} fields={[
         building,
         { name: "weekday", label: t("setup.weekday"), type: "select", options: weekdays },
         { name: "opens", label: t("setup.from"), type: "time" },
@@ -55,7 +56,7 @@ export function Years() {
         { name: "first_day", label: t("setup.firstDay"), type: "date" },
         { name: "last_day", label: t("setup.lastDay"), type: "date" },
       ]} />
-      <Crud title={t("setup.closedDays")} service="school" path="/closed-days" fields={[
+      <Crud title={t("setup.closedDays")} service="school" path="/closed-days" warn={(v) => affected("/closed-days/preview", { day: v.day }, t("timetable.affected"))} fields={[
         year,
         { name: "day", label: t("setup.day"), type: "date" },
         { name: "kind", label: t("setup.kind"), type: "select", options: [["holiday", t("setup.holiday")], ["break", t("setup.break")]] },

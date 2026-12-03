@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const DIRECTOR = { email: "director@e2e.test", password: "e2e-director-password" };
@@ -47,7 +47,8 @@ export async function signInLink(email: string): Promise<string> {
   let link = "";
   await expect
     .poll(() => {
-      const found = readdirSync(OUTBOX)
+      // The folder appears with the first email.
+      const found = (existsSync(OUTBOX) ? readdirSync(OUTBOX) : [])
         .filter((name) => name.endsWith(".eml"))
         .map((name) => readFileSync(join(OUTBOX, name), "utf8"))
         .filter((text) => text.includes(`To: ${email}`))

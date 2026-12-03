@@ -25,7 +25,9 @@
   "courses": "Courses",
   "teachers": "Teachers",
   "prices": "Prices",
-  "accounts": "Accounts"
+  "accounts": "Accounts",
+  "lessons": "Lessons",
+  "timetable": "Timetable"
  },
  "signIn": {
   "parents": "Parents",
@@ -146,6 +148,75 @@
   "backup_pause": "A backup is running, try again shortly.",
   "service_unavailable": "The service is briefly unavailable.",
   "terms_overlap": "The terms overlap.",
-  "rate_exists": "A rate from this date already exists."
+  "rate_exists": "A rate from this date already exists.",
+  "teacher_busy": "The teacher already has a lesson then.",
+  "room_busy": "The room is taken then.",
+  "student_busy": "The student has another lesson then.",
+  "travel_time": "Less than 30 minutes to change buildings.",
+  "needs_drum_room": "Drums need the drum room.",
+  "needs_piano": "The room has no piano.",
+  "room_too_small": "The room is too small for the group.",
+  "outside_availability": "Outside the teacher's hours.",
+  "outside_opening_hours": "Outside the building's opening hours.",
+  "group_full": "The group is full.",
+  "age_outside_range": "The student's age is outside the group's range.",
+  "no_lesson_dates": "There is no lesson date in the term.",
+  "unknown_teacher_or_room": "Unknown teacher or room.",
+  "not_a_group_course": "The course is not a group course.",
+  "not_an_individual_course": "The course is not an individual course.",
+  "outside_term": "The date is outside the term.",
+  "already_enrolled": "The student is already enrolled.",
+  "cannot_change": "This enrolment cannot be changed this way.",
+  "term_has_lessons": "The term has lessons outside the new dates.",
+  "lesson_not_planned": "The lesson is already cancelled or moved.",
+  "only_cancelled_group_lessons": "Only a cancelled group lesson can be moved.",
+  "closed_day": "There are no lessons that day.",
+  "in_the_past": "That time is in the past."
+ },
+ "timetable": {
+  "previousWeek": "Previous week",
+  "nextWeek": "Next week",
+  "week": "Week",
+  "room": "Room",
+  "state": "State",
+  "show": "Show",
+  "all": "all",
+  "affected": "The change affects these lessons. Continue?",
+  "term": "Term",
+  "student": "Student",
+  "startsOn": "Starts on (otherwise from the term's start)",
+  "cancelThese": "Cancel these lessons?",
+  "cancelBySchool": "Cancel by the school",
+  "move": "Move",
+  "newLesson": "New individual lesson",
+  "newGroup": "New group",
+  "groups": "Groups",
+  "group": "Group",
+  "join": "Add to the group",
+  "sizeLimit": "Size limit",
+  "minAge": "Youngest age",
+  "maxAge": "Oldest age",
+  "cancelDays": "Cancel a teacher's days",
+  "enrolments": "Enrolments"
+ },
+ "lessonStates": {
+  "planned": "planned",
+  "cancelled_teacher": "cancelled by the teacher",
+  "cancelled_school": "cancelled by the school",
+  "moved": "moved"
+ },
+ "marks": {
+  "attended": "attended",
+  "excused": "excused",
+  "not_excused": "not excused",
+  "cancelled_teacher": "cancelled by the teacher",
+  "cancelled_school": "cancelled by the school"
+ },
+ "enrolmentStates": {
+  "offered": "offered",
+  "active": "active",
+  "ended": "ended",
+  "awaiting_confirmation": "awaiting confirmation",
+  "lapsed": "lapsed"
  }
 }

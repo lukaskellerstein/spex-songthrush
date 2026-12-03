@@ -33,12 +33,15 @@ export function Crud({
   path,
   fields,
   actions,
+  warn,
 }: {
   title: string;
   service: Service;
   path: string;
   fields: Field[];
   actions?: (row: Row) => ReactNode;
+  /** Text to confirm before saving, when saving would change something else too. */
+  warn?: (body: Record<string, unknown>) => Promise<string | null>;
 }) {
   const { t } = useTranslation();
   const list = useGet<Row[]>(service, path);
@@ -48,14 +51,12 @@ export function Crud({
     setEditing(null);
     setRound((n) => n + 1);
   };
-  const save = useSend(
-    (values: Values) =>
-      api(service, editing ? `${path}/${editing.id}` : path, {
-        method: editing ? "PUT" : "POST",
-        body: body(fields, values),
-      }),
-    done,
-  );
+  const save = useSend(async (values: Values) => {
+    const sent = body(fields, values);
+    const warning = await warn?.(sent);
+    if (warning && !window.confirm(warning)) return;
+    await api(service, editing ? `${path}/${editing.id}` : path, { method: editing ? "PUT" : "POST", body: sent });
+  }, done);
   const remove = useSend((row: Row) => api(service, `${path}/${row.id}`, { method: "DELETE" }), done);
   const columns: Column<Row>[] = fields.map((f) => [f.label, (row) => shown(f, row, t("common.yes"))]);
   columns.push([

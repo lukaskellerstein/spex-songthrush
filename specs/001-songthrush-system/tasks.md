@@ -122,22 +122,22 @@ school rules, including their boundaries.
 
 ### Tests for User Story 3 (write first, see them fail)
 
-- [ ] T047 [P] [US3] Boundary tests for every FR-018 rule in `services/school/tests/unit/test_timetable_rules.py`: touching times allowed, 1 minute overlap refused; 29 and 30 minute building change; drum and piano rooms; room capacity below size limit; availability and opening hour edges; group full; age on the first day of term
-- [ ] T048 [P] [US3] Concurrency test in `services/school/tests/integration/test_clash_race.py`: two simultaneous bookings of one room or teacher, exactly one succeeds
-- [ ] T049 [P] [US3] Integration tests in `services/school/tests/integration/test_cancel_days.py`: all of a teacher's lessons on chosen days cancelled in one step, one `lessons_cancelled` event with `same_day` set correctly; chosen lessons cancelled by the school are `cancelled_school` (parents' messages are checked in US7)
-- [ ] T050 [P] [US3] Playwright journey in `e2e/tests/us3-timetable.spec.ts`
+- [X] T047 [P] [US3] Boundary tests for every FR-018 rule in `services/school/tests/unit/test_timetable_rules.py`: touching times allowed, 1 minute overlap refused; 29 and 30 minute building change; drum and piano rooms; room capacity below size limit; availability and opening hour edges; group full; age on the first day of term
+- [X] T048 [P] [US3] Concurrency test in `services/school/tests/integration/test_clash_race.py`: two simultaneous bookings of one room or teacher, exactly one succeeds
+- [X] T049 [P] [US3] Integration tests in `services/school/tests/integration/test_cancel_days.py`: all of a teacher's lessons on chosen days cancelled in one step, one `lessons_cancelled` event with `same_day` set correctly; chosen lessons cancelled by the school are `cancelled_school` (parents' messages are checked in US7)
+- [X] T050 [P] [US3] Playwright journey in `e2e/tests/us3-timetable.spec.ts`
 
 ### Implementation for User Story 3
 
-- [ ] T051 [US3] Create `group` (size_limit, min_age, max_age), `enrolment` (states offered, active, ended, awaiting_confirmation, lapsed), `lesson` (kind regular/trial/makeup; state planned, cancelled_teacher, cancelled_school, moved; date, start, minutes, starts_at), `participant` (mark attended/excused/not_excused/cancelled_teacher/cancelled_school, note) with exclusion constraints on teacher, room and student for lessons not cancelled, in `services/school/migrations/versions/school_timetable.py`
-- [ ] T052 [US3] Implement the FR-018 rules in `services/school/app/domain/timetable.py`, returning the rule and the clashing item
-- [ ] T053 [US3] Implement the timetable writer in `services/school/app/db/timetable.py`: one transaction-wide advisory lock, check, write enrolment or group and its dated lessons (R6); publish `enrolment_changed` with every field listed in contracts/events.md (`N` = lessons in term, `k` = lessons from start)
-- [ ] T054 [US3] Implement groups and enrolments create and change endpoints (future lessons only) in `services/school/app/api/timetable.py`
-- [ ] T055 [US3] Implement `GET /lessons?from&to` filtered by role (teacher sees own students only) in `services/school/app/api/lessons.py`
-- [ ] T056 [US3] Implement preview then confirm for cancelling a teacher's days, cancelling chosen lessons by the school (`POST /lessons/cancel`, state `cancelled_school`, publishes `lessons_cancelled`), and moving a cancelled group lesson, in `services/school/app/api/cancellations.py` (FR-019)
-- [ ] T057 [US3] Implement closed-day and opening-hour change previews listing affected lessons, and applying them to future lessons only, in `services/school/app/domain/calendar_changes.py`; for an enrolment already invoiced, removed lessons become `cancelled_school`, otherwise they are removed (R8)
-- [ ] T058 [P] [US3] Build the office timetable (week by room and by teacher, booking form with refusal reasons, cancel days, cancel chosen lessons by the school, move) in `web/src/features/office/timetable/`
-- [ ] T059 [P] [US3] Build lesson lists for teachers in `web/src/features/teacher/lessons/` and parents in `web/src/features/parent/lessons/`
+- [X] T051 [US3] Create `group` (size_limit, min_age, max_age), `enrolment` (states offered, active, ended, awaiting_confirmation, lapsed), `lesson` (kind regular/trial/makeup; state planned, cancelled_teacher, cancelled_school, moved; date, start, minutes, starts_at), `participant` (mark attended/excused/not_excused/cancelled_teacher/cancelled_school, note) with exclusion constraints on teacher, room and student for lessons not cancelled, in `services/school/migrations/versions/school_timetable.py`
+- [X] T052 [US3] Implement the FR-018 rules in `services/school/app/domain/timetable.py`, returning the rule and the clashing item
+- [X] T053 [US3] Implement the timetable writer in `services/school/app/db/timetable.py`: one transaction-wide advisory lock, check, write enrolment or group and its dated lessons (R6); publish `enrolment_changed` with every field listed in contracts/events.md (`N` = lessons in term, `k` = lessons from start)
+- [X] T054 [US3] Implement groups and enrolments create and change endpoints (future lessons only) in `services/school/app/api/timetable.py`
+- [X] T055 [US3] Implement `GET /lessons?from&to` filtered by role (teacher sees own students only) in `services/school/app/api/lessons.py`
+- [X] T056 [US3] Implement preview then confirm for cancelling a teacher's days, cancelling chosen lessons by the school (`POST /lessons/cancel`, state `cancelled_school`, publishes `lessons_cancelled`), and moving a cancelled group lesson, in `services/school/app/api/cancellations.py` (FR-019)
+- [X] T057 [US3] Implement closed-day and opening-hour change previews listing affected lessons, and applying them to future lessons only, in `services/school/app/domain/calendar_changes.py`; for an enrolment already invoiced, removed lessons become `cancelled_school`, otherwise they are removed (R8)
+- [X] T058 [P] [US3] Build the office timetable (week by room and by teacher, booking form with refusal reasons, cancel days, cancel chosen lessons by the school, move) in `web/src/features/office/timetable/`
+- [X] T059 [P] [US3] Build lesson lists for teachers in `web/src/features/teacher/lessons/` and parents in `web/src/features/parent/lessons/`
 
 **Checkpoint**: run `./songthrush test`, check the independent test, commit.
 

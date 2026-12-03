@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime, time
 
-from sqlalchemy import CheckConstraint, ForeignKey, String, UniqueConstraint
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from common.db import new_metadata
@@ -171,3 +171,113 @@ class Student(Base):
     # No answer counts as no (FR-043).
     photo_consent: Mapped[bool] = mapped_column(default=False)
     plays: Mapped[str] = mapped_column(String, default="")
+
+
+# Timetable. Clashes of teacher, room and student are also refused by exclusion constraints
+# (migration school_timetable).
+class Group(Base):
+    __tablename__ = "course_group"
+    __table_args__ = (
+        CheckConstraint("weekday BETWEEN 0 AND 6", name="weekday"),
+        CheckConstraint("size_limit >= 1 AND min_age <= max_age", name="limits"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("course.id"))
+    term_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("term.id"), index=True)
+    teacher_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("teacher.id"))
+    room_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("room.id"))
+    weekday: Mapped[int]
+    start: Mapped[time]
+    size_limit: Mapped[int]
+    min_age: Mapped[int]
+    max_age: Mapped[int]
+
+
+# Offered and awaiting enrolments hold their time like active ones.
+ENROLMENT_STATES = ("offered", "active", "ended", "awaiting_confirmation", "lapsed")
+
+
+class Enrolment(Base):
+    __tablename__ = "enrolment"
+    __table_args__ = (
+        CheckConstraint(
+            "state IN ('offered', 'active', 'ended', 'awaiting_confirmation', 'lapsed')",
+            name="state",
+        ),
+        CheckConstraint(
+            "group_id IS NOT NULL OR (teacher_id IS NOT NULL AND room_id IS NOT NULL "
+            "AND weekday IS NOT NULL AND start IS NOT NULL)",
+            name="has_time",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"), index=True)
+    course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("course.id"))
+    term_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("term.id"), index=True)
+    group_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("course_group.id"))
+    teacher_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("teacher.id"))
+    room_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("room.id"))
+    weekday: Mapped[int | None]
+    start: Mapped[time | None]
+    starts_on: Mapped[date]
+    ends_on: Mapped[date | None]
+    state: Mapped[str] = mapped_column(String)
+    previous_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("enrolment.id"))
+    invoiced: Mapped[bool] = mapped_column(default=False)
+
+
+class Lesson(Base):
+    __tablename__ = "lesson"
+    __table_args__ = (
+        CheckConstraint("kind IN ('regular', 'trial', 'makeup')", name="kind"),
+        CheckConstraint(
+            "state IN ('planned', 'cancelled_teacher', 'cancelled_school', 'moved')", name="state"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    kind: Mapped[str] = mapped_column(String, default="regular")
+    term_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("term.id"), index=True)
+    course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("course.id"))
+    teacher_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("teacher.id"), index=True)
+    room_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("room.id"))
+    day: Mapped[date] = mapped_column(index=True)
+    start: Mapped[time]
+    minutes: Mapped[int]
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    enrolment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("enrolment.id"), index=True)
+    group_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("course_group.id"), index=True)
+    state: Mapped[str] = mapped_column(String, default="planned")
+    moved_to_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("lesson.id"))
+
+
+MARKS = ("attended", "excused", "not_excused", "cancelled_teacher", "cancelled_school")
+
+
+class Participant(Base):
+    __tablename__ = "participant"
+    __table_args__ = (
+        # One mark per student and lesson.
+        UniqueConstraint("lesson_id", "student_id"),
+        CheckConstraint(
+            "mark IN ('attended', 'excused', 'not_excused', 'cancelled_teacher', "
+            "'cancelled_school')",
+            name="mark",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    lesson_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("lesson.id", ondelete="CASCADE"), index=True
+    )
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"), index=True)
+    enrolment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("enrolment.id"), index=True)
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    active: Mapped[bool] = mapped_column(default=True)  # false once the lesson is cancelled
+    mark: Mapped[str | None] = mapped_column(String)
+    note: Mapped[str] = mapped_column(String, default="")
+    marked_by: Mapped[uuid.UUID | None]

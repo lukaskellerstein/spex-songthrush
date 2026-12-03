@@ -1,0 +1,62 @@
+// Set-up through the API, for journeys that are not about the set-up screens.
+import { expect, type Page } from "@playwright/test";
+import { DIRECTOR, PASSWORD, signIn, signOut, unique } from "./helpers";
+
+export async function call<T = { id: string }>(page: Page, path: string, body?: unknown, method = body ? "POST" : "GET"): Promise<T> {
+  const response = await page.request.fetch(`/api/${path}`, { method, data: body, headers: { "X-Requested-With": "e2e" } });
+  expect(response.ok(), `${method} ${path}: ${response.status()} ${await response.text()}`).toBeTruthy();
+  return response.json();
+}
+
+export function isoDay(offsetDays: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  return date.toLocaleDateString("sv-SE");
+}
+
+/** The Monday `weeks` weeks from this one. */
+export function monday(weeks: number): string {
+  return isoDay(-((new Date().getDay() + 6) % 7) + 7 * weeks);
+}
+
+/** Signs the director in, makes an office account and signs it in. */
+export async function asOffice(page: Page): Promise<string> {
+  const email = `office-${unique()}@e2e.test`;
+  await signIn(page, DIRECTOR.email, DIRECTOR.password);
+  await call(page, "identity/accounts", { email, name: "Office", role: "office", password: PASSWORD });
+  await signOut(page);
+  await signIn(page, email, PASSWORD);
+  return email;
+}
+
+/**
+ * A building with two piano rooms, a teacher free all day and a piano course, in a term.
+ * Terms may not overlap, so all journeys of one run share it.
+ */
+export async function smallSchool(page: Page) {
+  const id = unique();
+  const existing = await call<{ id: string; school_year_id: string; first_day: string; last_day: string }[]>(page, "school/terms");
+  let term = existing[0];
+  if (!term) {
+    const year = await call(page, "school/years", { label: `Rok ${id}` });
+    term = await call(page, "school/terms", { school_year_id: year.id, number: 1, first_day: monday(1), last_day: isoDay(150) });
+  }
+  const building = await call(page, "school/buildings", { name: `Dům ${id}` });
+  const rooms = [];
+  for (const name of ["A", "B"]) rooms.push(await call(page, "school/rooms", { building_id: building.id, name: `${name} ${id}`, capacity: 8, has_piano: true }));
+  const teacher = await call(page, "school/teachers", { name: `Učitel ${id}`, email: `t-${id}@e2e.test` });
+  for (let weekday = 0; weekday < 7; weekday++) {
+    await call(page, "school/opening-hours", { building_id: building.id, weekday, opens: "08:00", closes: "20:00" });
+    await call(page, "school/availability", { teacher_id: teacher.id, building_id: building.id, weekday, starts: "08:00", ends: "20:00" });
+  }
+  const course = await call(page, "school/courses", { kind: "individual", instrument: "piano", minutes: 45, name_cs: `Klavír ${id}`, name_en: `Piano ${id}` });
+  return { id, term, building, rooms, teacher, course };
+}
+
+export async function family(page: Page, language = "cs") {
+  const id = unique();
+  const email = `parent-${id}@e2e.test`;
+  const made = await call(page, "school/families", { language, contacts: [{ name: `Rodič ${id}`, email }] });
+  const student = await call(page, "school/students", { family_id: made.id, name: `Žák ${id}`, birth_date: "2017-03-04" });
+  return { id, email, familyId: made.id, student };
+}
