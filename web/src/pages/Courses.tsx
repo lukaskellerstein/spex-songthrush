@@ -5,9 +5,12 @@ import { useT } from '../i18n'
 import { useData, type Run } from '../useData'
 import { Page } from './Page'
 
+type Needs = 'none' | 'piano' | 'drums'
+
 interface Instrument {
   id: number
   name: string
+  needs: Needs
 }
 
 type Kind = 'theory' | 'songbirds' | 'ensemble'
@@ -29,6 +32,7 @@ interface All {
   groups: Course[]
 }
 
+const NEEDS: Needs[] = ['none', 'piano', 'drums']
 const KINDS: Kind[] = ['theory', 'songbirds', 'ensemble']
 const NUMBERS = ['level', 'min_age', 'max_age', 'size_limit', 'length_minutes'] as const
 
@@ -58,13 +62,14 @@ export function Courses() {
 function InstrumentForm({ instrument, run }: { instrument?: Instrument; run: Run }) {
   const t = useT()
   const [name, setName] = useState(instrument?.name ?? '')
+  const [needs, setNeeds] = useState<Needs>(instrument?.needs ?? 'none')
 
   async function save(event: FormEvent) {
     event.preventDefault()
     const saved = await run(() =>
       instrument
-        ? api(`/api/school/instruments/${instrument.id}`, { name }, 'PUT')
-        : api('/api/school/instruments', { name }),
+        ? api(`/api/school/instruments/${instrument.id}`, { name, needs }, 'PUT')
+        : api('/api/school/instruments', { name, needs }),
     )
     if (saved && !instrument) setName('')
   }
@@ -77,6 +82,12 @@ function InstrumentForm({ instrument, run }: { instrument?: Instrument; run: Run
           label={t('courses.instrument')}
           value={name}
           onChange={(event) => setName(event.currentTarget.value)}
+        />
+        <NativeSelect
+          label={t('courses.needs')}
+          value={needs}
+          data={NEEDS.map((value) => ({ value, label: t(`needs.${value}`) }))}
+          onChange={(event) => setNeeds(event.currentTarget.value as Needs)}
         />
         <Button type="submit" variant="light">
           {t(instrument ? 'save' : 'add')}

@@ -1,4 +1,4 @@
-"""Made-up setup, teachers and families. Adds what is missing; never changes what is there."""
+"""Made-up setup, people and timetable. Adds what is missing; never changes what is there."""
 
 from datetime import date
 from typing import Any
@@ -6,7 +6,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from songthrush.school import sample_people
+from songthrush.school import sample_people, sample_timetable
 from songthrush.school.models import Building, GroupCourse, Instrument, Room, SchoolYear
 
 
@@ -42,6 +42,7 @@ BUILDINGS = [
 ]
 
 INSTRUMENTS = ["Klavír", "Housle", "Violoncello", "Kytara", "Flétna", "Bicí", "Zpěv"]
+NEEDS = {"Klavír": "piano", "Bicí": "drums"}  # the others fit any room
 
 # (name, kind, level, min age, max age, size limit, minutes)
 GROUPS = [
@@ -85,7 +86,11 @@ def load(db: Session) -> None:
                 )
 
     instruments = set(db.scalars(select(Instrument.name)))
-    db.add_all(Instrument(name=name) for name in INSTRUMENTS if name not in instruments)
+    db.add_all(
+        Instrument(name=name, needs=NEEDS.get(name, "none"))
+        for name in INSTRUMENTS
+        if name not in instruments
+    )
 
     groups = set(db.scalars(select(GroupCourse.name)))
     for name, kind, level, min_age, max_age, size_limit, minutes in GROUPS:
@@ -116,3 +121,4 @@ def load(db: Session) -> None:
 
     db.flush()
     sample_people.load(db)
+    sample_timetable.load(db)

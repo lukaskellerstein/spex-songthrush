@@ -1,7 +1,8 @@
 from datetime import date
+from datetime import date as Day
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Date, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Date, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from songthrush.common.db import Base
@@ -47,6 +48,7 @@ class Instrument(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(200), unique=True)
+    needs: Mapped[str] = mapped_column(String(10), default="none")  # none, piano, drums
 
 
 class Staff(Base):
@@ -99,3 +101,64 @@ class GroupCourse(Base):
     max_age: Mapped[int] = mapped_column(Integer)
     size_limit: Mapped[int] = mapped_column(Integer)
     length_minutes: Mapped[int] = mapped_column(Integer)
+
+
+class WeeklyLesson(Base):
+    """A fixed time in the week for one term: an individual lesson or a group meeting."""
+
+    __tablename__ = "weekly_lessons"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    year: Mapped[int] = mapped_column(ForeignKey("school_years.year"))
+    term: Mapped[int] = mapped_column(Integer)  # 1 or 2
+    weekday: Mapped[int] = mapped_column(Integer)  # 0 is Monday
+    start: Mapped[str] = mapped_column(String(5))  # "15:00", Prague time
+    end: Mapped[str] = mapped_column(String(5))
+    teacher_id: Mapped[str] = mapped_column(ForeignKey("staff.id"))
+    room_id: Mapped[int] = mapped_column(ForeignKey("rooms.id"))
+    # Exactly one of the two: the instrument of an individual lesson, or the group course.
+    instrument_id: Mapped[int | None] = mapped_column(ForeignKey("instruments.id"))
+    group_id: Mapped[int | None] = mapped_column(ForeignKey("group_courses.id"))
+
+
+class Place(Base):
+    """A student's place in a weekly lesson: their course."""
+
+    __tablename__ = "places"
+    __table_args__ = (UniqueConstraint("weekly_id", "student_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    weekly_id: Mapped[int] = mapped_column(ForeignKey("weekly_lessons.id"))
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
+    starts_on: Mapped[date] = mapped_column(Date)
+
+
+class Lesson(Base):
+    """One dated lesson."""
+
+    __tablename__ = "lessons"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    weekly_id: Mapped[int] = mapped_column(ForeignKey("weekly_lessons.id"))  # the course
+    date: Mapped[Day] = mapped_column(Date)
+    start: Mapped[str] = mapped_column(String(5))
+    end: Mapped[str] = mapped_column(String(5))
+    teacher_id: Mapped[str] = mapped_column(ForeignKey("staff.id"))
+    room_id: Mapped[int] = mapped_column(ForeignKey("rooms.id"))
+    status: Mapped[str] = mapped_column(String(20))  # planned, cancelled_teacher, cancelled_school
+    moved_from: Mapped[Day | None] = mapped_column(Date)  # the first date of a moved lesson
+    makeup_for: Mapped[int | None] = mapped_column(ForeignKey("lessons.id"))  # a make-up lesson
+
+
+class LessonStudent(Base):
+    """A student in one dated lesson, with their mark and note."""
+
+    __tablename__ = "lesson_students"
+    __table_args__ = (UniqueConstraint("lesson_id", "student_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    lesson_id: Mapped[int] = mapped_column(ForeignKey("lessons.id"))
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
+    mark: Mapped[str | None] = mapped_column(String(20))
+    # attended, excused, not_excused, cancelled_teacher
+    note: Mapped[str] = mapped_column(Text, default="")

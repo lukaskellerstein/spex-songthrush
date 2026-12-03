@@ -39,7 +39,8 @@ the director's password.
   terms and the breaks; Czech public holidays are filled in) and the courses.
 - The **director** sets the term prices for each school year, under "Ceník", after the
   office has entered that year.
-- Buildings, rooms and courses can be changed, not deleted.
+- Buildings, rooms and courses can be changed, not deleted. For each instrument, say
+  whether it needs a room with a piano or the drum room.
 
 ## Families and teachers
 
@@ -53,6 +54,21 @@ the director's password.
 - **Teachers** enter the hours they can teach in each building under "Moje hodiny". The
   office can change them.
 
+## Timetable
+
+- The **office** plans the weekly lessons of each term under "Rozvrh": course, teacher,
+  room, day, time and students. A lesson that breaks a rule is refused with the reason
+  (opening and teaching hours, drum room, piano, group size and age, clashes, 30 minutes
+  between buildings).
+- The dated lessons of the term follow by themselves, without holidays and breaks, also
+  when the office later changes the breaks.
+- Give a student a start date when they join after the term began. A change of a lesson
+  applies from today; past lessons stay.
+- The rules are checked when a lesson is saved. After changing hours, rooms or courses,
+  look through the planned lessons.
+- **Teachers** see their week and their students' contacts under "Můj rozvrh".
+  **Parents** see their children's coming lessons under "Rozvrh" ("Lessons").
+
 ## Sample data
 
 To try the system with made-up data, with the system running:
@@ -62,7 +78,7 @@ scripts/load-sample-data.sh
 ```
 
 It loads the two buildings and 11 rooms, the instruments and group courses, the school
-year 2026/27 and its prices, 22 teachers and 40 families, all made up. It adds only what
+year 2026/27 and its prices, 22 teachers, 40 families and a timetable for term 1, all made up. It adds only what
 is missing, so it is safe to run again. The sample teachers
 (`teacher01@example.com` …) have no password until the office sets one; the sample
 parents (`family01@example.com` …) sign in with a link from `outbox/email/`.

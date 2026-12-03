@@ -12,10 +12,8 @@ from sqlalchemy.orm import Session
 from songthrush.common import auth
 from songthrush.common.db import Base, get_db
 from songthrush.common.fields import Clock, Name
-from songthrush.school import calendar
+from songthrush.school import calendar, planning
 from songthrush.school.models import Building, GroupCourse, Instrument, Room, SchoolYear
-
-LENGTHS = (30, 45, 60)  # of an individual lesson, in minutes
 
 router = APIRouter(prefix="/api/school", dependencies=[Depends(auth.require("office"))])
 
@@ -106,6 +104,8 @@ class YearView(YearData):
 
 class InstrumentData(BaseModel):
     name: Name
+    # The room its lessons need. None: keep what it was, which is any room for a new one.
+    needs: Literal["none", "piano", "drums"] | None = None
 
 
 class InstrumentView(InstrumentData):
@@ -245,7 +245,11 @@ def change_year(year: int, body: YearData, db: Session = Depends(get_db)) -> Yea
     row = _found(db, SchoolYear, year)
     if body.term1_start.year != year:
         raise HTTPException(422, "invalid")
-    _save(db, row, _year_values(body))
+    planning.lock_year(db, year)
+    for key, value in _year_values(body).items():
+        setattr(row, key, value)
+    planning.calendar_changed(db, row)
+    db.commit()
     return _year(row)
 
 
@@ -255,7 +259,7 @@ def courses(db: Session = Depends(get_db)) -> Courses:
     groups = db.scalars(select(GroupCourse).order_by(GroupCourse.name))
     return Courses(
         instruments=[InstrumentView.model_validate(i, from_attributes=True) for i in instruments],
-        lengths=list(LENGTHS),
+        lengths=list(planning.LENGTHS),
         groups=[GroupView.model_validate(g, from_attributes=True) for g in groups],
     )
 
@@ -263,7 +267,7 @@ def courses(db: Session = Depends(get_db)) -> Courses:
 @router.post("/instruments", status_code=201)
 def add_instrument(body: InstrumentData, db: Session = Depends(get_db)) -> InstrumentView:
     row = Instrument()
-    _save(db, row, body.model_dump())
+    _save(db, row, body.model_dump(exclude_none=True))
     return InstrumentView.model_validate(row, from_attributes=True)
 
 
@@ -272,7 +276,7 @@ def change_instrument(
     instrument_id: int, body: InstrumentData, db: Session = Depends(get_db)
 ) -> InstrumentView:
     row = _found(db, Instrument, instrument_id)
-    _save(db, row, body.model_dump())
+    _save(db, row, body.model_dump(exclude_none=True))
     return InstrumentView.model_validate(row, from_attributes=True)
 
 
