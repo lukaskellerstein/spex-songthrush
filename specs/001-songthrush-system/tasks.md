@@ -460,9 +460,9 @@ school rules, including their boundaries.
 - [ ] T180 [P] Add a full-size data generator (280 students, 22 teachers, 11 rooms, a term of lessons) in `e2e/perf/generate.py` and check screens within 2 s (SC-008) and a term invoice run (SC-004) in `e2e/perf/check.spec.ts`
 - [X] T181 [P] Check SC-005 with a generated statement of correct and wrong payments (at least 90 % of correct ones matched, all others listed) in `services/billing/tests/integration/test_match_rate.py`
 - [X] T182 Write a timed trial sheet for the school (apply under 5 min, SC-001; excuse or book under 2 min, SC-002; mark under 30 s, SC-003; start with sample data under 30 min and restore under 15 min, SC-009) in `specs/001-songthrush-system/checklists/timed-trials.md`; record only times actually measured by a person
-- [ ] T183 [P] Check parent and teacher screens at phone width and both parent languages in `e2e/tests/phone-languages.spec.ts`
-- [ ] T184 [P] Review logs and the repository for personal data and secrets; add `e2e/tests/log-redaction.spec.ts`
-- [ ] T185 Review every constitution principle against the code and record the result in `specs/001-songthrush-system/checklists/constitution-review.md`
+- [X] T183 [P] Check parent and teacher screens at phone width and both parent languages in `e2e/tests/phone-languages.spec.ts`
+- [X] T184 [P] Review logs and the repository for personal data and secrets; add `e2e/tests/log-redaction.spec.ts`
+- [X] T185 Review every constitution principle against the code and record the result in `specs/001-songthrush-system/checklists/constitution-review.md`
 - [ ] T186 Start from a clean checkout and walk through all 17 rows of `specs/001-songthrush-system/quickstart.md`, recording results in `specs/001-songthrush-system/checklists/quickstart-results.md`
 
 ---

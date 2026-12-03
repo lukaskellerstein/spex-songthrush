@@ -18,12 +18,12 @@ only. This is the builder's own review, not an independent one.
 | III | Access enforced at the server | Met | journey `us9-access.spec.ts` |
 | III | Teacher sees own students, with parents' phone and email | Met after a fix | contacts were missing until this review; test `test_teacher_contacts.py` |
 | III | Download, deletion after a year, photo consent | Met | school, billing, messages privacy tests |
-| III | No personal data in logs or repository | See journey | `log-redaction.spec.ts`; the data in tests is made up |
+| III | No personal data in logs or repository | Met for what is checked | `log-redaction.spec.ts` (addresses, a name, a sign-in link); no keys found in the repository; test data is made up |
 | III | Passwords unreadable, no card numbers | Met | Argon2; the pretend provider asks for no card data |
 | IV | Routine tasks in the interface | Met for daily work | first director, sample data and restore are commands, as the owners asked |
 | IV | Irreversible actions confirmed | Met after a fix | invoice run, credit note, repayment, statement row and deposit had none |
 | IV | Failures visible with a way out | Met after a fix | messages retry, statement rows, backup warning; failed card payments were not shown |
-| V | Czech and English for parents | See journey | `phone-languages.spec.ts` |
+| V | Czech and English for parents | Met for screens | `phone-languages.spec.ts` checks for untranslated keys and width; the wording was not read by a person |
 | V | Sign-in without a password; works on a phone; message choices | Met | journeys us1, us4, us7, phone-languages |
 | Constraints | GDPR | **Not assessed** | needs the school or a lawyer |
 | Constraints | VAT | Owners' decision: none | `owner-decisions.md` |

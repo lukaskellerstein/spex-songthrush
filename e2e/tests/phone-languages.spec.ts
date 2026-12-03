@@ -38,6 +38,8 @@ test("parent screens in both languages and teacher screens on a phone", async ({
     await signOut(page);
     await page.context().clearCookies();
   }
+  // The browser remembers the last parent's English; the shared helper reads the Czech page.
+  await page.evaluate(() => localStorage.clear());
   await signIn(page, email, PASSWORD);
   await visitAll(page, "teacher");
 });
