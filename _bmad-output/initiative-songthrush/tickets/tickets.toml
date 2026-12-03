@@ -1,0 +1,98 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Everyone can sign in to a running Songthrush"
+description = "One `docker compose up` starts gateway, web, four services, four databases and NATS; parents sign in by emailed link and staff by password, and staff accounts are managed along the chain director, office, teacher."
+verify = "Compose up, create the director by command, sign in, create an office account and a teacher account, sign in as each."
+covers = ["R1"]
+after = []
+hitl = false
+risk = "high"
+
+[[entry]]
+id = 2
+type = "story"
+title = "The office and director set up the school"
+description = "School year, terms, breaks, buildings, rooms, courses with prices, teachers' profiles and their availability can be entered, and the lesson dates of a term follow from them."
+verify = "As office enter a school year and breaks; as director set prices; as teacher give availability; see term lesson dates."
+covers = ["R2"]
+after = [1]
+hitl = false
+risk = "medium"
+
+[[entry]]
+id = 3
+type = "story"
+title = "A family applies, tries a lesson and gets a place"
+description = "A parent applies on the website, the office invites to a free trial and offers teacher, weekly time and room, the parent accepts or declines in the family area, and full courses queue first come, first served."
+verify = "Apply publicly, invite, offer, accept as the parent; fill a course and see the queue order."
+covers = ["R3"]
+after = [2]
+hitl = false
+risk = "high"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Every lesson of the term exists, is marked, and can be made up"
+description = "Enrolments produce dated lessons; teachers mark and note them; parents read, excuse and book make-ups; the office cancels for illness, moves group lessons and runs re-enrolment."
+verify = "Accept a place, see the dated lessons, excuse one, book a make-up, cancel a teacher for two days, re-enrol for next term."
+covers = ["R4"]
+after = [3]
+hitl = false
+risk = "high"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Families are invoiced and payments are matched"
+description = "The office issues the term invoices with discount, part terms and money back; parents pay by transfer or fake card; the bank file is loaded; reminders and the unpaid list work."
+verify = "Issue term invoices for a two-child family, pay one by card, load a bank file, age one past due."
+covers = ["R5"]
+after = [4]
+hitl = false
+risk = "high"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Instruments are rented and teachers are paid"
+description = "The office keeps the instrument stock, rentals, deposits and returns, with rent on the invoices; at month end it closes the month and downloads hours and pay."
+verify = "Rent a violin, see it on the invoice, return it, close a fully marked month and download the file."
+covers = ["R6"]
+after = [5]
+hitl = false
+risk = "high"
+
+[[entry]]
+id = 7
+type = "story"
+title = "Parents get the messages they chose and the office can write to them"
+description = "All notifications of IDEA.md are written to the outbox in the family language, parents choose, and the office sends bulk email."
+verify = "Cancel a lesson today and see email plus SMS files; switch a choice off; send a bulk email to one course."
+covers = ["R7"]
+after = [6]
+hitl = false
+risk = "medium"
+
+[[entry]]
+id = 8
+type = "story"
+title = "The director sees the numbers, families control their data, and concerts are planned"
+description = "Dashboards for the director, family data download and erasure, and concert planning that books hall and teachers and cancels clashing lessons."
+verify = "Open the director screen; download a family's data; mark a family left and run erasure with a moved clock; plan a concert over a lesson."
+covers = ["R8"]
+after = [7]
+hitl = false
+risk = "high"
+
+[[entry]]
+id = 9
+type = "story"
+title = "The owners can run, back up, restore and try the system"
+description = "Nightly backups with one-command restore, one-command sample data, Kubernetes files, a README for non-technical office staff, and an end-to-end test of the whole path."
+verify = "Run backup, change data, restore, see old data; load sample data; render the k8s files; run the end-to-end test."
+covers = ["R9"]
+after = [8]
+hitl = false
+risk = "high"

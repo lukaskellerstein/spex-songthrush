@@ -25,3 +25,6 @@ build/
 .venv/
 __pycache__/
 *.pyc
+
+# Runtime data (outbox, backups)
+/data/
