@@ -111,3 +111,33 @@ identity: accounts, sessions, sign-in links. school: school years, terms, breaks
 **Web.** `web/src/{api,i18n,auth,components,areas/<area>}`. API calls go through `api/client.ts`. `i18n/cs.ts` defines the keys and `en.ts` must satisfy them by type; an error code is the key `error.<code>`. Staff areas are wrapped in `CzechOnly`; guards are `RequireRole`. A new screen is a route inside its area.
 
 **Tests.** `compose.test.yaml` holds only `test-*` services on their own network, under the app's project name; never use `--remove-orphans`. Python tests create their database on the throwaway server. A new suite is a service there and a name in `scripts/test.sh`. The `gateway` suite (`gateway/tests/`) runs the real gateway image against a stub; a change to routing extends it.
+
+## School setup (set by story 2)
+
+**Entities** (`school`, migration `0002`): `school_years` (unique name; years never overlap, first day of term 1 to last day of term 2), `terms` (exactly two, `number` 1 and 2; ids survive editing), `breaks` (inside the year), `buildings` (unique name), `opening_hours` (at most one range per building and weekday), `rooms` (name unique in its building; `capacity`, `piano`, `grand_piano`, `drum_kit`, `hall`), `courses`, `prices` (one row per year and course, whole CZK; no row = not set), `teachers` (projection of `identity.account_changed` for role `teacher`, id = account id, by higher `version`; `instruments` are school's own), `availability` (teacher, building, weekday, from, to). Buildings and rooms are not deleted.
+
+**Course catalogue** is reference data of the migration with fixed ids: 21 `individual` courses (instrument x 30/45/60 min) and 7 `group` courses (music theory 1-4 and Little Songbirds ages 4-6, 45 min; two ensembles, 60 min), each with `name_cs`, `name_en`. The office edits group courses only; their size limit and ages stay null ("not set") until entered. Instrument codes: `piano violin cello guitar flute drums singing`. Individual prices are written by length only, so all instruments of a length have the same price.
+
+**Values.** Weekdays are 0 (Monday) to 6. School dates are `date`, times of day are whole-minute Prague wall-clock `time`, written `HH:MM`. Date ranges include both ends; time ranges are half open (touching ones do not overlap).
+
+**Rules to reuse** (`services/school/app/rules.py`):
+
+- Teaching dates are computed, never stored: Monday to Saturday, plus any other weekday on which some building opens, minus Czech public holidays (1.1, 1.5, 8.5, 5.7, 6.7, 28.9, 28.10, 17.11, 24-26.12, Good Friday, Easter Monday) and the year's breaks (`teaching_dates`). The dates of one weekly lesson: `lesson_dates(start, end, weekday, breaks)`.
+- `within_hours` and `availability_problem`. Changing opening hours keeps availability; entries now outside are reported as `outside_hours` and cannot be saved again. Placing a lesson must check both the teacher's availability and the building's hours (AD-8).
+- `room_suits(course, room)`: piano needs a piano or grand piano; drums need a drum kit; a group needs `capacity >= size_limit`, and a group without a size limit suits no room.
+
+**Endpoints** (behind `/api/school`; "office" includes the director; parents have none):
+
+| Endpoint | Roles |
+|---|---|
+| `GET /years` (terms with `teaching_dates`, `holidays`; breaks), `GET /buildings` (hours, rooms) | office, teacher |
+| `POST /years`, `PUT /years/{id}` `{name, terms:[{start,end} x2]}`; `POST /years/{id}/breaks` `{name,start,end}`; `DELETE /years/{id}/breaks/{break_id}` | office |
+| `POST /buildings` `{name}`, `PUT /buildings/{id}` `{name, hours:[{weekday,opens,closes}]}`; `POST /buildings/{id}/rooms`, `PUT /rooms/{id}` `{name,capacity,piano,grand_piano,drum_kit,hall}` | office |
+| `GET /courses`; `PUT /courses/{id}` `{name_cs,name_en,minutes,size_limit,min_age,max_age}` (group only) | office |
+| `GET /years/{id}/prices` | office |
+| `PUT /years/{id}/prices` `{individual:{"30","45","60"}, groups:{course_id}}` (replaces all; null or missing = not set); `POST /years/{id}/prices/copy` (from the latest earlier priced year) | director |
+| `GET /teachers`; `PUT /teachers/{id}/instruments` `{instruments:[]}` | office |
+| `GET /teachers/me` | teacher |
+| `PUT /teachers/{id}/availability` `{availability:[{building_id,weekday,from,to}]}` (replaces all) | office; teacher with own id |
+
+**Codes:** `terms_invalid`, `break_invalid`, `hours_invalid`, `course_invalid`, `availability_outside_hours`, `availability_overlap` (422); `year_exists`, `year_overlap`, `name_taken`, `no_previous_prices` (409); `year_not_found`, `break_not_found`, `building_not_found`, `room_not_found`, `course_not_found`, `teacher_not_found` (404).

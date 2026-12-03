@@ -7,7 +7,7 @@ export function FamilyArea() {
   return (
     <Layout languages nav={[{ to: "/family", label: "nav.home" }]}>
       <Routes>
-        <Route path="*" element={<Welcome title="family.title" />} />
+        <Route path="*" element={<Welcome title="family.title" empty />} />
       </Routes>
     </Layout>
   );

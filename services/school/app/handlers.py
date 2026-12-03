@@ -1,5 +1,36 @@
 """Events this service listens to."""
 
-from songthrush_common.consumer import Subscription
+import uuid
 
-SUBSCRIPTIONS: list[Subscription] = []
+from sqlalchemy.orm import Session
+
+from songthrush_common.consumer import Subscription
+from songthrush_common.events import Envelope
+
+from .models import Teacher
+
+
+def account_changed(session: Session, envelope: Envelope) -> None:
+    """`identity.account_changed` of a teacher creates or updates the teacher's profile.
+
+    A newer version wins; older and repeated ones are ignored, as are other roles. The
+    event carries the whole state; instruments and availability are school's own and stay.
+    """
+    data = envelope.data
+    if data["role"] != "teacher":
+        return
+    teacher_id = uuid.UUID(data["account_id"])
+    version = int(data["version"])
+    teacher = session.get(Teacher, teacher_id, with_for_update=True)
+    if teacher is None:
+        teacher = Teacher(id=teacher_id, instruments=[])
+        session.add(teacher)
+    elif version <= teacher.version:
+        return
+    teacher.name = data["name"]
+    teacher.email = data["email"]
+    teacher.active = bool(data["active"])
+    teacher.version = version
+
+
+SUBSCRIPTIONS = [Subscription("identity.account_changed", account_changed)]

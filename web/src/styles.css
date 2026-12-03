@@ -61,7 +61,7 @@ button {
   cursor: pointer;
 }
 button:disabled { opacity: 0.6; cursor: default; }
-header button, .actions button { background: var(--paper); color: var(--accent); }
+header button, .actions button, button.secondary { background: var(--paper); color: var(--accent); }
 .languages button { min-height: 2rem; padding: 0.2rem 0.6rem; }
 .languages button[aria-pressed="true"] { background: var(--accent); color: #fff; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -71,7 +71,24 @@ table { width: 100%; border-collapse: collapse; background: var(--paper); }
 th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid var(--line); vertical-align: middle; overflow-wrap: anywhere; }
 td.actions { border-bottom: 1px solid var(--line); }
 
+h3 { font-size: 1rem; margin: 0.75rem 0 0.25rem; }
+.card { margin: 1rem 0; padding: 0.75rem 1rem; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; }
+.card form, form.wide { max-width: none; }
+summary { cursor: pointer; padding: 0.4rem 0; overflow-wrap: anywhere; }
+fieldset { min-width: 0; margin: 0 0 0.75rem; border: 1px solid var(--line); border-radius: 6px; }
+label.check { display: flex; align-items: center; gap: 0.5rem; min-height: 2rem; font-weight: 400; }
+input[type="checkbox"] { display: inline-block; width: 1.25rem; height: 1.25rem; margin: 0; }
+.line { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) minmax(0, 1fr); gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
+.line input { margin-top: 0; }
+.narrow { max-width: 20rem; }
+.rows { list-style: none; padding: 0; }
+.rows li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.25rem 0; border-bottom: 1px solid var(--line); }
+.dates { columns: 11rem; padding-left: 1.25rem; }
+
 @media (max-width: 40rem) {
+  /* A time field needs about half a phone's width: the weekday goes above the pair. */
+  .line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .line span { grid-column: 1 / -1; }
   thead { display: none; }
   table, tbody, tr, td { display: block; width: 100%; }
   tr { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 0.75rem; padding: 0.25rem; }

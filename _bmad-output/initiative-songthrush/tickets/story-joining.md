@@ -67,3 +67,4 @@ A parent applies on the website, the office invites to a free trial and offers t
 ## Notes
 
 - Decision: 2026-12-03 the web screens for these criteria are part of this story, with automated tests of the domain rules and of access control.
+- From ticket 2: place offers must use school's rules.room_suits, within_hours and availability together (opening-hours changes keep old availability); group courses have no size limit or ages until the office enters them, and such a group suits no room; group course attributes are not per year, only prices are; term names are not stored (terms have number 1/2).
