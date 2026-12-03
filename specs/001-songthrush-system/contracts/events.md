@@ -19,7 +19,8 @@ object and older versions are ignored. New fields may be added; changing meaning
 | school | `lessons_cancelled` (lessons, families, by, same_day) | messages |
 | school | `makeup_booked` | messages |
 | school | `makeup_expired` (term, enrolment, lesson ids) | billing |
-| billing | `invoice_issued`, `payment_reminder_due` | messages |
+| billing | `invoice_issued` (number, family, enrolment ids) | messages, school |
+| billing | `payment_reminder_due` | messages |
 | billing | `family_block_changed` (family, blocked) | school |
 | ops | `backup_finished` (ok, at, error) | messages |
 
