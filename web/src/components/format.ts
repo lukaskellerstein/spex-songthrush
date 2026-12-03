@@ -15,6 +15,16 @@ export function formatMomentDate(moment: string, language: "cs" | "en"): string 
   return formatDate(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Prague" }).format(new Date(moment)), language);
 }
 
+/** "út 1. 9. 2026 14:05" on the school's wall clock. */
+export function formatMoment(moment: string, language: "cs" | "en"): string {
+  const time = new Intl.DateTimeFormat("cs-CZ", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Prague",
+  }).format(new Date(moment));
+  return `${formatMomentDate(moment, language)} ${time}`;
+}
+
 /**
  * "7 800 Kč" or "7,699.50 CZK" from whole crowns (7800) or an exact amount ("7699.50"),
  * without ever turning it into a floating-point number.

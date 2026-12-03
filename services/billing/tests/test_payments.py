@@ -299,6 +299,8 @@ def test_one_reminder_seven_days_after_due(office):
             "outstanding": "15500.00",
             "due_date": "2026-09-01",
             "variable_symbol": "20260001",
+            "account_name": "Songthrush",
+            "account_number": "1000000001/0100",
         }
     ]
     assert reminders(office) == due

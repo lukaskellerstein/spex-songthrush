@@ -83,6 +83,8 @@ def test_the_issued_event_is_in_the_familys_language(office):
         "due_date": "2026-09-01",
         "variable_symbol": "20260001",
         "term_name": "2026/27, term 1",
+        "account_name": "Songthrush",
+        "account_number": "1000000001/0100",
         "lines": [
             {"kind": kind, "student_name": name, "course_name": course, "lesson_date": None,
              "amount": amount}

@@ -428,6 +428,8 @@ def _publish_issued(session: Session, invoice: Invoice, plan: Plan) -> None:
             "due_date": invoice.due_on,
             "variable_symbol": invoice.variable_symbol,
             "term_name": plan.term_names[1 if language == "en" else 0],
+            "account_name": invoice.account_name,
+            "account_number": invoice.account_number,
             "lines": [
                 {
                     "kind": line["kind"],

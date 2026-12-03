@@ -57,13 +57,13 @@ Docker build context is the repository root so services can install `libs/common
 | school.family_erased | family_id | identity, billing, messages |
 | school.enrolment_changed | enrolment_id, family_id, student_id, student_name, term_id, term_name, year_name, term_number(1/2), term_start, term_end, course_id, course_name, course_name_cs, course_name_en, kind(individual/group), teacher_id, term_price (null while not set), lessons_total, lessons_billable, status(active/ended), version | billing, messages |
 | school.refund_due | refund_id, lesson_id, family_id, student_name, course_name, course_name_cs, course_name_en, lesson_date, amount, term_id | billing |
-| school.place_offered | offer_id, family_id, student_name, course_name, teacher_name, weekday, time, start_date, room, building | messages (from story 7) |
+| school.place_offered | offer_id, family_id, student_name, course_name, teacher_name, weekday, time, start_date, room, building | messages |
 | school.trial_invited | trial_id, family_id, student_name, course_name, teacher_name, starts_at, minutes, room, building | messages |
 | school.lesson_cancelled | lesson_id, families[{family_id, student_name, course_name}], starts_at, teacher_name, same_day | messages |
 | school.lesson_moved | lesson_id (the new lesson), families[{family_id, student_name, course_name}], old_starts_at, new_starts_at, room, building | messages |
 | school.makeup_booked | family_id, student_name, teacher_name, starts_at, room, building | messages |
-| billing.invoice_issued | invoice_id, number, family_id, total, due_date, variable_symbol, term_name, lines[{kind(course/discount/money_back/rent/deposit), student_name, course_name (empty on discount; the instrument on rent and deposit), lesson_date (money_back only), amount (signed)}] | messages |
-| billing.reminder_due | invoice_id, number, family_id, total, outstanding (decimal string), due_date, variable_symbol | messages |
+| billing.invoice_issued | invoice_id, number, family_id, total, due_date, variable_symbol, term_name, account_name, account_number, lines[{kind(course/discount/money_back/rent/deposit), student_name, course_name (empty on discount; the instrument on rent and deposit), lesson_date (money_back only), amount (signed)}] | messages |
+| billing.reminder_due | invoice_id, number, family_id, total, outstanding (decimal string), due_date, variable_symbol, account_name, account_number | messages |
 | billing.family_block_changed | family_id, blocked, version | school |
 
 Values: ids are UUID strings, times ISO 8601 with offset, `weekday` 0 is Monday, `time` is `HH:MM` Prague wall-clock, `course_name` is in the family's language (the instrument's name when there is no course; on rent and deposit lines the instrument with size and number), `language` is `cs` or `en`, `family_id` of `identity.account_changed` is null for staff. identity names a parent account `parent_name` (else `name`), applies only a higher `version`, and keeps the account active when `status` is `left`.
@@ -82,7 +82,7 @@ The build may add event fields; it must update this table when it does.
 
 ## Entity ownership
 
-identity: accounts, sessions, sign-in links. school: school years, terms, breaks, buildings, rooms, courses and prices per school year, teachers, availability, families, students, applications, offers, enrolments, lessons, attendance, make-up offers and entitlements, concerts, month locks. billing: invoices, payments, bank rows, credits, instruments, rentals, teacher rates, closed months. messages: contacts projection, preferences, sent log, bulk emails.
+identity: accounts, sessions, sign-in links. school: school years, terms, breaks, buildings, rooms, courses and prices per school year, teachers, availability, families, students, applications, offers, enrolments, lessons, attendance, make-up offers and entitlements, concerts, month locks. billing: invoices, payments, bank rows, credits, instruments, rentals, teacher rates, closed months. messages: contacts, enrolments and teachers projections, preferences, sent log, bulk emails.
 
 ## Conventions (set by story 1)
 
@@ -107,7 +107,7 @@ identity: accounts, sessions, sign-in links. school: school years, terms, breaks
 
 **Identity.** Cookie sessions last 12 h (staff) and 30 days (parent), without extension. Rate limits count failed password attempts and accepted link requests in a sliding 15 minutes (a refused 429 request is not counted). The cleanup job also deletes sent `identity.signin_link_requested` outbox rows once their link has expired. Link `{PUBLIC_URL}/signin/link#token=...`; the page signs in on a button press. A link request for an address shared by several parent accounts sends one link per family. Roles manage: director → office, teacher; office → teacher.
 
-**Messages.** `EmailSender.send(Email)` is idempotent by `Email.id`; the file sender writes `/outbox/email/<time>-<id>.eml`, UTF-8, 8bit.
+**Messages.** `EmailSender.send(Email)` is idempotent by `Email.id`; the file sender writes `/outbox/email/<time>-<id>.eml`, UTF-8, 8bit. `SmsSender.send(Sms)` likewise, writing `/outbox/sms/<time>-<id>.txt` (`To: <number>`, a blank line, the text).
 
 **Web.** `web/src/{api,i18n,auth,components,areas/<area>}`. API calls go through `api/client.ts`. `i18n/cs.ts` defines the keys and `en.ts` must satisfy them by type; an error code is the key `error.<code>`. Staff areas are wrapped in `CzechOnly`; guards are `RequireRole`. A new screen is a route inside its area.
 
@@ -274,3 +274,32 @@ identity: accounts, sessions, sign-in links. school: school years, terms, breaks
 | `GET /family/rentals` | parent, own `family_id` only |
 
 **Codes:** `instrument_not_found`, `rental_not_found`, `teacher_not_found`, `month_not_closed` (404); `instrument_number_taken`, `instrument_rented`, `instrument_in_repair`, `student_not_enrolled`, `term_ended`, `family_left`, `rental_returned`, `rental_not_returned`, `deposit_not_returnable`, `deposit_not_paid`, `deposit_repaid`, `rate_not_set` (`params.teachers[{teacher_id,teacher_name}]`), `month_unmarked`, `month_not_ended` (409, school's, passed on); `return_date_invalid` (422); `service_unavailable` (503, school out of reach).
+
+## Messages (set by story 7)
+
+**Modules** (`services/messages/app/`): `rules` (pure: choices, expiry, recipients, formats, every text in cs and en), `handlers` (events), `delivery` (queue and send), `email`, `sms` (providers), `choices`, `api`.
+
+**Entities** (`messages`, migration `0003`): `contacts` gain `phone`, `family_name`, `status`; `enrolments` (projection of `school.enrolment_changed`: family, teacher, course, `course_name_cs`, `term_end`, status) and `teachers` (projection of `identity.account_changed` for role `teacher`: name), both by higher `version`; `switched_off` (family, channel, category; no row = on); `messages` (channel email/sms, kind, family (none for a sign-in link), name, address, subject, body, `created_at` = event time, `expires_at`, status queued/sent/expired, `attempts`, `next_attempt_at`, `sent_at`); `bulk_emails` (id chosen by the client, target, texts, sender, time, recipient count).
+
+**Rules for later stories**
+
+- Nothing is sent from a handler or an endpoint: a message is first a row (`delivery.queue`), with id = uuid5(event or bulk id, `<channel>:<family id>`), insert-or-nothing, so it is never queued or written twice. A new kind of message needs its text in `rules`, its kind in the web dictionaries and, only if A21 lists it, a switch in `rules.CHOICES`.
+- Job `send` (every second, also `python -m app.cli send`) delivers up to 50 due rows, longest waiting first. A send that raises is logged by exception type only and tried again after 1, 2, 4 ... 60 s, without limit; only a sign-in link past `expires_at` is given up (`expired`).
+- A sign-in link's body is erased once sent or expired, and the API never returns or searches it.
+- Kinds: `signin_link`, `trial_invitation`, `place_offer`, `invoice`, `reminder`, `lesson_cancellation`, `lesson_moved`, `makeup_booking`, `announcement`. Switchable (A21), checked when queueing: email `place_offer`, `lesson_cancellation`, `makeup_booking`, `announcement`; SMS `lesson_cancellation`. Everything else always goes.
+- A handler whose family has no contact yet raises: the event is retried and nothing of it is queued. A lesson event makes one message per family, naming all its children. SMS only for a same-day cancellation and a family with a phone number.
+- "The parents of": families with an active enrolment (of that teacher or course) in a term not ended, the family not left; each once.
+- `messages` does not consume `school.family_erased` yet (ticket 8): `contacts`, `enrolments`, `switched_off` and `messages` hold family data.
+- Setting: `SMS_SENDER` (`file`).
+
+**Endpoints** (behind `/api/messages`; "office" includes the director; teachers have none):
+
+| Endpoint | Roles |
+|---|---|
+| `GET /bulk/targets` -> `{teachers:[{id,name}], courses:[{id,name}]}` (those with current students) | office |
+| `POST /bulk/preview` `{to: school\|teacher\|course, target_id?}` -> `{recipients, english, opted_out}` (`recipients` are those who would get it) | office |
+| `POST /bulk` `{id, to, target_id?, subject_cs, body_cs, subject_en?, body_en?}` -> `{recipients}`; the same `id` again changes nothing; subject at most 200, body 10000 characters; the email ends with a link to `/family/messages` | office |
+| `GET /log?q=&offset=` -> `{items, more}`, newest first, 50 a page | office |
+| `GET`/`PUT /family/preferences` `{email:{place_offer,lesson_cancellation,makeup_booking,announcement}, sms:{lesson_cancellation}}` | parent, own `family_id` only |
+
+**Codes:** `no_recipients` (409); `english_text_missing` (422); `family_not_found` (404).

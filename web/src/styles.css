@@ -124,3 +124,6 @@ table.lines td, table.lines th { display: table-cell; width: auto; padding: 0.5r
   .invoice { border: 0; padding: 0; margin: 0; }
   .lines tr { break-inside: avoid; }
 }
+
+/* A message as it was written, line breaks and all. */
+.message-body { white-space: pre-wrap; overflow-wrap: anywhere; }

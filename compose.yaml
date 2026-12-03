@@ -102,6 +102,7 @@ services:
       <<: *service-env
       DATABASE_URL: postgresql+psycopg://messages:${MESSAGES_DB_PASSWORD:-messages-dev}@messages-db:5432/messages
       EMAIL_SENDER: ${EMAIL_SENDER:-file}
+      SMS_SENDER: ${SMS_SENDER:-file}
       OUTBOX_DIR: /outbox
     volumes:
       - ./data/outbox:/outbox

@@ -6,7 +6,8 @@ from . import api
 from .config import Settings
 from .email import make_sender
 from .handlers import subscriptions
-from .jobs import JOBS
+from .jobs import jobs
+from .sms import make_sms_sender
 
 
 def build_app(settings: Settings | None = None) -> FastAPI:
@@ -14,6 +15,6 @@ def build_app(settings: Settings | None = None) -> FastAPI:
     return create_app(
         settings,
         routers=[api.router],
-        subscriptions=subscriptions(make_sender(settings), settings.public_url),
-        jobs=JOBS,
+        subscriptions=subscriptions(settings.public_url),
+        jobs=jobs(make_sender(settings), make_sms_sender(settings)),
     )

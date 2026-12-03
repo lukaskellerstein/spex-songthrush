@@ -1,5 +1,5 @@
 import email
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from email import policy
 from pathlib import Path
 
@@ -7,15 +7,24 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from app import rules
+from app import delivery, rules
 from app.config import Settings
 from app.email import make_sender
 from app.handlers import subscriptions
 from app.main import build_app
-from songthrush_common import testing
+from app.sms import make_sms_sender
+from songthrush_common import clock, testing
+
+from .conftest import send
 
 URL = "http://localhost:8080/signin/link#token=" + "Ab1-_" * 30
 EXPIRES = datetime(2026, 12, 3, 11, 30, tzinfo=UTC)
+
+
+@pytest.fixture
+def before_expiry():
+    with clock.freeze(EXPIRES - timedelta(minutes=30)):
+        yield
 
 
 def event(language: str = "cs", name: str = "Jana Nováková", event_id=None):
@@ -36,6 +45,13 @@ def files(settings):
     return sorted((Path(settings.outbox_dir) / "email").iterdir())
 
 
+def handle(db, settings, message) -> bool:
+    """Take the event and run the delivery."""
+    new = testing.deliver(db, subscriptions(settings.public_url), message)
+    send(db, settings)
+    return new
+
+
 @pytest.mark.parametrize(
     "language,subject,phrase",
     [
@@ -43,11 +59,13 @@ def files(settings):
         ("en", "Sign in to Songthrush", "The link works once and is valid until 12:30"),
     ],
 )
-def test_file_in_the_family_language_with_the_link(db, settings, language, subject, phrase):
+def test_file_in_the_family_language_with_the_link(db, settings, before_expiry, language,
+                                                   subject, phrase):
     message = event(language)
-    testing.deliver(db, subscriptions(make_sender(settings), settings.public_url), message)
+    handle(db, settings, message)
     [path] = files(settings)
-    assert path.name == f"{message.occurred_at:%Y%m%dT%H%M%SZ}-{message.id}.eml"
+    row = delivery.message_id(message.id, "email", None)
+    assert path.name == f"{message.occurred_at:%Y%m%dT%H%M%SZ}-{row}.eml"
     raw = path.read_bytes().decode("utf-8")
     assert f"\nSubject: {subject}\n" in raw  # readable, not encoded
     assert f"\n{URL}\n" in raw  # unbroken, on its own line
@@ -59,10 +77,9 @@ def test_file_in_the_family_language_with_the_link(db, settings, language, subje
     assert URL in parsed.get_content()
 
 
-def test_czech_name_stays_readable_and_odd_names_are_safe(db, settings):
-    handlers = subscriptions(make_sender(settings), settings.public_url)
-    testing.deliver(db, handlers, event(name="Jana Nováková"))
-    testing.deliver(db, handlers, event(name='Eva "E," <x@y.test>\r\nBcc: spy@evil.test'))
+def test_czech_name_stays_readable_and_odd_names_are_safe(db, settings, before_expiry):
+    handle(db, settings, event(name="Jana Nováková"))
+    handle(db, settings, event(name='Eva "E," <x@y.test>\r\nBcc: spy@evil.test'))
     texts = [path.read_bytes().decode() for path in files(settings)]
     assert any("Jana Nováková" in t.split("\n\n")[0] for t in texts)
     for raw in texts:
@@ -71,27 +88,26 @@ def test_czech_name_stays_readable_and_odd_names_are_safe(db, settings):
         assert parsed["Bcc"] is None
 
 
-def test_redelivery_leaves_one_file(db, settings):
-    handlers = subscriptions(make_sender(settings), settings.public_url)
+def test_redelivery_leaves_one_file(db, settings, before_expiry):
     message = event()
-    assert testing.deliver(db, handlers, message) is True
-    assert testing.deliver(db, handlers, message) is False
+    assert handle(db, settings, message) is True
+    assert handle(db, settings, message) is False
     assert len(files(settings)) == 1
-    # Even if the transaction was lost after the file had been written.
+    # Even if the record of having handled it is lost.
     with db.engine.begin() as connection:
         connection.execute(text("DELETE FROM inbox"))
-    assert testing.deliver(db, handlers, message) is True
+    assert handle(db, settings, message) is True
     assert len(files(settings)) == 1
 
 
-def test_failure_to_write_is_not_recorded_as_handled(db, settings, tmp_path):
+def test_failure_to_write_is_tried_again(db, settings, tmp_path, before_expiry):
     (tmp_path / "blocked").write_text("a file where the directory should be")
     broken = Settings(**{**settings.model_dump(), "outbox_dir": str(tmp_path / "blocked")})
-    message = event()
-    with pytest.raises(OSError):
-        testing.deliver(db, subscriptions(make_sender(broken), broken.public_url), message)
-    handlers = subscriptions(make_sender(settings), settings.public_url)
-    assert testing.deliver(db, handlers, message) is True
+    testing.deliver(db, subscriptions(settings.public_url), event())
+    send(db, broken)
+    clock.advance(timedelta(seconds=1))
+    send(db, settings)
+    assert len(files(settings)) == 1
 
 
 def test_unknown_language_falls_back_to_czech():
@@ -101,6 +117,8 @@ def test_unknown_language_falls_back_to_czech():
 def test_unknown_sender_is_refused(settings):
     with pytest.raises(ValueError):
         make_sender(Settings(**{**settings.model_dump(), "email_sender": "smtp"}))
+    with pytest.raises(ValueError):
+        make_sms_sender(Settings(**{**settings.model_dump(), "sms_sender": "gateway"}))
 
 
 def test_service_starts_healthy_without_nats(settings, db):

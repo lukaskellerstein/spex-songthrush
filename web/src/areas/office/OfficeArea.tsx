@@ -22,6 +22,8 @@ import { CancellationsPage } from "../lessons/CancellationsPage";
 import { ReenrolmentPage } from "../lessons/ReenrolmentPage";
 import { TimetablePage } from "../lessons/TimetablePage";
 import { ToMovePage } from "../lessons/ToMovePage";
+import { BulkEmailPage } from "../messages/BulkEmailPage";
+import { SentLogPage } from "../messages/SentLogPage";
 import { TeachersPage } from "../teachers/TeachersPage";
 import { YearPage } from "../year/YearPage";
 
@@ -37,6 +39,8 @@ export function OfficeArea() {
     { to: "/office/waiting", label: "nav.waiting" },
     { to: "/office/groups", label: "nav.groups" },
     { to: "/office/families", label: "nav.families" },
+    { to: "/office/messages", label: "nav.messages" },
+    { to: "/office/sent", label: "nav.sent" },
     { to: "/office/invoices", label: "nav.invoices" },
     { to: "/office/bank", label: "nav.bank" },
     { to: "/office/unpaid", label: "nav.unpaid" },
@@ -64,6 +68,8 @@ export function OfficeArea() {
         <Route path="groups" element={<GroupsPage />} />
         <Route path="families" element={<FamiliesPage />} />
         <Route path="families/:familyId" element={<FamilyDetailPage />} />
+        <Route path="messages" element={<BulkEmailPage />} />
+        <Route path="sent" element={<SentLogPage />} />
         <Route path="invoices" element={<InvoicesPage />} />
         <Route path="invoices/:invoiceId" element={<OfficeInvoicePage />} />
         <Route path="bank" element={<BankPage />} />

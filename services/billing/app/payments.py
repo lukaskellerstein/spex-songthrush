@@ -129,6 +129,8 @@ def unpaid_job(session: Session) -> None:
                 "outstanding": amount_text(rules.outstanding(invoice.total, sum_)),
                 "due_date": invoice.due_on,
                 "variable_symbol": invoice.variable_symbol,
+                "account_name": invoice.account_name,
+                "account_number": invoice.account_number,
             },
         )
     families = {invoice.family_id for invoice, _ in unpaid if rules.late(invoice.due_on, today)}
