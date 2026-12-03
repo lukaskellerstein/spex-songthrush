@@ -64,6 +64,11 @@ class MoneyBackItem(BaseModel):
     students: list[str]
 
 
+class Owed(BaseModel):
+    total: float  # in CZK
+    invoices: list[invoices.InvoiceView]
+
+
 class Amount(BaseModel):
     amount: int
 
@@ -115,6 +120,17 @@ def set_aside(payment_id: int, db: Session = Depends(get_db)) -> None:
 @office.get("/unpaid")
 def unpaid(db: Session = Depends(get_db)) -> list[invoices.InvoiceView]:
     return [invoices.view(db, invoice) for invoice in payments.unpaid(db)]
+
+
+@office.get("/owed")
+def owed(db: Session = Depends(get_db)) -> Owed:
+    """Every invoice that still asks for money, late or not."""
+    query = select(Invoice).where(Invoice.state == "sent").order_by(Invoice.due_on, Invoice.id)
+    asking = [(i, invoicing.owed(db, i)) for i in db.scalars(query)]
+    return Owed(
+        total=sum(hellers for _, hellers in asking) / 100,
+        invoices=[invoices.view(db, i) for i, hellers in asking if hellers > 0],
+    )
 
 
 @office.get("/money-back")

@@ -52,8 +52,10 @@ def refuse_closed(db: Session, *days: date) -> None:
         raise HTTPException(409, "month_closed")
 
 
-def _minutes(db: Session, first: date, last: date) -> list[dict[str, Any]]:
-    """Each teacher's counted minutes between these days. Refuses an unmarked lesson."""
+def count(db: Session, first: date, last: date, until: float) -> tuple[list[dict[str, Any]], int]:
+    """Each teacher's counted minutes between these days, of the lessons that have ended
+    by `until`, and how many of those lessons are not marked."""
+    unmarked = 0
     totals: dict[str, dict[str, int]] = {}
 
     def add(teacher_id: str, kind: str, start: str, end: str) -> None:
@@ -66,12 +68,14 @@ def _minutes(db: Session, first: date, last: date) -> list[dict[str, Any]]:
         .where(Lesson.date >= first, Lesson.date <= last, Lesson.status != "cancelled_school")
     )
     for lesson, weekly in db.execute(query).all():
+        if planning.moment(lesson.date, lesson.end) > until:
+            continue
         marks = db.scalars(
             select(LessonStudent.mark).where(LessonStudent.lesson_id == lesson.id)
         ).all()
         if None in marks:
-            raise HTTPException(422, "unmarked")
-        if any(mark in COUNTED for mark in marks):  # a group lesson counts once
+            unmarked += 1
+        elif any(mark in COUNTED for mark in marks):  # a group lesson counts once
             kind = "individual_minutes" if weekly.group_id is None else "group_minutes"
             add(lesson.teacher_id, kind, lesson.start, lesson.end)
 
@@ -80,9 +84,13 @@ def _minutes(db: Session, first: date, last: date) -> list[dict[str, Any]]:
         Application.trial_date >= first, Application.trial_date <= last
     )
     for trial in db.scalars(trials):
+        if planning.moment(trial.trial_date, trial.trial_end) > until:
+            continue
         add(trial.trial_teacher_id, "individual_minutes", trial.trial_start, trial.trial_end)
     earlier = select(PastTrial).where(PastTrial.date >= first, PastTrial.date <= last)
     for past in db.scalars(earlier):
+        if planning.moment(past.date, past.end) > until:
+            continue
         add(past.teacher_id, "individual_minutes", past.start, past.end)
 
     found = []
@@ -90,7 +98,7 @@ def _minutes(db: Session, first: date, last: date) -> list[dict[str, Any]]:
         teacher = db.get(Staff, teacher_id)
         assert teacher is not None
         found.append({"teacher_id": teacher_id, "name": teacher.name, **row})
-    return found
+    return found, unmarked
 
 
 @router.get("")
@@ -109,7 +117,10 @@ def close(year: Year, month: Month, db: Session = Depends(get_db)) -> None:
         planning.lock_year(db, school_year)
     if is_closed(db, first):
         raise HTTPException(409, "already_closed")
-    teachers = _minutes(db, first, last)
+    # The month is over, so all its lessons have ended.
+    teachers, unmarked = count(db, first, last, until=clock.now())
+    if unmarked:
+        raise HTTPException(422, "unmarked")
     db.add(ClosedMonth(year=year, month=month))
     events.publish(
         db,

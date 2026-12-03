@@ -197,6 +197,19 @@ the director's password.
   A trial lesson counts even though nobody marks it, so plan a trial that cannot take
   place to another date **before** its day.
 
+## The school's numbers
+
+The **director** and the **office** see under "Čísla školy":
+
+- students of each instrument and group course in a term, and who waits for it now (the
+  waiting list has no term, so it is the same beside every term);
+- what became of each course's lessons in the term (took place, excused, not excused,
+  cancelled);
+- how full each room is in a week: planned lessons and trials against the opening hours;
+- each teacher's hours in a month, counted as for pay, from the lessons that have ended and
+  are marked;
+- every invoice that still asks for money, also one not yet due, and the total owed.
+
 ## Messages
 
 - The **office** writes one email under "Napsat rodičům": to the parents of one teacher's
