@@ -7,7 +7,10 @@ from st_common.errors import ApiError
 
 from .models import Building, Course, OpeningHours, Room
 
-INSTRUMENTS = ("piano", "violin", "cello", "guitar", "flute", "drums", "singing")
+NAMES = {"piano": ("Klavír", "Piano"), "violin": ("Housle", "Violin"), "cello": ("Violoncello", "Cello"),
+         "guitar": ("Kytara", "Guitar"), "flute": ("Flétna", "Flute"), "drums": ("Bicí", "Drums"),
+         "singing": ("Zpěv", "Singing")}
+INSTRUMENTS = tuple(NAMES)
 LENGTHS = (30, 45, 60)
 
 
@@ -53,3 +56,12 @@ def course(s, **kw) -> Course:
     s.add(c)
     s.flush()
     return c
+
+
+def ensure_instruments(s) -> dict[str, Course]:
+    """The school's individual lessons exist from the first start."""
+    have = {c.instrument: c for c in s.scalars(select(Course).where(Course.kind == "individual"))}
+    for key, (cs, en) in NAMES.items():
+        if key not in have:
+            have[key] = course(s, kind="individual", instrument=key, name_cs=cs, name_en=en)
+    return have

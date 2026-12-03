@@ -1,0 +1,129 @@
+apiVersion: v1
+kind: Service
+metadata: {name: identity}
+spec:
+  selector: {app: identity}
+  ports: [{port: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: identity}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: identity}}
+  template:
+    metadata: {labels: {app: identity, role: service}}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001}
+      containers:
+        - name: identity
+          image: songthrush/identity
+          envFrom: [{configMapRef: {name: songthrush}}]
+          env:
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: songthrush-db, key: password}}
+            - {name: DATABASE_URL, value: "postgresql+psycopg://songthrush:$(DB_PASSWORD)@identity-db/songthrush"}
+          ports: [{containerPort: 8000}]
+          readinessProbe: {httpGet: {path: /health, port: 8000}}
+          livenessProbe: {httpGet: {path: /health, port: 8000}, initialDelaySeconds: 60}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: school}
+spec:
+  selector: {app: school}
+  ports: [{port: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: school}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: school}}
+  template:
+    metadata: {labels: {app: school, role: service}}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001}
+      containers:
+        - name: school
+          image: songthrush/school
+          envFrom: [{configMapRef: {name: songthrush}}]
+          env:
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: songthrush-db, key: password}}
+            - {name: DATABASE_URL, value: "postgresql+psycopg://songthrush:$(DB_PASSWORD)@school-db/songthrush"}
+          ports: [{containerPort: 8000}]
+          readinessProbe: {httpGet: {path: /health, port: 8000}}
+          livenessProbe: {httpGet: {path: /health, port: 8000}, initialDelaySeconds: 60}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: billing}
+spec:
+  selector: {app: billing}
+  ports: [{port: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: billing}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: billing}}
+  template:
+    metadata: {labels: {app: billing, role: service}}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001}
+      containers:
+        - name: billing
+          image: songthrush/billing
+          envFrom: [{configMapRef: {name: songthrush}}]
+          env:
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: songthrush-db, key: password}}
+            - {name: DATABASE_URL, value: "postgresql+psycopg://songthrush:$(DB_PASSWORD)@billing-db/songthrush"}
+          ports: [{containerPort: 8000}]
+          readinessProbe: {httpGet: {path: /health, port: 8000}}
+          livenessProbe: {httpGet: {path: /health, port: 8000}, initialDelaySeconds: 60}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: messages}
+spec:
+  selector: {app: messages}
+  ports: [{port: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: messages}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: messages}}
+  template:
+    metadata: {labels: {app: messages, role: service}}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001}
+      containers:
+        - name: messages
+          image: songthrush/messages
+          envFrom: [{configMapRef: {name: songthrush}}]
+          env:
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: songthrush-db, key: password}}
+            - {name: DATABASE_URL, value: "postgresql+psycopg://songthrush:$(DB_PASSWORD)@messages-db/songthrush"}
+            - {name: OUTBOX_DIR, value: /outbox}
+          ports: [{containerPort: 8000}]
+          readinessProbe: {httpGet: {path: /health, port: 8000}}
+          livenessProbe: {httpGet: {path: /health, port: 8000}, initialDelaySeconds: 60}
+          volumeMounts: [{name: outbox, mountPath: /outbox}]
+      volumes: [{name: outbox, persistentVolumeClaim: {claimName: outbox}}]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: outbox}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 1Gi}}

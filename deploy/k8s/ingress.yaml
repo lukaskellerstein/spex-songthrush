@@ -1,0 +1,12 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: {name: songthrush}
+spec:
+  tls: [{hosts: [songthrush.example.com], secretName: songthrush-tls}]   # change
+  rules:
+    - host: songthrush.example.com                                        # change
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: {service: {name: gateway, port: {number: 8080}}}

@@ -1,6 +1,6 @@
 from st_common.app import create_app, database_from_env
 
-from . import api_family, api_office, api_teacher, handlers, joining, lessons, models, people
+from . import api_family, api_office, api_teacher, handlers, joining, lessons, models, people, setup
 
 JOBS = (joining.lapse_unconfirmed, lessons.run_refunds, people.erase_departed)
 
@@ -11,4 +11,7 @@ def create(db):
 
 
 def app():
-    return create(database_from_env(models.Base))
+    db = database_from_env(models.Base)
+    with db.session() as s:
+        setup.ensure_instruments(s)
+    return create(db)

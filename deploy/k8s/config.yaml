@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: songthrush}
+data:
+  TZ: Europe/Prague
+  NATS_URL: nats://nats:4222
+  PUBLIC_URL: https://songthrush.example.com   # change
+  BANK_ACCOUNT: 000000-0000000000/0000          # change
+  COOKIE_SECURE: "1"

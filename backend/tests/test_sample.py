@@ -7,7 +7,7 @@ from st_common import clock
 from st_common.db import Database
 from st_common.sample_ids import TEACHERS, teacher_email, teacher_id
 from st_identity import models as identity_models, sample as identity_sample
-from st_school import models, sample
+from st_school import models, sample, setup
 
 
 def count(s, model, *where):
@@ -68,3 +68,13 @@ def test_loading_survives_teachers_already_told_by_events_and_a_rerun(pg_url):
         sample.load(s, today=date(2026, 12, 3))
     with school.session() as s:
         assert count(s, models.Teacher) == 22
+
+
+def test_an_empty_school_already_offers_the_seven_instruments_once(pg_url):
+    school = Database.fresh(pg_url("school"), models.Base)
+    for _ in range(2):  # every start
+        with school.session() as s:
+            setup.ensure_instruments(s)
+    with school.session() as s:
+        sample.load(s, today=date(2026, 12, 3))
+        assert count(s, models.Course, models.Course.kind == "individual") == 7

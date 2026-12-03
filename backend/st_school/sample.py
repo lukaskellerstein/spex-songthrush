@@ -16,9 +16,6 @@ D = date
 BREAKS = [(D(2026, 10, 29), D(2026, 10, 30), "Podzimní prázdniny"), (D(2026, 12, 23), D(2027, 1, 3), "Vánoční prázdniny"),
           (D(2027, 1, 29), D(2027, 1, 29), "Pololetní prázdniny"), (D(2027, 3, 8), D(2027, 3, 12), "Jarní prázdniny"),
           (D(2027, 3, 25), D(2027, 3, 25), "Velikonoční prázdniny")]
-INSTRUMENTS = [("piano", "Klavír", "Piano"), ("violin", "Housle", "Violin"), ("cello", "Violoncello", "Cello"),
-               ("guitar", "Kytara", "Guitar"), ("flute", "Flétna", "Flute"), ("drums", "Bicí", "Drums"),
-               ("singing", "Zpěv", "Singing")]
 SURNAMES = ("Novák Svoboda Novotný Dvořák Černý Procházka Kučera Veselý Horák Němec Pokorný Marek Pospíšil Hájek "
             "Jelínek Král Růžička Beneš Fiala Sedláček Doležal Zeman Kolář Navrátil Čermák Urban Vaněk Blažek Kříž "
             "Kovář Bartoš Vlček Polák Musil Kopecký Šimek Konečný Smith Brown Taylor").split()
@@ -54,8 +51,7 @@ def load(s, today: date | None = None) -> None:
             calendar.add_day_off(s, YEAR, a, b, name)
         term = calendar.get_term(s, TERMS[0])
 
-        courses = {key: setup.course(s, kind="individual", instrument=key, name_cs=cs, name_en=en)
-                   for key, cs, en in INSTRUMENTS}
+        courses = setup.ensure_instruments(s)
         groups = [setup.course(s, kind="group", name_cs=f"Hudební nauka {n}", name_en=f"Music theory {n}",
                                duration=45, capacity=8, age_min=5 + n, age_max=10 + n * 2, price_code="theory")
                   for n in (1, 2, 3, 4)]
@@ -117,7 +113,7 @@ def load(s, today: date | None = None) -> None:
             for k in range(2 if n % 3 == 0 else 1):
                 born = D(rnd.randint(2011, 2018), rnd.randint(1, 12), rnd.randint(1, 28))
                 child = f"{FIRST[(n * 2 + k) % len(FIRST)]} {family.name.split()[0]}"
-                key = INSTRUMENTS[(n + k) % len(INSTRUMENTS)][0]
+                key = setup.INSTRUMENTS[(n + k) % len(setup.INSTRUMENTS)]
                 duration = rnd.choice((30, 45, 45, 60))
                 application = apply(family, child, born, courses[key], duration)
                 teacher = rnd.choice(by_instrument[key])
