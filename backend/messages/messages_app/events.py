@@ -50,7 +50,7 @@ def _to_family(db: Session, d: dict, event_id: str, kind: str, choice: str) -> N
     if sending.wants(contact, choice):
         sending.email(db, event_id, contact.family_id, contact.email, kind, subject, body)
     # A lesson cancelled on the same day: also a text message.
-    if kind == "cancelled" and d["same_day"] and contact.phone and sending.wants(contact, "lesson_sms"):
+    if kind in ("cancelled", "restored") and d["same_day"] and contact.phone and sending.wants(contact, "lesson_sms"):
         sending.sms(db, event_id, contact.family_id, contact.phone, kind, text)
 
 
@@ -75,6 +75,7 @@ HANDLERS = {
     "school.continuation.opened": _family_message("continuation", "place_offers"),
     "school.lesson.cancelled": _family_message("cancelled", "lesson_email"),
     "school.lesson.moved": _family_message("moved", "lesson_email"),
+    "school.lesson.restored": _family_message("restored", "lesson_email"),
     "school.makeup.booked": _family_message("makeup", "makeup_email"),
     "billing.invoice.issued": _family_message("invoice", "invoice"),
     "billing.reminder.due": _family_message("reminder", "reminder"),

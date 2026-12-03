@@ -6,7 +6,9 @@ from collections.abc import Callable
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
 from . import clock, events
 from .config import auth_secret, env
@@ -61,6 +63,11 @@ def create_app(service: str, base, routers, handlers=None, daily_job=None) -> Fa
         with session() as db:
             db.execute(text("SELECT 1"))
         return {"status": "ok"}
+
+    @app.exception_handler(IntegrityError)
+    def duplicate(request, error: IntegrityError) -> JSONResponse:
+        log.warning("refused by the database: %s", error.orig)
+        return JSONResponse({"detail": {"code": "duplicate", "params": {}}}, status_code=409)
 
     for router in routers:
         app.include_router(router)

@@ -82,8 +82,9 @@ def portal(user: User = Parent, db: Session = DB) -> dict:
                    "makeup_blocked": family.makeup_blocked},
         "children": [{"id": c.id, "name": c.name, "birth_date": c.birth_date.isoformat(),
                       "photo_consent": c.photo_consent} for c in family.children],
-        "enrolments": [{"id": e.id, "child_id": e.child_id, "term": term_view(e.term),
-                        **slot_view(e.slot), "from": e.start_date.isoformat()} for e in current],
+        "enrolments": [slot_view(e.slot) | {
+            "id": e.id, "slot_id": e.slot_id, "child_id": e.child_id, "term": term_view(e.term),
+            "from": e.start_date.isoformat()} for e in current],
         "lessons": [lesson_view(x, set(ids)) for x in mine],
         "applications": [{"id": a.id, "child": f"{a.first_name} {a.last_name}", "status": a.status,
                           "course": publish.course_of(a)} for a in applications],

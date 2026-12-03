@@ -337,8 +337,9 @@ def family_detail(family_id: str, db: Session = DB) -> dict:
     ids = [c.id for c in family.children]
     enrolments = db.scalars(select(Enrolment).where(Enrolment.child_id.in_(ids))).all()
     return _family_row(family) | {"enrolments": [
-        {"id": e.id, "child": e.child.name, "term": term_view(e.term), **slot_view(e.slot),
-         "from": e.start_date.isoformat(), "to": e.end_date.isoformat() if e.end_date else None}
+        slot_view(e.slot) | {
+            "id": e.id, "slot_id": e.slot_id, "child": e.child.name, "term": term_view(e.term),
+            "from": e.start_date.isoformat(), "to": e.end_date.isoformat() if e.end_date else None}
         for e in sorted(enrolments, key=lambda e: (e.term.start_date, e.child.name), reverse=True)]}
 
 
@@ -625,6 +626,18 @@ def program(concert_id: str, body: list[ProgramItem], db: Session = DB) -> dict:
 @router.post("/concerts/{concert_id}/book")
 def book(concert_id: str, db: Session = DB) -> dict:
     return {"cancelled": concerts.book(db, timetable.get(db, Concert, concert_id))}
+
+
+@router.post("/concerts/{concert_id}/unbook")
+def unbook(concert_id: str, db: Session = DB) -> dict:
+    """Frees the hall and the teachers. Lessons already cancelled stay cancelled: the office
+    restores those that should take place."""
+    timetable.lock(db)
+    item = timetable.get(db, Concert, concert_id)
+    if item.date < clock.today():
+        raise AppError("in_the_past")
+    item.booked = False
+    return {}
 
 
 @router.delete("/concerts/{concert_id}")

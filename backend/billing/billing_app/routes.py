@@ -9,7 +9,7 @@ from st_common.db import get_db
 from st_common.errors import AppError, not_found
 
 from . import cards, invoicing, money, pay, payments
-from .models import (CardSession, Child, Enrolment, Family, Instrument, Invoice, MonthClose, Payment, Price,
+from .models import (CardSession, Child, Enrolment, Family, Instrument, Invoice, InvoiceLine, MonthClose, Payment, Price,
                      Rate, RefundPaid, Rental, Teacher, Term)
 
 router = APIRouter()
@@ -40,8 +40,14 @@ def invoice_view(db: Session, x: Invoice, lines: bool = False) -> dict:
     return data
 
 
+def deposit_paid(db: Session, r: Rental) -> bool:
+    return db.scalar(select(InvoiceLine.id).join(Invoice, InvoiceLine.invoice_id == Invoice.id).where(
+        InvoiceLine.rental_id == r.id, InvoiceLine.kind == "deposit", Invoice.status == "paid").limit(1)
+    ) is not None
+
+
 def rental_view(db: Session, r: Rental) -> dict:
-    return {"id": r.id, "instrument_id": r.instrument_id, "number": r.instrument.number,
+    return {"deposit_paid": deposit_paid(db, r),"id": r.id, "instrument_id": r.instrument_id, "number": r.instrument.number,
             "kind": r.instrument.kind, "size": r.instrument.size, "family_id": r.family_id,
             "child_id": r.child_id, "child": r.child_name, "rented_on": r.rented_on.isoformat(),
             "returned_on": r.returned_on and r.returned_on.isoformat(),
@@ -345,7 +351,7 @@ def give_back(rental_id: str, body: Return, user: User = Office, db: Session = D
         raise AppError("already_returned")
     rental.returned_on, rental.return_condition, rental.return_note = clock.today(), body.condition, body.note
     rental.instrument.status = "repair" if body.needs_repair else "available"
-    rental.instrument.condition = body.note
+    rental.instrument.condition = body.note or rental.instrument.condition
     return {}
 
 
@@ -355,11 +361,7 @@ def deposit_returned(rental_id: str, user: User = Office, db: Session = DB) -> d
     rental = get(db, Rental, rental_id)
     if not rental.returned_on or rental.return_condition != "good":
         raise AppError("deposit_needs_good_return")
-    paid = any(line.rental_id == rental.id and line.kind == "deposit"
-               for x in db.scalars(select(Invoice).where(
-                   Invoice.family_id == rental.family_id, Invoice.status == "paid"))
-               for line in x.lines)
-    if not paid:
+    if not deposit_paid(db, rental):
         raise AppError("deposit_not_paid")
     rental.deposit_returned_on = rental.deposit_returned_on or clock.today()
     return {}

@@ -102,6 +102,16 @@ def render(kind: str, lang: str, d: dict, base_url: str) -> tuple[str, str, str]
         sms = (f"Songthrush: dnes {d['start']} je zrušená lekce ({d['child_name']}, {what})."
                if cs else
                f"Songthrush: today's {d['start']} lesson is cancelled ({d['child_name']}, {what}).")
+    elif kind == "restored":
+        subject = f"{'Lekce se přece koná' if cs else 'The lesson takes place after all'}: {d['child_name']}, {when}"
+        body = (f"Zrušení bylo omylem. Lekce se koná:\n{d['child_name']}, {what}\n{when} v {d['start']}, "
+                f"{d['teacher_name']}\nMísto: {where}"
+                if cs else
+                f"The cancellation was a mistake. The lesson takes place:\n{d['child_name']}, {what}\n"
+                f"{when} at {d['start']}, {d['teacher_name']}\nWhere: {where}")
+        sms = (f"Songthrush: dnešní lekce v {d['start']} se přece koná ({d['child_name']}, {what})."
+               if cs else
+               f"Songthrush: today's {d['start']} lesson takes place after all ({d['child_name']}, {what}).")
     elif kind == "moved":
         subject = f"{'Náhradní termín skupinové lekce' if cs else 'New date for a group lesson'}: {d['child_name']}"
         body = (f"Zrušená lekce z {day(d['old_date'], lang)} ({what}) bude {when} v {d['start']}.\nMísto: {where}"

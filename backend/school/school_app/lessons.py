@@ -44,6 +44,10 @@ def restore(db: Session, item: Lesson) -> None:
         item.room.building_id, frozenset(a.child_id for a in item.attendances))], {("lesson", item.id)})
     item.cancelled_by, item.cancel_reason = None, ""
     publish.lesson(db, item)
+    if starts(item) > clock.now():  # the parents were told it is off; tell them it is on
+        for a in item.attendances:
+            publish.notify(db, "school.lesson.restored", a.child, item, date=item.date.isoformat(),
+                           same_day=item.date == clock.today())
 
 
 def mark(db: Session, item: Lesson, cancelled: bool, marks: dict[str, tuple[str | None, str]]) -> None:
