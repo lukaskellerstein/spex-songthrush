@@ -216,9 +216,9 @@ school rules, including their boundaries.
 - [X] T087 [US5] Implement `/my/makeup-rights`, booking (same teacher and length, same term, ≥ 24 h ahead, not blocked) and cancel in `services/school/app/api/makeup_bookings.py`, publishing `makeup_booked`
 - [X] T088 [US5] Implement the end-of-term job in `services/school/app/jobs/makeup_expiry.py`: after the last day and once the lessons are marked, publish `makeup_expired` once per enrolment with lesson ids
 - [X] T089 [US5] Consume `family_block_changed` in `services/school/app/events/blocks.py`
-- [ ] T090 [P] [US5] Build teacher offer screens in `web/src/features/teacher/makeup/`
-- [ ] T091 [P] [US5] Build parent make-up booking with refusal reasons in `web/src/features/parent/makeup/`
-- [ ] T092 [P] [US5] Playwright journey in `e2e/tests/us5-makeup.spec.ts`
+- [X] T090 [P] [US5] Build teacher offer screens in `web/src/features/teacher/makeup/`
+- [X] T091 [P] [US5] Build parent make-up booking with refusal reasons in `web/src/features/parent/makeup/`
+- [X] T092 [P] [US5] Playwright journey in `e2e/tests/us5-makeup.spec.ts`
 
 **Checkpoint**: run `./songthrush test`, check the independent test, commit.
 

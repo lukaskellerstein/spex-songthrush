@@ -3,6 +3,8 @@ import { Accounts } from "../features/auth/Accounts";
 import { Applications } from "../features/office/applications/Applications";
 import { Unmarked } from "../features/office/unmarked/Unmarked";
 import { MyApplications } from "../features/parent/applications/MyApplications";
+import { Makeup } from "../features/parent/makeup/Makeup";
+import { Offers } from "../features/teacher/makeup/Offers";
 import { Prices } from "../features/director/prices/Prices";
 import { Buildings, Courses, Families, Teachers, Years } from "../features/office/setup/Setup";
 import { Timetable } from "../features/office/timetable/Timetable";
@@ -19,6 +21,8 @@ export const pages: Page[] = [
   { path: "/lessons", label: "nav.lessons", roles: ["teacher"], element: () => <TeacherLessons /> },
   { path: "/my-lessons", label: "nav.lessons", roles: ["parent"], element: () => <ParentLessons /> },
   { path: "/unmarked", label: "nav.unmarked", roles: OFFICE, element: () => <Unmarked /> },
+  { path: "/makeup-offers", label: "nav.makeupOffers", roles: ["teacher", "office", "director"], element: (me) => <Offers me={me} /> },
+  { path: "/makeup", label: "nav.makeup", roles: ["parent"], element: () => <Makeup /> },
   { path: "/timetable", label: "nav.timetable", roles: OFFICE, element: () => <Timetable /> },
   { path: "/families", label: "nav.families", roles: OFFICE, element: () => <Families /> },
   { path: "/setup/buildings", label: "nav.buildings", roles: OFFICE, element: () => <Buildings /> },

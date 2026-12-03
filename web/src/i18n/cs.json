@@ -30,7 +30,9 @@
   "timetable": "Rozvrh",
   "applications": "Přihlášky",
   "myApplications": "Moje přihlášky",
-  "unmarked": "Neoznačené hodiny"
+  "unmarked": "Neoznačené hodiny",
+  "makeupOffers": "Náhradní termíny",
+  "makeup": "Náhradní hodiny"
  },
  "signIn": {
   "parents": "Rodiče",
@@ -187,7 +189,13 @@
   "lesson_not_started": "Hodina ještě nezačala.",
   "excuse_fixes_mark": "Omluva rodiče určuje, zda je absence omluvená.",
   "lesson_started": "Hodina už začala.",
-  "already_excused": "Už je omluveno."
+  "already_excused": "Už je omluveno.",
+  "family_blocked": "Náhradní hodiny nelze rezervovat, dokud není zaplacena dlužná faktura.",
+  "no_right": "Za tuto hodinu náhrada nenáleží.",
+  "already_used": "Náhrada už je vyčerpaná.",
+  "excused_limit": "V tomto pololetí už byla náhrada za omluvenou hodinu využita.",
+  "offer_not_available": "Termín už není volný.",
+  "booking_not_open": "Rezervaci už nelze zrušit."
  },
  "timetable": {
   "previousWeek": "Předchozí týden",
@@ -274,5 +282,21 @@
   "excuse": "Omluvit: {{name}}",
   "confirm": "Omluvit dítě {{name}} z této hodiny?",
   "confirmLate": "Do hodiny zbývá méně než 24 hodin, bude to neomluvená absence. Pokračovat?"
+ },
+ "makeup": {
+  "withdraw": "Stáhnout",
+  "newOffer": "Nabídnout termín",
+  "canBook": "Co lze nahradit",
+  "none": "Teď není co nahrazovat.",
+  "missed": "Zameškáno {{day}} ({{why}}).",
+  "noTimes": "Učitel zatím nenabídl volný termín.",
+  "book": "Rezervovat",
+  "booked": "Rezervované náhrady",
+  "confirmCancel": "Zrušit rezervaci? Méně než 24 hodin předem právo propadá."
+ },
+ "offerStates": {
+  "free": "volný",
+  "booked": "rezervovaný",
+  "withdrawn": "stažený"
  }
 }

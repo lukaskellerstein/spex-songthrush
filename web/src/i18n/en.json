@@ -30,7 +30,9 @@
   "timetable": "Timetable",
   "applications": "Applications",
   "myApplications": "My applications",
-  "unmarked": "Unmarked lessons"
+  "unmarked": "Unmarked lessons",
+  "makeupOffers": "Make-up times",
+  "makeup": "Make-up lessons"
  },
  "signIn": {
   "parents": "Parents",
@@ -187,7 +189,13 @@
   "lesson_not_started": "The lesson has not started yet.",
   "excuse_fixes_mark": "The parent's excuse decides whether it is excused.",
   "lesson_started": "The lesson has already started.",
-  "already_excused": "Already excused."
+  "already_excused": "Already excused.",
+  "family_blocked": "Make-up lessons cannot be booked until the overdue invoice is paid.",
+  "no_right": "This lesson gives no make-up.",
+  "already_used": "The make-up has already been used.",
+  "excused_limit": "This term's make-up for an excused lesson is already used.",
+  "offer_not_available": "That time is no longer free.",
+  "booking_not_open": "The booking can no longer be cancelled."
  },
  "timetable": {
   "previousWeek": "Previous week",
@@ -274,5 +282,21 @@
   "excuse": "Excuse {{name}}",
   "confirm": "Excuse {{name}} from this lesson?",
   "confirmLate": "Less than 24 hours remain, so {{name}} will count as not excused. Continue?"
+ },
+ "makeup": {
+  "withdraw": "Withdraw",
+  "newOffer": "Offer a time",
+  "canBook": "What can be made up",
+  "none": "Nothing to make up at the moment.",
+  "missed": "Missed on {{day}} ({{why}}).",
+  "noTimes": "The teacher has offered no free time yet.",
+  "book": "Book",
+  "booked": "Booked make-up lessons",
+  "confirmCancel": "Cancel the booking? Less than 24 hours ahead the right is used up."
+ },
+ "offerStates": {
+  "free": "free",
+  "booked": "booked",
+  "withdrawn": "withdrawn"
  }
 }
