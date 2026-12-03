@@ -148,6 +148,24 @@ the director's password.
 - **Parents** see their invoices under "Faktury" ("Invoices") and download them as PDF.
   Invoices show no VAT.
 
+## Payments
+
+- Once a week the **office** downloads the bank statement and loads it under "Platby" (a
+  UTF-8 file with the columns `date;amount;currency;variable_symbol;account_name;message`).
+  The right variable symbol and the full amount mark the invoice paid. Loading a file
+  again counts nothing twice.
+- Every other payment is on a list. Assign it to one or more invoices, or set it aside
+  (this cannot be undone). An invoice is paid once the assigned money reaches its total.
+  An invoice with money on it cannot be cancelled.
+- **Parents** can pay by card. **This is a test page only: it takes no money, and a parent
+  who chooses success gets the invoice marked paid.** Do not use the system for real
+  families before a real card provider replaces it (`backend/songthrush/billing/cards.py`).
+- 7 days after the due date the family gets one reminder. After 30 days the invoice is on
+  the unpaid list, and the family cannot book make-up lessons until it pays.
+- Money back for a family that gets no next invoice is listed under "Platby". Send it from
+  the bank, then press "Odesláno z banky". A family is listed once it has a leaving date
+  that has come, or once the next term's invoices are out without a course for it.
+
 ## Messages
 
 - The **office** writes one email under "Napsat rodičům": to the parents of one teacher's

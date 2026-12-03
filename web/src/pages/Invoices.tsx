@@ -11,7 +11,8 @@ export interface Invoice {
   number: string
   family: string
   kind: 'term' | 'further'
-  state: 'sent' | 'cancelled'
+  state: 'sent' | 'paid' | 'cancelled'
+  owed: number
   issued_on: string
   due_on: string
   total: number
@@ -93,6 +94,8 @@ export function Invoices() {
               <Table.Td>
                 {invoice.state === 'cancelled' ? (
                   t('invoices.cancelled')
+                ) : invoice.state === 'paid' ? (
+                  t('invoices.paid')
                 ) : (
                   <Button variant="subtle" color="red" onClick={() => cancel(invoice)}>
                     {t('invoices.cancel')}

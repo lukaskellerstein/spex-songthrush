@@ -42,10 +42,12 @@ class InvoiceView(BaseModel):
     year: int
     term: int
     kind: str  # term, further
-    state: str  # sent, cancelled
+    state: str  # sent, paid, cancelled
     issued_on: date
     due_on: date
     total: int
+    paid_on: date | None
+    owed: float  # what is still to pay, in CZK
     lines: list[LineView]
 
 
@@ -84,11 +86,13 @@ def _lines(db: Session, invoice: Invoice) -> list[LineView]:
     ]
 
 
-def _view(db: Session, invoice: Invoice) -> InvoiceView:
+def view(db: Session, invoice: Invoice) -> InvoiceView:
     keys = ("id", "number", "family", "year", "term", "kind", "state", "issued_on", "due_on")
     return InvoiceView(
         **{key: getattr(invoice, key) for key in keys},
         total=invoice.total,
+        paid_on=invoice.paid_on,
+        owed=invoicing.owed(db, invoice) / 100,
         variable_symbol=invoice.number.replace("-", ""),
         lines=_lines(db, invoice),
     )
@@ -142,7 +146,7 @@ def _day(day: date, language: str) -> str:
 
 def _pdf(db: Session, invoice: Invoice, language: str) -> Response:
     t = TEXTS[language]
-    view = _view(db, invoice)
+    shown = view(db, invoice)
     school = invoice.school
     rows = [(t["cancelled"], "")] if invoice.state == "cancelled" else []
     rows += [
@@ -155,10 +159,10 @@ def _pdf(db: Session, invoice: Invoice, language: str) -> Response:
         (f"{t['issued']}: {_day(invoice.issued_on, language)}", ""),
         (f"{t['due']}: {_day(invoice.due_on, language)}", ""),
         (f"{t['bank']}: {school['bank_account']}", ""),
-        (f"{t['symbol']}: {view.variable_symbol}", ""),
+        (f"{t['symbol']}: {shown.variable_symbol}", ""),
         ("", ""),
     ]
-    for line in view.lines:
+    for line in shown.lines:
         text = f"{t[line.kind]}: {line.student}, {line.course}"
         if line.date:
             text += f", {_day(line.date, language)}"
@@ -175,7 +179,7 @@ def _pdf(db: Session, invoice: Invoice, language: str) -> Response:
 
 def _all(db: Session, *conditions) -> list[InvoiceView]:
     query = select(Invoice).where(*conditions).order_by(Invoice.id.desc())
-    return [_view(db, invoice) for invoice in db.scalars(query)]
+    return [view(db, invoice) for invoice in db.scalars(query)]
 
 
 @office.get("/invoices")
@@ -202,11 +206,13 @@ def cancel(invoice_id: int, db: Session = Depends(get_db)) -> InvoiceView:
     db.refresh(invoice)
     if invoice.state == "cancelled":
         raise HTTPException(409, "already_cancelled")
+    if invoice.state == "paid" or invoicing.allocated(db, invoice):
+        raise HTTPException(409, "already_paid")
     invoice.state = "cancelled"
     db.flush()
     invoicing.reconcile(db, invoice.family_id)
     db.commit()
-    return _view(db, invoice)
+    return view(db, invoice)
 
 
 @office.get("/numbering/{year}")

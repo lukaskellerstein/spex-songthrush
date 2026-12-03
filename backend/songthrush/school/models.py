@@ -296,3 +296,12 @@ class BillingTold(Base):
         ForeignKey("families.id"), primary_key=True, autoincrement=False
     )
     facts: Mapped[dict[str, Any]] = mapped_column(JSON)
+
+
+class Debt(Base):
+    """The oldest due date of a family's unpaid invoices, as billing last told it."""
+
+    __tablename__ = "debts"
+
+    family_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    oldest_due: Mapped[date] = mapped_column(Date)

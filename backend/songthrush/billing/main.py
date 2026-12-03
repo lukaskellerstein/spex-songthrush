@@ -1,16 +1,21 @@
 from fastapi import FastAPI
 
-from songthrush.billing import invoices, invoicing
+from songthrush.billing import invoices, invoicing, payments, payments_api
 from songthrush.billing.api import router
+from songthrush.billing.cards import FakeCardProvider
 from songthrush.common.app import create_app
 from songthrush.common.config import Settings
 from songthrush.common.fields import BILLING_FACTS
 
 
 def build(settings: Settings) -> FastAPI:
-    return create_app(
+    cards = FakeCardProvider()  # a real card provider replaces it here
+    app = create_app(
         "billing",
         settings,
-        routers=[router, invoices.router],
+        routers=[router, invoices.router, payments_api.router, cards.router],
         subscriptions={BILLING_FACTS: invoicing.on_facts},
+        jobs=[payments.remind, payments.tell_debts],
     )
+    app.state.cards = cards
+    return app

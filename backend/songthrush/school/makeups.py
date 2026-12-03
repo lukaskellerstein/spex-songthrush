@@ -9,7 +9,8 @@ once a make-up lesson for it stands (one that the teacher or school did not canc
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date as Day
-from typing import Literal
+from datetime import timedelta
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -22,6 +23,7 @@ from songthrush.common.fields import MESSAGE_REQUESTED, Clock
 from songthrush.school import planning
 from songthrush.school.models import (
     Building,
+    Debt,
     Family,
     FreeTime,
     Instrument,
@@ -39,6 +41,7 @@ from songthrush.school.timetable import where
 
 BOOKING_SECONDS = 24 * 3600  # a make-up is booked at least this long before it begins
 CANCELLED = "cancelled_teacher"
+BLOCK_AFTER = timedelta(days=30)  # after the due date of an unpaid invoice
 
 router = APIRouter(prefix="/api/school")
 office = APIRouter(dependencies=[Depends(auth.require("office"))])
@@ -417,6 +420,16 @@ def my_rights(
     return children
 
 
+def on_debt(db: Session, event_id: str, data: dict[str, Any]) -> None:
+    """Billing's news of what a family has not paid."""
+    row = db.get(Debt, data["family_id"])
+    if data["oldest_due"] is None:
+        if row:
+            db.delete(row)
+        return
+    db.merge(Debt(family_id=data["family_id"], oldest_due=Day.fromisoformat(data["oldest_due"])))
+
+
 @mine.post("/makeups", status_code=201)
 def book(
     body: Booking,
@@ -427,6 +440,9 @@ def book(
     lesson = db.get(Lesson, body.lesson_id)
     if student is None or lesson is None:
         raise HTTPException(404, "not_found")
+    debt = db.get(Debt, student.family_id)
+    if debt and planning.today() >= debt.oldest_due + BLOCK_AFTER:
+        raise HTTPException(409, "unpaid_invoice")
     weekly = db.get(WeeklyLesson, lesson.weekly_id)
     assert weekly is not None
     year = planning.lock_year(db, weekly.year)

@@ -22,6 +22,7 @@ import { MyMessages } from './pages/MyMessages'
 import { MyOffers } from './pages/MyOffers'
 import { MyTimetable } from './pages/MyTimetable'
 import { NextTerm } from './pages/NextTerm'
+import { Payments } from './pages/Payments'
 import { Prices } from './pages/Prices'
 import { SchoolYears } from './pages/SchoolYears'
 import { Teachers } from './pages/Teachers'
@@ -59,6 +60,7 @@ export const SCREENS: Screen[] = [
   { path: '/applications', label: 'nav.applications', roles: ['office'], render: () => <Applications /> },
   { path: '/next-term', label: 'nav.confirmation', roles: ['office'], render: () => <NextTerm /> },
   { path: '/invoices', label: 'nav.invoices', roles: ['office'], render: () => <Invoices /> },
+  { path: '/payments', label: 'nav.payments', roles: ['office'], render: () => <Payments /> },
   { path: '/families', label: 'nav.families', roles: ['office'], render: () => <Families /> },
   { path: '/write', label: 'nav.write', roles: ['office'], render: () => <WriteParents /> },
   { path: '/teachers', label: 'nav.teachers', roles: ['office'], render: () => <Teachers /> },

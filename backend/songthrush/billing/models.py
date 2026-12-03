@@ -1,7 +1,8 @@
 from datetime import date
+from datetime import date as Day
 from typing import Any
 
-from sqlalchemy import JSON, Date, ForeignKey, Integer, String
+from sqlalchemy import JSON, BigInteger, Date, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from songthrush.common.db import Base
@@ -27,8 +28,10 @@ class Payer(Base):
     account_id: Mapped[str] = mapped_column(String(36))
     name: Mapped[str] = mapped_column(String(200))
     language: Mapped[str] = mapped_column(String(2))
-    # {"courses": [...], "money_back": [...]}; see school/billing_feed.py
+    # {"courses", "money_back", "sent", "gone"}; see school/billing_feed.py
     facts: Mapped[dict[str, Any]] = mapped_column(JSON)
+    # The oldest due date of an unpaid invoice, as school was last told.
+    debt_told: Mapped[date | None] = mapped_column(Date)
 
 
 class Invoice(Base):
@@ -44,11 +47,13 @@ class Invoice(Base):
     year: Mapped[int] = mapped_column(Integer)  # the school year
     term: Mapped[int] = mapped_column(Integer)
     kind: Mapped[str] = mapped_column(String(10))  # term, further
-    state: Mapped[str] = mapped_column(String(10))  # sent, cancelled
+    state: Mapped[str] = mapped_column(String(10))  # sent, paid, cancelled
     issued_on: Mapped[date] = mapped_column(Date)
     due_on: Mapped[date] = mapped_column(Date)
     total: Mapped[int] = mapped_column(Integer)  # whole CZK
     school: Mapped[dict[str, str]] = mapped_column(JSON)  # the school's details then
+    paid_on: Mapped[date | None] = mapped_column(Date)
+    reminded_on: Mapped[date | None] = mapped_column(Date)
 
 
 class InvoiceLine(Base):
@@ -70,3 +75,51 @@ class SchoolDetails(Base):
     address: Mapped[str] = mapped_column(String(200))
     company_number: Mapped[str] = mapped_column(String(200))
     bank_account: Mapped[str] = mapped_column(String(200))
+
+
+class Payment(Base):
+    """A row of a bank file, or a successful card payment."""
+
+    __tablename__ = "payments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source: Mapped[str] = mapped_column(String(8))  # bank, card
+    fingerprint: Mapped[str] = mapped_column(String(80), unique=True)
+    date: Mapped[Day] = mapped_column(Date)
+    hellers: Mapped[int] = mapped_column(BigInteger)  # negative: money that went out
+    currency: Mapped[str] = mapped_column(String(3))
+    variable_symbol: Mapped[str] = mapped_column(String(20))
+    account_name: Mapped[str] = mapped_column(String(200))
+    message: Mapped[str] = mapped_column(String(500))
+    state: Mapped[str] = mapped_column(String(10))  # open, matched, assigned, set_aside
+
+
+class PaymentAllocation(Base):
+    __tablename__ = "payment_allocations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    payment_id: Mapped[int] = mapped_column(ForeignKey("payments.id"))
+    invoice_id: Mapped[int] = mapped_column(ForeignKey("invoices.id"))
+    hellers: Mapped[int] = mapped_column(BigInteger)
+
+
+class CardCheckout(Base):
+    __tablename__ = "card_checkouts"
+
+    reference: Mapped[str] = mapped_column(String(36), primary_key=True)
+    invoice_id: Mapped[int] = mapped_column(ForeignKey("invoices.id"))
+    account_id: Mapped[str] = mapped_column(String(36))
+    hellers: Mapped[int] = mapped_column(BigInteger)
+    result: Mapped[str | None] = mapped_column(String(8))  # paid, failed
+
+
+class MoneyBackPaid(Base):
+    """Money back for one lesson that the office paid by bank."""
+
+    __tablename__ = "money_back_paid"
+
+    family_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    lesson_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    student_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    amount: Mapped[int] = mapped_column(Integer)  # whole CZK
+    paid_on: Mapped[Day] = mapped_column(Date)

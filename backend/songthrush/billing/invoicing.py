@@ -10,13 +10,21 @@ from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from songthrush.billing import numbering
-from songthrush.billing.models import Invoice, InvoiceLine, Payer, Price, SchoolDetails
+from songthrush.billing.models import (
+    Invoice,
+    InvoiceLine,
+    MoneyBackPaid,
+    Payer,
+    PaymentAllocation,
+    Price,
+    SchoolDetails,
+)
 from songthrush.common import clock, events
-from songthrush.common.fields import MESSAGE_REQUESTED
+from songthrush.common.fields import BILLING_DEBT, MESSAGE_REQUESTED
 
 DUE = timedelta(days=14)
 SIBLING_PERCENT = 90  # what every child but the one with the highest total pays
@@ -37,6 +45,40 @@ def today() -> date:
 def school_details(db: Session) -> dict[str, str]:
     row = db.get(SchoolDetails, 1)
     return {key: getattr(row, key) for key in MADE_UP} if row else dict(MADE_UP)
+
+
+def crowns(hellers: int) -> int | float:
+    return hellers // 100 if hellers % 100 == 0 else hellers / 100
+
+
+def allocated(db: Session, invoice: Invoice) -> int:
+    """What payments have paid of the invoice, in hellers."""
+    query = select(func.sum(PaymentAllocation.hellers)).where(
+        PaymentAllocation.invoice_id == invoice.id
+    )
+    return int(db.scalar(query) or 0)
+
+
+def owed(db: Session, invoice: Invoice) -> int:
+    """What the invoice still asks, in hellers."""
+    if invoice.state != "sent":
+        return 0
+    return max(invoice.total * 100 - allocated(db, invoice), 0)
+
+
+def tell_debt(db: Session, family_id: int) -> None:
+    """Tell school the oldest due date of the family's unpaid invoices when it changed."""
+    payer = db.get(Payer, family_id)
+    if payer is None:
+        return
+    db.flush()
+    query = select(Invoice).where(Invoice.family_id == family_id, Invoice.state == "sent")
+    oldest = min((x.due_on for x in db.scalars(query) if owed(db, x) > 0), default=None)
+    if oldest == payer.debt_told:
+        return
+    payer.debt_told = oldest
+    data = {"family_id": family_id, "oldest_due": oldest.isoformat() if oldest else None}
+    events.publish(db, BILLING_DEBT, data)
 
 
 def part_term(price: int, left: int, lessons: int) -> int:
@@ -116,15 +158,18 @@ def _course_lines(
     return lines
 
 
-def _money_back_lines(payer: Payer, lines: list[InvoiceLine], room: int) -> list[InvoiceLine]:
-    """Money back that is not on an invoice yet, as far as the invoice does not go below
-    zero. The rest waits for a later one. Lessons that were not invoiced here have no
-    value."""
+def open_money_back(
+    db: Session, payer: Payer, lines: list[InvoiceLine]
+) -> list[tuple[dict[str, Any], int]]:
+    """Money back that is neither on an invoice nor paid by bank, with its value. Lessons
+    that were not invoiced here have no value."""
     done = {
         (line.data["lesson_id"], line.data["student_id"])
         for line in lines
         if line.kind == "money_back"
     }
+    by_bank = select(MoneyBackPaid).where(MoneyBackPaid.family_id == payer.family_id)
+    done |= {(row.lesson_id, row.student_id) for row in db.scalars(by_bank)}
     paid: dict[tuple[int, str, int, int], dict[str, Any]] = {}
     for line in lines:
         if line.kind == "course":
@@ -137,7 +182,18 @@ def _money_back_lines(payer: Payer, lines: list[InvoiceLine], room: int) -> list
         if lesson["date"] < course["starts"]:
             continue
         value = lesson_value(course["price"], course["lessons"], course["percent"])
-        if 0 < value <= room:
+        if value > 0:
+            found.append((lesson, value))
+    return found
+
+
+def _money_back_lines(
+    db: Session, payer: Payer, lines: list[InvoiceLine], room: int
+) -> list[InvoiceLine]:
+    """Money back as far as the invoice does not go below zero. The rest waits."""
+    found = []
+    for lesson, value in open_money_back(db, payer, lines):
+        if value <= room:
             room -= value
             found.append(InvoiceLine(kind="money_back", amount=-value, data=lesson))
     return found
@@ -202,8 +258,9 @@ def reconcile(db: Session, family_id: int) -> None:
             if x.kind == "course" and (x.data["year"], x.data["term"]) == (year, term)
         ]
         added = _course_lines(db, wanted, earlier)
-        added += _money_back_lines(payer, lines, sum(line.amount for line in added))
+        added += _money_back_lines(db, payer, lines, sum(line.amount for line in added))
         _issue(db, payer, year, term, added)
+    tell_debt(db, family_id)
 
 
 def on_facts(db: Session, event_id: str, facts: dict[str, Any]) -> None:
@@ -214,7 +271,7 @@ def on_facts(db: Session, event_id: str, facts: dict[str, Any]) -> None:
             account_id=facts["account_id"],
             name=facts["name"],
             language=facts["language"],
-            facts={"courses": facts["courses"], "money_back": facts["money_back"]},
+            facts={key: facts[key] for key in ("courses", "money_back", "sent", "gone")},
         )
     )
     db.flush()

@@ -162,6 +162,8 @@ def tell(db: Session, family_ids: set[int] | None = None, force: bool = False) -
             "language": family.language,
             "courses": _courses(db, family, runs),
             "money_back": _money_back(db, family),
+            "sent": [[run.year, run.term] for run in runs],
+            "gone": family.left_on is not None and family.left_on <= planning.today(),
         }
         told = db.get(BillingTold, family.id)
         if told is None and not facts["courses"] and not facts["money_back"]:

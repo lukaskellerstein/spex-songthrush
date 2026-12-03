@@ -2,7 +2,7 @@ from fastapi import FastAPI
 
 from songthrush.common.app import create_app
 from songthrush.common.config import Settings
-from songthrush.common.fields import ACCOUNT_SAVED
+from songthrush.common.fields import ACCOUNT_SAVED, BILLING_DEBT
 from songthrush.school import (
     api,
     attendance,
@@ -34,5 +34,8 @@ def build(settings: Settings) -> FastAPI:
             billing_feed.router,
         ],
         jobs=[makeups.settle, confirmation.release, billing_feed.refresh],
-        subscriptions={ACCOUNT_SAVED: teachers.on_account_saved},
+        subscriptions={
+            ACCOUNT_SAVED: teachers.on_account_saved,
+            BILLING_DEBT: makeups.on_debt,
+        },
     )
