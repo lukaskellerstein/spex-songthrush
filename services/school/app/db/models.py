@@ -1,7 +1,9 @@
 import uuid
 from datetime import date, datetime, time
+from typing import Any
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from common.db import new_metadata
@@ -377,3 +379,14 @@ class FamilyBlock(Base):
 
     family_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     blocked: Mapped[bool]
+
+
+class MonthLock(Base):
+    """A month handed over to pay: its lessons and marks no longer change."""
+
+    __tablename__ = "month_lock"
+
+    month: Mapped[str] = mapped_column(String(7), primary_key=True)  # yyyy-mm
+    locked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # What was counted, ids and numbers only, so that asking again gives the same.
+    lessons: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)

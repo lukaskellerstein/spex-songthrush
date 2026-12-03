@@ -1,6 +1,8 @@
 import { Apply } from "../features/apply/Apply";
 import { Accounts } from "../features/auth/Accounts";
 import { Applications } from "../features/office/applications/Applications";
+import { Overview } from "../features/director/overview/Overview";
+import { Months } from "../features/office/months/Months";
 import { Instruments } from "../features/office/instruments/Instruments";
 import { Leaving } from "../features/office/privacy/Leaving";
 import { Privacy } from "../features/parent/privacy/Privacy";
@@ -41,6 +43,8 @@ export const pages: Page[] = [
   { path: "/privacy", label: "nav.privacy", roles: ["parent"], element: (me) => <Privacy me={me} /> },
   { path: "/leaving", label: "nav.leaving", roles: OFFICE, element: () => <Leaving /> },
   { path: "/instruments", label: "nav.instruments", roles: OFFICE, element: () => <Instruments /> },
+  { path: "/overview", label: "nav.overview", roles: OFFICE, element: () => <Overview /> },
+  { path: "/months", label: "nav.months", roles: OFFICE, element: () => <Months /> },
   { path: "/timetable", label: "nav.timetable", roles: OFFICE, element: () => <Timetable /> },
   { path: "/families", label: "nav.families", roles: OFFICE, element: () => <Families /> },
   { path: "/setup/buildings", label: "nav.buildings", roles: OFFICE, element: () => <Buildings /> },

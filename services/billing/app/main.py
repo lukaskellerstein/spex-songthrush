@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 
 from app.adapters.card import FakeCardProvider
-from app.api import cards, instruments, invoices, prices, statements
+from app.api import cards, instruments, invoices, months, prices, reports, statements
 from app.db.models import shared
 from app.events import catalog, copies, money_back, privacy
 from app.jobs import overdue
@@ -36,7 +36,15 @@ def build(settings: Settings, db: Database, *, start_bus: bool = True, public_ke
         settings,
         db,
         bus,
-        [prices.router, invoices.router, statements.router, cards.router, instruments.router],
+        [
+            prices.router,
+            invoices.router,
+            statements.router,
+            cards.router,
+            instruments.router,
+            months.router,
+            reports.router,
+        ],
         jobs=[Job("overdue", remind), Job("retention", forget, 3600)],
         # The pretend provider's own page posts plain forms, as a real one's would.
         csrf_exempt=("/test-card/",),

@@ -6,10 +6,11 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.db.models import (
     CourseCopy,
+    MonthClose,
     PayRate,
     Price,
     SchoolDetails,
@@ -107,6 +108,10 @@ def add_pay_rate(
     )
     if existing:
         raise conflict("rate_exists")
+    # A rate cannot reach back into a month already paid.
+    latest = session.scalar(select(func.max(MonthClose.month)))
+    if latest and body.valid_from.strftime("%Y-%m") <= latest:
+        raise conflict("month_already_closed")
     rate = PayRate(**body.model_dump())
     session.add(rate)
     session.flush()

@@ -317,3 +317,23 @@ class Rental(Base):
     returned_on: Mapped[date | None]
     return_condition: Mapped[str | None] = mapped_column(String)
     deposit_repaid_on: Mapped[date | None]
+
+
+class MonthClose(Base):
+    __tablename__ = "month_close"
+
+    month: Mapped[str] = mapped_column(String(7), primary_key=True)  # yyyy-mm
+    closed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    closed_by: Mapped[str] = mapped_column(String)
+
+
+class PayLine(Base):
+    __tablename__ = "pay_line"
+
+    month: Mapped[str] = mapped_column(ForeignKey("month_close.month"), primary_key=True)
+    teacher_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    teacher: Mapped[str] = mapped_column(String)
+    individual_minutes: Mapped[int]
+    individual_pay: Mapped[int]
+    group_minutes: Mapped[int]
+    group_pay: Mapped[int]

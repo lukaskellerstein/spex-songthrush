@@ -1,6 +1,8 @@
 import uuid
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from app.api import (
     applications,
@@ -12,6 +14,7 @@ from app.api import (
     makeup,
     privacy,
     public,
+    reports,
     setup,
     timetable,
 )
@@ -19,13 +22,15 @@ from app.db import applications as joining
 from app.db import continuation as continuations
 from app.db import makeup as makeups
 from app.db.models import shared
+from app.domain import locks
 from app.events import applications as application_events
-from app.events import audience, blocks, invoiced
+from app.events import audience, blocks, freeze, invoiced
 from app.jobs import erasure
 from common.app import Job, create_app
 from common.config import Settings, load_settings
 from common.db import Database
 from common.events import Bus
+from common.web import ApiError, error_response
 
 
 def build(settings: Settings, db: Database, *, start_bus: bool = True, public_key=None) -> FastAPI:
@@ -42,6 +47,7 @@ def build(settings: Settings, db: Database, *, start_bus: bool = True, public_ke
         makeup.router,
         continuation.router,
         privacy.router,
+        reports.router,
     ]
     bus.on("identity.application_email_confirmed")(application_events.email_confirmed)
 
@@ -52,6 +58,7 @@ def build(settings: Settings, db: Database, *, start_bus: bool = True, public_ke
     bus.on("billing.family_block_changed")(blocks.family_block_changed)
     bus.on("billing.invoice_issued")(invoiced.invoice_issued)
     bus.reply("audience")(audience.replier(db))
+    bus.reply("freeze_month")(freeze.freezer(db))
 
     def report_expired() -> None:
         with db.transaction() as session:
@@ -70,9 +77,19 @@ def build(settings: Settings, db: Database, *, start_bus: bool = True, public_ke
         Job("drop-unconfirmed", drop_unconfirmed, 3600),
         Job("makeup-expiry", report_expired),
     ]
-    return create_app(
+    app = create_app(
         settings, db, bus, routers, jobs=jobs, start_bus=start_bus, public_key=public_key
     )
+
+    @app.exception_handler(DBAPIError)
+    async def locked_month(_: Request, error: DBAPIError) -> JSONResponse:
+        if locks.is_locked_error(error):
+            return error_response(ApiError(423, "month_locked"))
+        if isinstance(error, IntegrityError):
+            return error_response(ApiError(409, "conflict"))
+        raise error
+
+    return app
 
 
 _settings = load_settings("school")

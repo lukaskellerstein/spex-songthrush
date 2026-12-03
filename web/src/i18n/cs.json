@@ -41,7 +41,9 @@
   "billing": "Platby",
   "privacy": "Moje údaje",
   "leaving": "Odchody",
-  "instruments": "Nástroje"
+  "instruments": "Nástroje",
+  "months": "Uzávěrky",
+  "overview": "Přehled"
  },
  "signIn": {
   "parents": "Rodiče",
@@ -192,7 +194,7 @@
   "backup_pause": "Probíhá záloha, zkuste to za chvíli.",
   "service_unavailable": "Část systému neodpovídá, zkuste to později.",
   "terms_overlap": "Pololetí se překrývají.",
-  "rate_exists": "Sazba od tohoto data už existuje.",
+  "rate_exists": "Sazba s tímto datem už existuje.",
   "teacher_busy": "Učitel už v tu dobu učí.",
   "room_busy": "Učebna je v tu dobu obsazená.",
   "student_busy": "Žák má v tu dobu jinou hodinu.",
@@ -257,7 +259,12 @@
   "instrument_is_rented": "Nástroj je pronajatý.",
   "already_returned": "Už vrácen.",
   "bad_return_day": "Neplatné datum vrácení.",
-  "nothing_to_repay": "Není co vracet."
+  "nothing_to_repay": "Není co vracet.",
+  "month_not_over": "Měsíc ještě neskončil.",
+  "lessons_unmarked": "Některé hodiny nejsou zapsané:",
+  "month_already_closed": "Měsíc už je uzavřený.",
+  "rate_missing": "Chybí hodinová sazba učitele",
+  "month_locked": "Uzavřený měsíc nelze měnit."
  },
  "timetable": {
   "previousWeek": "Předchozí týden",
@@ -467,5 +474,36 @@
   "rented": "pronajatý",
   "repair": "v opravě",
   "retired": "vyřazený"
+ },
+ "months": {
+  "close": "Uzavřít měsíc",
+  "month": "Měsíc",
+  "closeIt": "Uzavřít",
+  "reallyClose": "Uzavřít {{month}}? Uzavřený měsíc už nelze změnit.",
+  "closed": "Uzavřeno: {{month}}",
+  "download": "Stáhnout soubor pro výplaty",
+  "individual": "Individuální",
+  "group": "Skupinové"
+ },
+ "overview": {
+  "term": "Pololetí",
+  "students": "Žáci a pořadník",
+  "course": "Kurz",
+  "studying": "Žáci",
+  "waiting": "Čekají",
+  "outcomes": "Hodiny podle kurzů",
+  "held": "Proběhlo",
+  "excused": "Omluveno",
+  "notExcused": "Neomluveno",
+  "cancelled": "Zrušeno",
+  "rooms": "Využití učeben",
+  "week": "Týden",
+  "room": "Učebna",
+  "booked": "Obsazeno / otevřeno",
+  "teacherHours": "Hodiny učitelů",
+  "unpaid": "Nezaplacené faktury",
+  "totalOwed": "Celkem dluženo: {{amount}} Kč",
+  "invoice": "Faktura",
+  "due": "Splatnost"
  }
 }

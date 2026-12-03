@@ -41,7 +41,9 @@
   "billing": "Payments",
   "privacy": "My data",
   "leaving": "Leaving",
-  "instruments": "Instruments"
+  "instruments": "Instruments",
+  "months": "Month closing",
+  "overview": "Overview"
  },
  "signIn": {
   "parents": "Parents",
@@ -192,7 +194,7 @@
   "backup_pause": "A backup is running, try again shortly.",
   "service_unavailable": "A part of the system is not answering, try again later.",
   "terms_overlap": "The terms overlap.",
-  "rate_exists": "A rate from this date already exists.",
+  "rate_exists": "A rate with that date exists.",
   "teacher_busy": "The teacher already has a lesson then.",
   "room_busy": "The room is taken then.",
   "student_busy": "The student has another lesson then.",
@@ -257,7 +259,12 @@
   "instrument_is_rented": "The instrument is rented out.",
   "already_returned": "Already returned.",
   "bad_return_day": "That return day is not possible.",
-  "nothing_to_repay": "Nothing to repay."
+  "nothing_to_repay": "Nothing to repay.",
+  "month_not_over": "The month is not over yet.",
+  "lessons_unmarked": "Some lessons are not marked:",
+  "month_already_closed": "The month is already closed.",
+  "rate_missing": "A teacher has no pay rate",
+  "month_locked": "A closed month cannot be changed."
  },
  "timetable": {
   "previousWeek": "Previous week",
@@ -467,5 +474,36 @@
   "rented": "rented",
   "repair": "in repair",
   "retired": "retired"
+ },
+ "months": {
+  "close": "Close a month",
+  "month": "Month",
+  "closeIt": "Close",
+  "reallyClose": "Close {{month}}? A closed month can never be changed.",
+  "closed": "Closed: {{month}}",
+  "download": "Download the pay file",
+  "individual": "Individual",
+  "group": "Group"
+ },
+ "overview": {
+  "term": "Term",
+  "students": "Students and waiting list",
+  "course": "Course",
+  "studying": "Students",
+  "waiting": "Waiting",
+  "outcomes": "Lessons per course",
+  "held": "Held",
+  "excused": "Excused",
+  "notExcused": "Not excused",
+  "cancelled": "Cancelled",
+  "rooms": "Room use",
+  "week": "Week",
+  "room": "Room",
+  "booked": "Booked / open",
+  "teacherHours": "Teacher hours",
+  "unpaid": "Unpaid invoices",
+  "totalOwed": "Total owed: {{amount}} CZK",
+  "invoice": "Invoice",
+  "due": "Due"
  }
 }

@@ -29,14 +29,14 @@ test("excuse, mark and read the note on a phone", async ({ page }, info) => {
   await signOut(page);
 
   const used = await asParent(page, parent.email);
-  await page.getByRole("link", { name: "Hodiny" }).click();
+  await page.getByRole("link", { name: "Hodiny", exact: true }).click();
   await page.getByLabel("Týden").fill(first.day);
   await page.getByRole("button", { name: `Omluvit: Žák ${parent.id}` }).click();
   await expect(page.locator("tbody")).toContainText("omluven(a)");
   await signOut(page);
 
   await signIn(page, teacherEmail, PASSWORD);
-  await page.getByRole("link", { name: "Hodiny" }).click();
+  await page.getByRole("link", { name: "Hodiny", exact: true }).click();
   await page.getByLabel("Týden").fill(first.day);
   await expect(page.locator("tbody")).toContainText("omluven(a)");
   // The lesson is still ahead, so only the teacher's own cancellation is possible.
@@ -48,7 +48,7 @@ test("excuse, mark and read the note on a phone", async ({ page }, info) => {
   setClock(`${first.day}T20:00`);
   await page.goto("/");
   await signIn(page, teacherEmail, PASSWORD);
-  await page.getByRole("link", { name: "Hodiny" }).click();
+  await page.getByRole("link", { name: "Hodiny", exact: true }).click();
   await page.getByLabel("Týden").fill(first.day);
   await page.getByRole("button", { name: "Docházka" }).click();
   await page.getByLabel("Poznámka pro rodiče").fill("Zahrát stupnici C dur");
@@ -57,7 +57,7 @@ test("excuse, mark and read the note on a phone", async ({ page }, info) => {
   await signOut(page);
 
   await asParent(page, parent.email, used);
-  await page.getByRole("link", { name: "Hodiny" }).click();
+  await page.getByRole("link", { name: "Hodiny", exact: true }).click();
   await page.getByLabel("Týden").fill(first.day);
   await expect(page.locator("tbody")).toContainText("Zahrát stupnici C dur");
 });

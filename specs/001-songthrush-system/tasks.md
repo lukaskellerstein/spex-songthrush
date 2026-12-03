@@ -368,16 +368,16 @@ school rules, including their boundaries.
 
 ### Tests for User Story 11 (write first, see them fail)
 
-- [ ] T149 [P] [US11] Tests in `services/billing/tests/unit/test_pay.py`: attended, excused, not excused, make-up and trial count, cancelled do not; group lesson once at group rate; rate valid on lesson date; round down per teacher and kind; audit entries for pay rate changes and month close
-- [ ] T150 [P] [US11] Integration tests in `services/billing/tests/integration/test_month_close.py` and `services/school/tests/integration/test_month_lock.py`: unmarked lessons listed; repeat freeze returns the same; every change to a locked month answers 423
+- [X] T149 [P] [US11] Tests in `services/billing/tests/unit/test_pay.py`: attended, excused, not excused, make-up and trial count, cancelled do not; group lesson once at group rate; rate valid on lesson date; round down per teacher and kind; audit entries for pay rate changes and month close
+- [X] T150 [P] [US11] Integration tests in `services/billing/tests/integration/test_month_close.py` and `services/school/tests/integration/test_month_lock.py`: unmarked lessons listed; repeat freeze returns the same; every change to a locked month answers 423
 
 ### Implementation for User Story 11
 
-- [ ] T151 [US11] Create `month_lock` in `services/school/migrations/versions/school_month_lock.py` and `month_close`, `pay_line` (unique, immutable) in `services/billing/migrations/versions/billing_pay.py`
-- [ ] T152 [US11] Implement `songthrush.school.freeze_month` in `services/school/app/events/freeze.py` and refuse changes to lessons and marks in locked months in `services/school/app/domain/locks.py`, called by every writer
-- [ ] T153 [US11] Implement pay calculation in `services/billing/app/domain/pay.py` (FR-036)
-- [ ] T154 [US11] Implement `/months`, close and `pay.csv` (UTF-8 with BOM, `;`, per teacher individual and group hours and pay) in `services/billing/app/api/months.py` (FR-037)
-- [ ] T155 [US11] Build the month close screen with confirmation in `web/src/features/office/months/`
+- [X] T151 [US11] Create `month_lock` in `services/school/migrations/versions/school_month_lock.py` and `month_close`, `pay_line` (unique, immutable) in `services/billing/migrations/versions/billing_pay.py`
+- [X] T152 [US11] Implement `songthrush.school.freeze_month` in `services/school/app/events/freeze.py` and refuse changes to lessons and marks in locked months in `services/school/app/domain/locks.py`, called by every writer
+- [X] T153 [US11] Implement pay calculation in `services/billing/app/domain/pay.py` (FR-036)
+- [X] T154 [US11] Implement `/months`, close and `pay.csv` (UTF-8 with BOM, `;`, per teacher individual and group hours and pay) in `services/billing/app/api/months.py` (FR-037)
+- [X] T155 [US11] Build the month close screen with confirmation in `web/src/features/office/months/`
 
 **Checkpoint**: run `./songthrush test`, check the independent test, commit.
 
@@ -391,14 +391,14 @@ school rules, including their boundaries.
 
 ### Tests for User Story 12 (write first, see them fail)
 
-- [ ] T156 [P] [US12] Tests with a fixed data set in `services/school/tests/integration/test_reports.py`: students and waiting list per instrument and course, room use as booked hours over opening hours, lesson outcomes per course, teacher hours per month including months not yet closed
-- [ ] T157 [P] [US12] Tests in `services/billing/tests/integration/test_reports.py`: unpaid invoices and sum owed
+- [X] T156 [P] [US12] Tests with a fixed data set in `services/school/tests/integration/test_reports.py`: students and waiting list per instrument and course, room use as booked hours over opening hours, lesson outcomes per course, teacher hours per month including months not yet closed
+- [X] T157 [P] [US12] Tests in `services/billing/tests/integration/test_reports.py`: unpaid invoices and sum owed
 
 ### Implementation for User Story 12
 
-- [ ] T158 [P] [US12] Implement `/reports/students`, `/rooms`, `/lessons`, `/teacher-hours` in `services/school/app/api/reports.py`
-- [ ] T159 [P] [US12] Implement `/reports/unpaid` in `services/billing/app/api/reports.py`
-- [ ] T160 [US12] Build the director overview in `web/src/features/director/overview/`
+- [X] T158 [P] [US12] Implement `/reports/students`, `/rooms`, `/lessons`, `/teacher-hours` in `services/school/app/api/reports.py`
+- [X] T159 [P] [US12] Implement `/reports/unpaid` in `services/billing/app/api/reports.py`
+- [X] T160 [US12] Build the director overview in `web/src/features/director/overview/`
 
 **Checkpoint**: run `./songthrush test`, check the independent test, commit.
 
