@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from songthrush.common import auth, events
 from songthrush.common.db import get_db
-from songthrush.common.fields import ACCOUNT_REQUESTED, Email, Name, Phone
+from songthrush.common.fields import ACCOUNT_REQUESTED, FAMILY_SAVED, Email, Name, Phone
 from songthrush.school.models import Family, Staff, Student
 
 router = APIRouter(prefix="/api/school")
@@ -80,7 +80,8 @@ def _view(db: Session, family: Family) -> FamilyView:
 
 
 def save_family(db: Session, family: Family, body: FamilyData) -> None:
-    """Save a new or changed family, and ask identity for its parent account. Callers commit."""
+    """Save a new or changed family, ask identity for its parent account and tell messages
+    how to reach it. Callers commit."""
     email = body.email.lower()
     taken = db.scalar(select(Staff.id).where(Staff.email == email)) or db.scalar(
         select(Family.id).where(Family.email == email, Family.account_id != family.account_id)
@@ -111,6 +112,8 @@ def save_family(db: Session, family: Family, body: FamilyData) -> None:
     if account_changed:
         request = {"account_id": family.account_id, "email": email, "name": family.name}
         events.publish(db, ACCOUNT_REQUESTED, {**request, "role": "parent"})
+    keys = ("account_id", "email", "name", "phone", "language")
+    events.publish(db, FAMILY_SAVED, {key: getattr(family, key) for key in keys})
 
 
 def _save(db: Session, family: Family, body: FamilyData) -> FamilyView:

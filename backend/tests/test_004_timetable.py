@@ -135,7 +135,7 @@ class School:
         client = world.client()
         assert client.post("/api/identity/parent-link", json={"email": email}).status_code == 202
         [event] = [e for e in world.deliver() if e.payload.get("to") == email]
-        token = event.payload["body"].split("#token=")[1].split()[0]
+        token = event.payload["data"]["token"]
         response = client.post("/api/identity/parent-link/redeem", json={"token": token})
         assert response.status_code == 200, response.text
         return at(world, "school", client)

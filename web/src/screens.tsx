@@ -10,11 +10,13 @@ import { Families } from './pages/Families'
 import { Home } from './pages/Home'
 import { MyFamily } from './pages/MyFamily'
 import { MyHours } from './pages/MyHours'
+import { MyMessages } from './pages/MyMessages'
 import { MyTimetable } from './pages/MyTimetable'
 import { Prices } from './pages/Prices'
 import { SchoolYears } from './pages/SchoolYears'
 import { Teachers } from './pages/Teachers'
 import { Timetable } from './pages/Timetable'
+import { WriteParents } from './pages/WriteParents'
 
 export interface Screen {
   path: string
@@ -44,6 +46,7 @@ export const SCREENS: Screen[] = [
   },
   { path: '/timetable', label: 'nav.timetable', roles: ['office'], render: () => <Timetable /> },
   { path: '/families', label: 'nav.families', roles: ['office'], render: () => <Families /> },
+  { path: '/write', label: 'nav.write', roles: ['office'], render: () => <WriteParents /> },
   { path: '/teachers', label: 'nav.teachers', roles: ['office'], render: () => <Teachers /> },
   { path: '/buildings', label: 'nav.buildings', roles: ['office'], render: () => <Buildings /> },
   { path: '/years', label: 'nav.years', roles: ['office'], render: () => <SchoolYears /> },
@@ -53,6 +56,7 @@ export const SCREENS: Screen[] = [
   { path: '/lessons', label: 'nav.lessons', roles: ['parent'], render: () => <ChildLessons /> },
   { path: '/my-hours', label: 'nav.myHours', roles: ['teacher'], render: () => <MyHours /> },
   { path: '/family', label: 'nav.family', roles: ['parent'], render: () => <MyFamily /> },
+  { path: '/messages', label: 'nav.messages', roles: ['parent'], render: () => <MyMessages /> },
 ]
 
 // The director also sees all office screens.

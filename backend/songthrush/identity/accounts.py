@@ -11,14 +11,13 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from songthrush.common import auth, clock, events
-from songthrush.common.fields import ACCOUNT_SAVED
+from songthrush.common.fields import ACCOUNT_SAVED, MESSAGE_REQUESTED
 from songthrush.identity.models import Account, LoginLink
 
 log = logging.getLogger("songthrush.identity")
 
 PASSWORD_MIN = 10
 LINK_SECONDS = 15 * 60
-EMAIL_REQUESTED = "songthrush.email.requested"
 # Who makes, resets and closes which staff accounts.
 MANAGES = {"director": ("office", "teacher"), "office": ("teacher",)}
 
@@ -162,7 +161,7 @@ def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def request_link(db: Session, email: str, language: str, public_url: str) -> None:
+def request_link(db: Session, email: str, language: str) -> None:
     """Send a sign-in link, if the email belongs to a parent."""
     account = find_by_email(db, email)
     if account is None or account.role != "parent" or not account.active:
@@ -175,21 +174,11 @@ def request_link(db: Session, email: str, language: str, public_url: str) -> Non
             expires_at=clock.now() + LINK_SECONDS,
         )
     )
-    # The token is after "#", so web servers never see or log it.
-    link = f"{public_url}/signin?lang={language}#token={token}"
-    if language == "en":
-        subject = "Your Songthrush sign-in link"
-        body = (
-            f"Hello {account.name},\n\nsign in with this link:\n{link}\n\n"
-            "It works once, for 15 minutes.\n"
-        )
-    else:
-        subject = "Váš přihlašovací odkaz do Songthrush"
-        body = (
-            f"Dobrý den, {account.name},\n\npřihlaste se tímto odkazem:\n{link}\n\n"
-            "Odkaz lze použít jednou a platí 15 minut.\n"
-        )
-    events.publish(db, EMAIL_REQUESTED, {"to": account.email, "subject": subject, "body": body})
+    # Messages uses the family's language; `language`, that of the sign-in page, is for an
+    # account that has no family.
+    message = {"kind": "signin_link", "account_id": account.id, "data": {"token": token}}
+    to = {"to": account.email, "name": account.name, "language": language}
+    events.publish(db, MESSAGE_REQUESTED, {**message, **to})
 
 
 def redeem_link(db: Session, token: str) -> Account | None:

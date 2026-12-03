@@ -1,19 +1,19 @@
-from typing import Any
-
 from fastapi import FastAPI
-from sqlalchemy.orm import Session
 
 from songthrush.common.app import create_app
 from songthrush.common.config import Settings
-from songthrush.messages.email import Email, OutboxEmailSender
-
-EMAIL_REQUESTED = "songthrush.email.requested"
+from songthrush.common.fields import FAMILY_SAVED, MESSAGE_REQUESTED
+from songthrush.messages import api, sending
 
 
 def build(settings: Settings) -> FastAPI:
-    sender = OutboxEmailSender(settings.outbox_dir)
-
-    def send_email(db: Session, event_id: str, data: dict[str, Any]) -> None:
-        sender.send(Email(data["to"], data["subject"], data["body"]), message_id=event_id)
-
-    return create_app("messages", settings, subscriptions={EMAIL_REQUESTED: send_email})
+    messenger = sending.Messenger(settings)
+    return create_app(
+        "messages",
+        settings,
+        routers=[api.router],
+        subscriptions={
+            FAMILY_SAVED: sending.on_family_saved,
+            MESSAGE_REQUESTED: messenger.on_requested,
+        },
+    )

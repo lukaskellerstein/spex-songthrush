@@ -69,6 +69,16 @@ the director's password.
 - **Teachers** see their week and their students' contacts under "Můj rozvrh".
   **Parents** see their children's coming lessons under "Rozvrh" ("Lessons").
 
+## Messages
+
+- The **office** writes one email under "Napsat rodičům": to the parents of one teacher's
+  students, of one course, or of the whole school. Each family gets it once. Families that
+  left, and parents who turned office email off, get none. For a teacher or a course, only
+  terms that are not over count.
+- **Parents** choose their messages under "Zprávy" ("Messages"). Invoices, reminders and
+  sign-in links are always sent.
+- Automatic messages are in the language of the family.
+
 ## Sample data
 
 To try the system with made-up data, with the system running:
@@ -84,9 +94,10 @@ is missing, so it is safe to run again. The sample teachers
 parents (`family01@example.com` …) sign in with a link from `outbox/email/`.
 Nothing loads it by itself.
 
-## Email
+## Email and text messages
 
-No real email is sent. Each message is a file in `outbox/email/`.
+No real email or text message is sent. Each one is a file in `outbox/email/` or
+`outbox/sms/`.
 
 ## Working on the code
 

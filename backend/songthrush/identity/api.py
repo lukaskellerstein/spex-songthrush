@@ -88,9 +88,9 @@ def me(principal: auth.Principal = Depends(auth.current)) -> Me:
 
 
 @router.post("/parent-link", status_code=202)
-def parent_link(body: LinkRequest, request: Request, db: Session = Depends(get_db)) -> None:
+def parent_link(body: LinkRequest, db: Session = Depends(get_db)) -> None:
     # The same answer whether or not the email is known.
-    accounts.request_link(db, body.email, body.language, request.app.state.settings.public_url)
+    accounts.request_link(db, body.email, body.language)
     db.commit()
 
 
