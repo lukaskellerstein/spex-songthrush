@@ -55,21 +55,23 @@ No item needs clarification before design. Points for the school to confirm are 
 
 | Principle | Gate | Before | After design |
 |:--|:--|:--|:--|
-| I. No lost data | Automatic backups, tested restore, gapless numbers, closed months, audit | Pass with risk | Pass with risk: up to one day lost; same-computer copies (spec, accepted). Journals protect issued invoices and erasures (R11) |
+| I. No lost data | Automatic backups, tested restore, gapless numbers, closed months, audit | Pass with risk | Pass with risk: up to one day lost; same-computer copies (exception below). Journals protect invoices, month closes and erasures (R11) |
 | II. Exact, tested rules | Pure rule code with boundary tests; exact money; Prague time; school data editable; ask, do not invent | Pass | Pass, with the confirmations below |
 | III. Privacy | Access enforced in services; export; erasure; no real data in repo or logs | Pass | Pass: signed identity (R3); export and erasure cover all four services and outbox files |
 | IV. Non-technical operation | Routine tasks in UI; failures visible; simplest design; confirmations | Violation | Justified below |
 | V. Families' language | cs and en; easy sign-in; phone; message choices | Pass | Pass |
 
-## Points the school or owners should confirm
+## Decisions and open points
 
-None blocks task planning. Each is built as stated unless changed.
+Accepted by the owner on 2026-12-03 and written into the spec: when money back arrives (R9), breaks
+added after invoicing (R8), the attendance, group and pay rounding rules (R16), make-ups while a
+family is blocked, and how long unsuccessful applications are kept.
 
-1. Term 1 money back reaches families on the August invoice (R9). This is the largest one.
-2. A break added after invoicing counts as cancelled by the school (R8).
-3. One database server with four databases, not four servers (R12).
-4. The attendance, group trial, group cancellation and pay rounding rules in R16.
-5. Invoice details of the school (name, address, IČO, bank account) are needed before real use.
+Still open:
+
+1. One database server with four databases was chosen, not four servers (R12). Say if four were
+   meant.
+2. Invoice details of the school (name, address, IČO, bank account) are needed before real use.
 
 ## Project Structure
 
@@ -143,3 +145,4 @@ data, and restore must be proven before real data.
 | Principle IV "fewest services": four services, gateway, NATS | Owners' decision | One program with one database would be easier to run and keep consistent; the owners chose otherwise |
 | Principle IV: restore, setup and sample data use a command line | Owners' decision (one command, in the README) | A restore button needs a running system, which may be what is broken |
 | Kubernetes files besides compose | Owners' decision | Compose alone would be enough on one computer |
+| Principle I "data MUST NOT be lost": up to one day can be lost, and copies share the computer | Owners decided nightly backups on the developer's computer; accepted 2026-12-03 | Continuous archiving to a second place loses almost nothing, but needs storage elsewhere, which is out of scope. Required again before real data |

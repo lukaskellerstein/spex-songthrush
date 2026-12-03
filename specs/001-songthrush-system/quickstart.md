@@ -40,7 +40,7 @@ kubectl kustomize deploy/k8s/overlays/example  # renders the files; contacts no 
 | 11 | Rent, return, mark repair | Charges 900 + 2 000; deposit shown to repay; repair cannot be rented | US10 |
 | 12 | Close a month with and without an unmarked lesson; download the file; try to edit | Refused, then closed, then edit refused | US11 |
 | 13 | Compare director figures with the data | They agree | US12 |
-| 14 | `./songthrush backup`; issue an invoice; change data; restore; issue another | Data restored; the issued invoice is still there; its number is not reused; no message written twice | US13 |
+| 14 | `./songthrush backup`; issue an invoice; close a month; change data; restore; issue another | Data restored; the invoice is still there and its number not reused; the month is still closed with the same marks; no message written twice | US13 |
 | 15 | Confirm a concert that clashes with lessons | Preview, then cancellations with make-up rights | US14 |
 | 16 | Stop the messages service, send an invoice, start it | Exactly one email file | edge case |
 | 17 | Use parent and teacher screens at phone width, in both parent languages | Usable; no untranslated text | FR-045 |

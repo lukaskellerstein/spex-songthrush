@@ -33,12 +33,13 @@ The UI translates codes. Writes need the header `X-Requested-With`.
 | `POST /enrolments`, `PATCH /enrolments/{id}` (time, teacher, room) | O |
 | `GET /lessons?from&to` | P, T, O (filtered) |
 | `POST /teachers/{id}/cancel-days` (preview, then confirm), `POST /lessons/{id}/move` | O |
+| `POST /lessons/cancel` (chosen lessons, by the school; preview, then confirm) | O |
 | `PUT /lessons/{id}/marks` | T own, O |
 | `POST /participants/{id}/excuse` | P, O |
 | `/makeup-offers` create, withdraw | T own, O |
 | `GET /my/makeup-rights`, `POST /makeup-bookings`, `/makeup-bookings/{id}/cancel` | P |
 | `/concerts`, `POST /concerts/{id}/preview`, `/confirm` | O |
-| `GET /reports/students`, `/rooms`, `/lessons` | D, O |
+| `GET /reports/students`, `/rooms`, `/lessons`, `/teacher-hours` | D, O |
 | `GET /my/export` | P |
 
 ## billing
@@ -55,7 +56,7 @@ The UI translates codes. Writes need the header `X-Requested-With`.
 | `/test-card/{ref}` (fake provider page) | P |
 | `/instruments`, `/rentals`, `/rentals/{id}/return`, `/deposit-repaid` | O |
 | `GET /months`, `POST /months/{yyyy-mm}/close`, `GET /months/{yyyy-mm}/pay.csv` | O, D |
-| `GET /reports/teacher-hours`, `/reports/unpaid` | D, O |
+| `GET /reports/unpaid` | D, O |
 
 ## messages
 

@@ -85,7 +85,10 @@ re-argued here. Versions were read from PyPI and npm on 2026-12-03.
 - **Corrections**: a credit note with its own gapless series (`D2026-0001`) reduces the amount due
   of one invoice, or adds credit if that invoice is paid. "Full amount" means the amount due.
 - **N is fixed** when the enrolment is first charged. A break added afterwards cancels the affected
-  lessons "by the school", with the usual rights. **To confirm with the school.**
+  lessons "by the school", with the usual rights (FR-019).
+- **Credit notes count**: "already invoiced" is invoice lines minus credit-note amounts for that
+  enrolment. An enrolment ended before its first lesson of the term has due amount 0 and is left out
+  of the discount ranking; any resulting charge to a sibling goes on an additional invoice.
 
 ## R9. When money back reaches the family
 
@@ -94,9 +97,7 @@ re-argued here. Versions were read from PyPI and npm on 2026-12-03.
   that** uses it.
 - **Consequence**: term 2 is invoiced about 18 January, before term 1 ends on 31 January. Term 1
   money back therefore appears on the next August invoice, unless an extra invoice comes first.
-  **The school should confirm this.** An alternative is that the office repays it; another is to
-  credit lessons already past hope of a make-up when the term 2 invoice is made. The ledger
-  supports either with a change only to when credit is created.
+  **Accepted by the owner on 2026-12-03** and stated in the spec as a departure from `IDEA.md`.
 
 ## R10. Gapless invoice numbers
 
@@ -113,7 +114,11 @@ re-argued here. Versions were read from PyPI and npm on 2026-12-03.
   databases together, empties the NATS streams, applies the journals below and starts again.
 - **Journals** (files beside the backups, not inside the databases):
   - every issued invoice and credit note, written before it is announced, so restore re-creates
-    them and their numbers are never reused;
+    them, their numbers are never reused, and `invoice_issued` is published again so the school
+    service knows what is charged;
+  - every month close: billing writes the pay lines, and school writes the locked lessons and marks
+    (ids only, no names or notes) before answering, so restore re-creates both and the month stays
+    closed and unchanged;
   - the ids of erased families, so restore erases them again.
 - **No second sending**: outbox files are named by a fixed message key, and an existing file is
   not written again. A real sender must receive the same key.
@@ -150,7 +155,7 @@ re-argued here. Versions were read from PyPI and npm on 2026-12-03.
   transaction id, so identical rows are counted: a row is new only if the file holds more copies of
   it than are already stored.
 
-## R16. Rules chosen in design (to confirm with the school)
+## R16. Rules chosen in design (accepted by the owner, now in the spec)
 
 - A recorded parent excuse fixes the mark as excused or not excused by its timing; the teacher can
   still mark "attended" or "cancelled by teacher". Without one, the teacher chooses any mark.
@@ -160,6 +165,17 @@ re-argued here. Versions were read from PyPI and npm on 2026-12-03.
 - A teacher's "own students" are those with a current or coming lesson with them.
 - Teachers' pay is rounded down to whole CZK per teacher, month and kind of lesson. The owners'
   rounding rule was given for term prices and money back, so pay needs their agreement.
+
+## R18. How long copies of personal data live
+
+- **Events**: the NATS stream keeps messages at most 30 days; sign-in link events use a separate
+  stream kept at most 1 hour. A consumer more than a day behind is shown to the office.
+- **Sent outbox rows** are deleted after 7 days; failed sign-in attempts after 1 day.
+- **Audit entries** hold ids, amounts and marks, never names, contacts or free-text notes.
+- **Bank rows**: matched rows are kept with their invoice for ten years. Others lose account name
+  and message after one year; a stored hash of the row still prevents counting it twice.
+- **Rationale**: erasure (FR-044) is only true if copies expire too. Backups keep erased data for
+  up to 30 days more.
 
 ## R17. Testing and deployment files
 

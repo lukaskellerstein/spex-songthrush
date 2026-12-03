@@ -16,6 +16,7 @@ marked as a test with Pay, Fail and Cancel. It asks for no card data and uses no
 - `EmailSender.send(key, to, subject, text, html)`
 - `SmsSender.send(key, to, text)`
 
-`key` identifies the message for ever; sending the same key again does nothing. File versions write
+`key` identifies the message for ever; sending the same key again does nothing, on any day. File versions write
 `outbox/email/<date>_<key>.eml` and `outbox/sms/<date>_<key>.txt`, by writing a temporary file and
-renaming it. A failure raises an error that is stored on the message for the office.
+renaming it. Before writing they look for any file ending in that key,
+whatever its date. A failure raises an error that is stored on the message for the office.

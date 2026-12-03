@@ -25,15 +25,15 @@ follow family contacts from school.
 | room | building, name, capacity, has_piano, has_grand, is_drum_room, is_hall | |
 | school_year | label | two terms |
 | term | year, number, first_day, last_day, confirm_by? | no overlap |
-| closed_day | year, date, kind (holiday, break), name | no lessons |
-| course | kind (individual, group), instrument or name and level, minutes | individual: 30, 45, 60 |
+| closed_day | year, date, kind (holiday, break), name_cs, name_en | no lessons; both names required |
+| course | kind (individual, group), instrument?, level?, name_cs, name_en, minutes | both names required; individual: 30, 45, 60 |
 | group | course, term, teacher, room, weekday, start, size_limit, min_age, max_age | room capacity ≥ limit; age on first day of term |
 | teacher | name, contact, active | |
 | availability | teacher, building, weekday, from, to | |
 | family | language, left_on?, erased_at? | |
 | contact | family, name, email, phone | 1 or 2 emails; an email belongs to one family |
 | student | family, name, birth_date, photo_consent (default no), plays | |
-| application | student data, contacts, course, preferred times, experience, submitted_at, state | see states |
+| application | student data, contacts, course, preferred times, experience, submitted_at, state, closed_at? | see states; not joined: deleted 1 year after `closed_at` |
 | enrolment | student, term, course, group? or (teacher, room, weekday, start), starts_on, ends_on?, state, previous_enrolment? | |
 | lesson | kind (regular, trial, makeup), term, teacher, room, date, start, minutes, starts_at, enrolment? or group?, state (planned, cancelled_teacher, cancelled_school, moved), moved_to? | exclusion constraints on teacher and room for lessons not cancelled |
 | participant | lesson, student, period, mark (attended, excused, not_excused, cancelled_teacher, cancelled_school), note, marked_by | exclusion on student; one mark per student |
@@ -68,14 +68,15 @@ follow family contacts from school.
 | school_details | name, address, company_id, bank_account | director edits |
 | price | school_year, course_id, amount | director only |
 | pay_rate | teacher, kind (individual, group), per_hour, valid_from | director only; not before an open month |
+| term_copy | school year, number, first and last day, confirm_by | from events |
 | family_copy, student_copy, teacher_copy, enrolment_copy | names, language, birth date, course, term, lessons in term `N`, lessons charged `k` | from events; `N` fixed at first charge |
 | number_counter | series (invoice, credit_note), year, last | locked while issuing |
 | invoice | number, family, term, issued_on, due_on, total, snapshot, state (issued, paid), reminded_at? | never updated except state and reminder; never deleted |
 | invoice_line | invoice, kind (course, adjustment, rent, deposit, credit_used), enrolment?, rental?, amount | whole CZK |
-| credit_note | number, invoice, amount, reason, snapshot | |
+| credit_note | number, invoice, enrolment?, amount, reason, snapshot | counts against "already invoiced" (R8) |
 | credit_entry | family, amount (+/−), reason (money_back, adjustment, correction, used, repaid), reference, unique source key | balance = sum |
 | statement_import | file hash, loaded_by, rows | |
-| statement_row | import, date, amount, currency, symbol, account_name, message, occurrence, state (matched, to_sort, resolved), invoice?, resolution | |
+| statement_row | import, date, amount, currency, symbol, account_name, message, row_hash, occurrence, state (matched, to_sort, resolved), invoice?, resolution | |
 | card_payment | invoice, provider_ref, state (started, succeeded, failed, cancelled) | |
 | payment | invoice, amount, source (bank, card, manual), at | |
 | instrument | number (unique), type, size, condition, state (available, rented, repair, retired) | |
@@ -92,6 +93,8 @@ rounded down to whole CZK per teacher and kind.
 
 ## messages
 
+`contact_copy` is filled from the first story on, because the offer email needs it.
+
 | Entity | Fields | Rules |
 |:--|:--|:--|
 | contact_copy | family, names, emails, phones, language | from events |
@@ -107,4 +110,5 @@ School removes contacts, student names, birth dates, notes and applications, kee
 lesson rows for pay and statistics. Identity removes accounts. Messages removes copies, messages and
 outbox files. Billing keeps invoices, credit notes, their snapshots and payments for ten years, and
 removes the other copies. A family with money owed either way is listed for the office instead of
-being erased silently.
+being erased silently. Copies in events, sent outbox rows, audit entries and
+bank rows expire as in research R18.

@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-03
 
-**Status**: Draft
+**Status**: Accepted (owner, 2026-12-03, including the recommendations made after analysis)
 
 **Input**: User description: "Build the whole Songthrush system described in IDEA.md", with the
 owners' decisions recorded in full in [owner-decisions.md](./owner-decisions.md). `IDEA.md` is part
@@ -398,13 +398,17 @@ everything else works.
   without a piano; a room too small for the group's size limit; a group over its limit or a student
   outside its age range.
 - **FR-019**: Office MUST be able to cancel all of a teacher's lessons for chosen days in one step,
-  and to move a cancelled group lesson to another date, subject to FR-018.
+  and to move a cancelled group lesson to another date, subject to FR-018. Office MUST also be able
+  to cancel single lessons on behalf of the school. A break or holiday added after an enrolment has
+  been invoiced cancels the affected lessons by the school; before that, they are simply not held.
 
 **Attendance and make-up lessons**
 
 - **FR-020**: After each lesson the teacher MUST mark attended, excused, not excused or cancelled by
   the teacher, per student, and MAY write a note that the parent reads. Lessons cancelled by the
-  school are recorded as such.
+  school are recorded as such. A recorded
+  parent excuse fixes the mark as excused or not excused by its timing; the teacher can still mark
+  attended or cancelled by the teacher. Without one, the teacher chooses any mark.
 - **FR-021**: A parent MUST be able to excuse a child. At least 24 hours before the start it counts
   as excused, later as not excused.
 - **FR-022**: A missed individual lesson cancelled by teacher or school MUST give a make-up right.
@@ -415,13 +419,17 @@ everything else works.
   hours ahead. Make-up lessons are marked like other lessons.
 - **FR-024**: If a lesson cancelled by teacher or school has had no make-up by the end of the term,
   its value MUST be credited on the family's next invoice. A make-up that was held, or missed
-  without timely excuse, counts as taken place.
+  without timely excuse, counts as taken place. The next invoice
+  means the first one issued after the term has ended and its lessons are marked. A cancelled group
+  lesson that is never moved gives no money back; the office sees it on a list.
 
 **Invoices and payments**
 
 - **FR-025**: Office MUST review and send one invoice per family per term, 14 days before the term
   starts, due in 14 days. A student who joins after that is charged on an additional invoice, due in
-  14 days.
+  14 days. The confirm-by
+  date (FR-014) MUST fall before the invoicing day, and the term invoices cannot be sent before it
+  has passed.
 - **FR-026**: Invoice numbers MUST be year of issue and a sequence with no gaps (2026-0001). Sent
   invoices are never edited or deleted; corrections are new, traceable records.
 - **FR-027**: In a family, the child with the highest course total for the term pays full price and
@@ -446,7 +454,9 @@ everything else works.
   recording what was done. Reloading MUST NOT count a payment twice; an unreadable file is refused
   as a whole with the reason.
 - **FR-033**: System MUST send one reminder 7 days after the due date, list invoices unpaid 30 days
-  after it, and block that family from booking make-up lessons until it pays.
+  after it, and block that family from booking make-up lessons until it pays. The block covers every
+  make-up, also for lessons the teacher or school cancelled; money back under FR-024 still applies
+  to those never made up.
 
 **Instruments**
 
@@ -460,7 +470,8 @@ everything else works.
 
 - **FR-036**: Lessons marked attended, excused or not excused, including make-up and trial lessons,
   count for pay; lessons cancelled by teacher or school do not. A group lesson counts once, at the
-  group rate.
+  group rate. Pay is rounded down to whole CZK per teacher,
+  month and kind of lesson. A group trial visit adds no pay and needs a free place.
 - **FR-037**: Office MUST be able to close a month only when every lesson in it is marked, and
   download hours and pay per teacher as a file. A closed month never changes.
 
@@ -485,7 +496,9 @@ everything else works.
 - **FR-043**: Parents MUST say yes or no to concert photos per child (no answer is no), and download
   all data kept about the family.
 - **FR-044**: Office records when a family leaves. One year later its data MUST be deleted, except
-  invoices, kept ten years. A family with money owed either way is shown to the office first.
+  invoices, kept ten years. A family with money owed either way is shown to the office first. An
+  application that did not lead to joining is deleted one year after it is closed. Bank statement
+  rows not matched to an invoice lose the account name and message after one year.
 - **FR-045**: Everything parents see MUST be in Czech and English by their choice; office, director
   and teacher screens in Czech. Parent and teacher tasks MUST work on a phone.
 - **FR-046**: Changes to money, attendance and pay records MUST record who and when.
@@ -546,7 +559,7 @@ everything else works.
 
 ## Assumptions
 
-Chosen where `IDEA.md` and the owners did not say. The school should check these.
+Chosen where `IDEA.md` and the owners did not say. The owner accepted these on 2026-12-03.
 
 - A student who leaves after the invoice is sent but before their first lesson of the term does not
   owe the course price; the office corrects it with a new record (FR-016, FR-026).
@@ -562,10 +575,15 @@ Chosen where `IDEA.md` and the owners did not say. The school should check these
 - Running on the developer's computer with test payment and outbox messages is the whole delivery;
   real families cannot use it until the owners host it and connect real services.
 
-### Where this differs from IDEA.md or leaves risk (school to agree)
+### Where this differs from IDEA.md or leaves risk (accepted by the owner, 2026-12-03)
 
 - **Extra invoices**: `IDEA.md` says one invoice per family per term; mid-term starts and rentals
   need an additional one (FR-025).
+- **Money back arrives later than "the same invoice"**: `IDEA.md` puts money back for last term's
+  lessons on the term invoice. Term 2 is invoiced before term 1 ends, so term 1 money back appears
+  on the next invoice issued after that, usually in August (FR-024).
+- **"The student always gets a make-up lesson"**: not while the family is blocked for an invoice
+  30 days overdue (FR-033); the money back still applies.
 - **"We must never lose data"**: nightly backups mean that up to one day of work can be lost if the
   computer fails, and backups on the same computer do not survive loss of that computer. Before real
   use, the owners need copies stored elsewhere.
