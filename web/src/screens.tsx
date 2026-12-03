@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { Me, Role } from './api'
 import type { Key } from './i18n'
 import { Accounts } from './pages/Accounts'
+import { Applications } from './pages/Applications'
 import { Buildings } from './pages/Buildings'
 import { ChildLessons } from './pages/ChildLessons'
 import { Courses } from './pages/Courses'
@@ -11,6 +12,7 @@ import { Home } from './pages/Home'
 import { MyFamily } from './pages/MyFamily'
 import { MyHours } from './pages/MyHours'
 import { MyMessages } from './pages/MyMessages'
+import { MyOffers } from './pages/MyOffers'
 import { MyTimetable } from './pages/MyTimetable'
 import { Prices } from './pages/Prices'
 import { SchoolYears } from './pages/SchoolYears'
@@ -45,6 +47,7 @@ export const SCREENS: Screen[] = [
     render: () => <Accounts key="teacher" role="teacher" title="nav.teacherAccounts" />,
   },
   { path: '/timetable', label: 'nav.timetable', roles: ['office'], render: () => <Timetable /> },
+  { path: '/applications', label: 'nav.applications', roles: ['office'], render: () => <Applications /> },
   { path: '/families', label: 'nav.families', roles: ['office'], render: () => <Families /> },
   { path: '/write', label: 'nav.write', roles: ['office'], render: () => <WriteParents /> },
   { path: '/teachers', label: 'nav.teachers', roles: ['office'], render: () => <Teachers /> },
@@ -54,6 +57,7 @@ export const SCREENS: Screen[] = [
   { path: '/prices', label: 'nav.prices', roles: ['director'], render: () => <Prices /> },
   { path: '/my-timetable', label: 'nav.myTimetable', roles: ['teacher'], render: () => <MyTimetable /> },
   { path: '/lessons', label: 'nav.lessons', roles: ['parent'], render: () => <ChildLessons /> },
+  { path: '/offers', label: 'nav.offers', roles: ['parent'], render: () => <MyOffers /> },
   { path: '/my-hours', label: 'nav.myHours', roles: ['teacher'], render: () => <MyHours /> },
   { path: '/family', label: 'nav.family', roles: ['parent'], render: () => <MyFamily /> },
   { path: '/messages', label: 'nav.messages', roles: ['parent'], render: () => <MyMessages /> },

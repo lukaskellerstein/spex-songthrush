@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { api, type Me } from './api'
 import { LanguageContext, storedLanguage, storeLanguage, useT, type Language } from './i18n'
+import { Apply } from './pages/Apply'
 import { ParentSignIn, SignInLink, StaffSignIn } from './pages/SignIn'
 import { canSee, SCREENS } from './screens'
 
@@ -63,6 +64,7 @@ export function App() {
           </Group>
           <Routes>
             <Route path="/" element={<ParentSignIn />} />
+            <Route path="/apply" element={<Apply />} />
             <Route path="/staff" element={<StaffSignIn onSignedIn={signedIn} />} />
             <Route path="/signin" element={<SignInLink onSignedIn={signedIn} />} />
             <Route path="*" element={<Navigate to="/" replace />} />

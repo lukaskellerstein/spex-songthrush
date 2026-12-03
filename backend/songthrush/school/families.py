@@ -13,7 +13,8 @@ from sqlalchemy.orm import Session
 from songthrush.common import auth, events
 from songthrush.common.db import get_db
 from songthrush.common.fields import ACCOUNT_REQUESTED, FAMILY_SAVED, Email, Name, Phone
-from songthrush.school.models import Family, Staff, Student
+from songthrush.school import planning
+from songthrush.school.models import Family, Place, Staff, Student, WeeklyLesson
 
 router = APIRouter(prefix="/api/school")
 office = APIRouter(dependencies=[Depends(auth.require("office"))])
@@ -79,6 +80,22 @@ def _view(db: Session, family: Family) -> FamilyView:
     )
 
 
+def new_account_id() -> str:
+    return str(uuid.uuid4())
+
+
+def _free_places(db: Session, family: Family) -> None:
+    """The family leaves: the waiting lists show the places of its students."""
+    query = (
+        select(WeeklyLesson)
+        .join(Place, Place.weekly_id == WeeklyLesson.id)
+        .join(Student, Student.id == Place.student_id)
+        .where(Student.family_id == family.id)
+    )
+    for weekly in db.scalars(query):
+        planning.free(db, weekly)
+
+
 def save_family(db: Session, family: Family, body: FamilyData) -> None:
     """Save a new or changed family, ask identity for its parent account and tell messages
     how to reach it. Callers commit."""
@@ -93,9 +110,12 @@ def save_family(db: Session, family: Family, body: FamilyData) -> None:
     family.name = body.name
     family.phone = body.phone
     family.language = body.language
+    leaves = family.left_on is None and body.left_on is not None and family.id is not None
     family.left_on = body.left_on
     db.add(family)
     db.flush()
+    if leaves:
+        _free_places(db, family)
     present = {s.id: s for s in db.scalars(select(Student).where(Student.family_id == family.id))}
     for data in body.students:
         if data.id is None:
@@ -132,7 +152,7 @@ def list_families(db: Session = Depends(get_db)) -> list[FamilyView]:
 
 @office.post("/families", status_code=201)
 def add_family(body: FamilyData, db: Session = Depends(get_db)) -> FamilyView:
-    return _save(db, Family(account_id=str(uuid.uuid4())), body)
+    return _save(db, Family(account_id=new_account_id()), body)
 
 
 @office.put("/families/{family_id}")

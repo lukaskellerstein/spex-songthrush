@@ -31,7 +31,8 @@ the director's password.
   or closing the account, signs that person out everywhere. A closed account cannot be
   opened again.
 - **Parents** sign in at <http://localhost:8080> with a link sent to their email. It works
-  once, for 15 minutes. A parent account is made when the office adds the family.
+  once, for 15 minutes. A parent account is made when the office adds the family, or by the
+  first application to the school.
 
 ## School setup
 
@@ -68,6 +69,21 @@ the director's password.
   look through the planned lessons.
 - **Teachers** see their week and their students' contacts under "Můj rozvrh".
   **Parents** see their children's coming lessons under "Rozvrh" ("Lessons").
+
+## Joining the school
+
+- A **parent** applies without signing in, at <http://localhost:8080/apply> ("Přihláška do
+  školy"). The privacy notice there is a placeholder: the school must supply the text
+  (`apply.notice` in `web/src/i18n/`) before the form is used for real.
+- The **office** works under "Přihlášky". Each course has a waiting list, first come,
+  first served; when a place becomes free, the list says so and who is first.
+- The office can invite a child to a free trial lesson (30 minutes) and offer a place
+  (teacher, weekly time, room, optionally a start date). Both are checked for clashes and
+  the parent gets an email.
+- An offered place is held until the parent answers. It does not expire; the office can
+  withdraw it, and can reopen a declined application.
+- **Parents** accept or decline under "Nabídky" ("Offers"). Accepting puts the student in
+  the timetable from the start date.
 
 ## Messages
 

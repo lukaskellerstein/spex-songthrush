@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from songthrush.common.app import create_app
 from songthrush.common.config import Settings
 from songthrush.common.fields import ACCOUNT_SAVED
-from songthrush.school import api, families, office_email, teachers, timetable
+from songthrush.school import api, families, joining, office_email, teachers, timetable
 
 
 def build(settings: Settings) -> FastAPI:
@@ -16,6 +16,7 @@ def build(settings: Settings) -> FastAPI:
             teachers.router,
             timetable.router,
             office_email.router,
+            joining.router,
         ],
         subscriptions={ACCOUNT_SAVED: teachers.on_account_saved},
     )

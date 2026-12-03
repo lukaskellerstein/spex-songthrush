@@ -43,6 +43,9 @@ export function ParentSignIn() {
           </Stack>
         </form>
       )}
+      <Anchor component={Link} to="/apply">
+        {t('signin.toApply')}
+      </Anchor>
       <Anchor component={Link} to="/staff">
         {t('signin.toStaff')}
       </Anchor>

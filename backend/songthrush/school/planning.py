@@ -1,5 +1,6 @@
 """The rules of the weekly timetable, and the dated lessons that follow from it."""
 
+from dataclasses import dataclass
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
@@ -10,7 +11,9 @@ from sqlalchemy.orm import Session
 from songthrush.common import clock
 from songthrush.school import calendar
 from songthrush.school.models import (
+    Application,
     Building,
+    FreedPlace,
     GroupCourse,
     Instrument,
     Lesson,
@@ -25,11 +28,17 @@ from songthrush.school.models import (
 
 LENGTHS = (30, 45, 60)  # of an individual lesson, in minutes
 TRAVEL_MINUTES = 30  # between two buildings
+TRIAL_MINUTES = 30
+OPEN = ("waiting", "offered")  # applications that still hold their trial lesson
 PRAGUE = ZoneInfo("Europe/Prague")
 
 
+def day_of(moment: float) -> date:
+    return datetime.fromtimestamp(moment, PRAGUE).date()
+
+
 def today() -> date:
-    return datetime.fromtimestamp(clock.now(), PRAGUE).date()
+    return day_of(clock.now())
 
 
 def minutes(clock_time: str) -> int:
@@ -64,28 +73,140 @@ def check(
     weekly: WeeklyLesson,
     student_ids: list[int],
     length_minutes: int | None,
+    since: date | None = None,
+    application_id: int | None = None,
 ) -> None:
     """Refuse a weekly lesson that breaks a rule, and fill in its end.
 
-    `weekly` may be new or changed; it is compared with every other lesson of its term.
+    `weekly` may be new or changed; it is compared with every other lesson of its term,
+    with the offered places that are held, and with the trial lessons from `since` (none:
+    today) on. The application given does not count against itself.
     """
     with db.no_autoflush:
-        _check(db, weekly, student_ids, length_minutes)
+        _check(db, weekly, student_ids, length_minutes, since or today(), application_id)
+
+
+def _teacher_and_room(db: Session, teacher_id: str, room_id: int) -> tuple[Staff, Room]:
+    teacher, room = db.get(Staff, teacher_id), db.get(Room, room_id)
+    if room is None or teacher is None or teacher.role != "teacher" or not teacher.active:
+        raise _refuse("invalid")
+    return teacher, room
+
+
+def _check_place(
+    db: Session,
+    teacher: Staff,
+    room: Room,
+    weekday: int,
+    start: str,
+    end: str,
+    instrument: Instrument | None,
+) -> None:
+    """The building is open, the teacher can teach there, and the room fits the instrument."""
+    building = db.get(Building, room.building_id)
+    assert building is not None  # a room always has its building
+    if not any(
+        h["weekday"] == weekday and h["opens"] <= start and end <= h["closes"]
+        for h in building.hours
+    ):
+        raise _refuse("outside_opening_hours")
+    if not any(
+        h["building_id"] == building.id
+        and h["weekday"] == weekday
+        and h["start"] <= start
+        and end <= h["end"]
+        for h in teacher.hours
+    ):
+        raise _refuse("outside_teacher_hours")
+    if instrument is not None:
+        if instrument.needs == "drums" and not room.drum_room:
+            raise _refuse("needs_drum_room")
+        if instrument.needs == "piano" and not room.piano:
+            raise _refuse("needs_piano")
+
+
+def _end(start: str, length: int) -> str:
+    end = minutes(start) + length
+    if end >= 24 * 60:
+        raise _refuse("outside_opening_hours")
+    return clock_text(end)
+
+
+def _same_meeting(hold: Application, weekly: WeeklyLesson) -> bool:
+    """The held place is in this very group meeting."""
+    return weekly.group_id is not None and (
+        hold.group_id,
+        hold.offer_weekday,
+        hold.offer_start,
+        hold.offer_teacher_id,
+        hold.offer_room_id,
+    ) == (weekly.group_id, weekly.weekday, weekly.start, weekly.teacher_id, weekly.room_id)
+
+
+def _holds(db: Session, year: int, term: int, weekday: int) -> list[Application]:
+    query = select(Application).where(
+        Application.status == "offered",
+        Application.offer_year == year,
+        Application.offer_term == term,
+        Application.offer_weekday == weekday,
+    )
+    return list(db.scalars(query))
+
+
+def holds_on(db: Session, weekly: WeeklyLesson) -> list[Application]:
+    """The offered places that are held in this group meeting."""
+    holds = _holds(db, weekly.year, weekly.term, weekly.weekday)
+    return [hold for hold in holds if _same_meeting(hold, weekly)]
+
+
+def held_slot(application: Application) -> WeeklyLesson:
+    """The weekly time that an offer is for, as a lesson that is not saved."""
+    return WeeklyLesson(
+        year=application.offer_year,
+        term=application.offer_term,
+        weekday=application.offer_weekday,
+        start=application.offer_start,
+        end=application.offer_end,
+        teacher_id=application.offer_teacher_id,
+        room_id=application.offer_room_id,
+        instrument_id=application.instrument_id,
+        group_id=application.group_id,
+    )
+
+
+def meeting_like(db: Session, slot: WeeklyLesson) -> WeeklyLesson | None:
+    """The saved group meeting at exactly this time, with this teacher, in this room."""
+    if slot.group_id is None:
+        return None
+    return db.scalar(
+        select(WeeklyLesson)
+        .where(
+            WeeklyLesson.year == slot.year,
+            WeeklyLesson.term == slot.term,
+            WeeklyLesson.weekday == slot.weekday,
+            WeeklyLesson.start == slot.start,
+            WeeklyLesson.teacher_id == slot.teacher_id,
+            WeeklyLesson.room_id == slot.room_id,
+            WeeklyLesson.group_id == slot.group_id,
+        )
+        .order_by(WeeklyLesson.id)
+        .limit(1)
+    )
 
 
 def _check(
-    db: Session, weekly: WeeklyLesson, student_ids: list[int], length_minutes: int | None
+    db: Session,
+    weekly: WeeklyLesson,
+    student_ids: list[int],
+    length_minutes: int | None,
+    since: date,
+    application_id: int | None,
 ) -> None:
     year = db.get(SchoolYear, weekly.year)
-    teacher = db.get(Staff, weekly.teacher_id)
-    room = db.get(Room, weekly.room_id)
+    teacher, room = _teacher_and_room(db, weekly.teacher_id, weekly.room_id)
     students = [db.get(Student, key) for key in student_ids]
     if (
         year is None
-        or room is None
-        or teacher is None
-        or teacher.role != "teacher"
-        or not teacher.active
         or len(set(student_ids)) != len(student_ids)
         or any(student is None for student in students)
         or (weekly.instrument_id is None) == (weekly.group_id is None)
@@ -103,37 +224,21 @@ def _check(
         if instrument is None or length_minutes not in LENGTHS or len(student_ids) != 1:
             raise _refuse("invalid")
         length = length_minutes
-    begin = minutes(weekly.start)
-    end = begin + length
-    if end >= 24 * 60:
-        raise _refuse("outside_opening_hours")
-    weekly.end = clock_text(end)
+    weekly.end = _end(weekly.start, length)
+    _check_place(db, teacher, room, weekly.weekday, weekly.start, weekly.end, instrument)
 
-    building = db.get(Building, room.building_id)
-    assert building is not None  # a room always has its building
-    if not any(
-        h["weekday"] == weekly.weekday and h["opens"] <= weekly.start and weekly.end <= h["closes"]
-        for h in building.hours
-    ):
-        raise _refuse("outside_opening_hours")
-    if not any(
-        h["building_id"] == building.id
-        and h["weekday"] == weekly.weekday
-        and h["start"] <= weekly.start
-        and weekly.end <= h["end"]
-        for h in teacher.hours
-    ):
-        raise _refuse("outside_teacher_hours")
-
-    if instrument is not None:
-        if instrument.needs == "drums" and not room.drum_room:
-            raise _refuse("needs_drum_room")
-        if instrument.needs == "piano" and not room.piano:
-            raise _refuse("needs_piano")
+    holds = [
+        hold
+        for hold in _holds(db, weekly.year, weekly.term, weekly.weekday)
+        if hold.id != application_id
+    ]
     if group is not None:
-        if len(student_ids) > group.size_limit:
+        # Held places count as taken.
+        joined = {hold.student_id for hold in holds if _same_meeting(hold, weekly)}
+        count = len(joined | set(student_ids))
+        if count > group.size_limit:
             raise _refuse("group_full")
-        if len(student_ids) > room.size:
+        if count > room.size:
             raise _refuse("room_too_small")
         first_day = term_span(year, weekly.term)[0]
         for student in students:
@@ -141,35 +246,167 @@ def _check(
             if not group.min_age <= age_on(student.birth_date, first_day) <= group.max_age:
                 raise _refuse("wrong_age")
 
-    _check_clashes(db, weekly, set(student_ids), building.id)
-
-
-def _check_clashes(
-    db: Session, weekly: WeeklyLesson, student_ids: set[int], building_id: int
-) -> None:
-    query = select(WeeklyLesson, Room.building_id).join(Room, Room.id == WeeklyLesson.room_id)
-    query = query.where(
+    others = []
+    query = select(WeeklyLesson).where(
         WeeklyLesson.year == weekly.year,
         WeeklyLesson.term == weekly.term,
         WeeklyLesson.weekday == weekly.weekday,
     )
     if weekly.id is not None:
         query = query.where(WeeklyLesson.id != weekly.id)
-    for other, other_building in db.execute(query).all():
-        # Minutes between the two lessons; below zero they overlap.
+    for other in db.scalars(query):
+        taken = {place.student_id for place in places_of(db, other.id)}
+        others.append(Busy(other.teacher_id, other.room_id, other.start, other.end, taken))
+    others += [_held(hold) for hold in holds if not _same_meeting(hold, weekly)]
+
+    first, last = term_span(year, weekly.term)
+    trials = select(Application).where(
+        Application.status.in_(OPEN),
+        Application.trial_date >= max(first, since),
+        Application.trial_date <= last,
+    )
+    others += [
+        _trial(row)
+        for row in db.scalars(trials)
+        if row.id != application_id and row.trial_date.weekday() == weekly.weekday
+    ]
+    wanted = Busy(weekly.teacher_id, weekly.room_id, weekly.start, weekly.end, set(student_ids))
+    _check_clashes(db, wanted, others)
+
+
+@dataclass
+class Busy:
+    """A teacher, a room and students that are taken for a time span of one day."""
+
+    teacher_id: str
+    room_id: int
+    start: str
+    end: str
+    students: set[int]
+
+
+def _held(hold: Application) -> Busy:
+    return Busy(
+        hold.offer_teacher_id,
+        hold.offer_room_id,
+        hold.offer_start,
+        hold.offer_end,
+        {hold.student_id},
+    )
+
+
+def _trial(row: Application) -> Busy:
+    return Busy(
+        row.trial_teacher_id, row.trial_room_id, row.trial_start, row.trial_end, {row.student_id}
+    )
+
+
+def _building_of(db: Session, room_id: int) -> int:
+    room = db.get(Room, room_id)
+    assert room is not None
+    return room.building_id
+
+
+def _check_clashes(db: Session, wanted: Busy, others: list[Busy]) -> None:
+    for other in others:
+        # Minutes between the two; below zero they overlap.
         gap = max(
-            minutes(other.start) - minutes(weekly.end), minutes(weekly.start) - minutes(other.end)
+            minutes(other.start) - minutes(wanted.end), minutes(wanted.start) - minutes(other.end)
         )
-        same_teacher = other.teacher_id == weekly.teacher_id
+        same_teacher = other.teacher_id == wanted.teacher_id
         if gap < 0:
             if same_teacher:
                 raise _refuse("teacher_busy", 409)
-            if other.room_id == weekly.room_id:
+            if other.room_id == wanted.room_id:
                 raise _refuse("room_busy", 409)
-            if student_ids & {place.student_id for place in places_of(db, other.id)}:
+            if wanted.students & other.students:
                 raise _refuse("student_busy", 409)
-        elif same_teacher and other_building != building_id and gap < TRAVEL_MINUTES:
+        elif (
+            same_teacher
+            and gap < TRAVEL_MINUTES
+            and _building_of(db, other.room_id) != _building_of(db, wanted.room_id)
+        ):
             raise _refuse("travel_time", 409)
+
+
+def check_trial(
+    db: Session,
+    year: SchoolYear,
+    application: Application,
+    day: date,
+    start: str,
+    teacher_id: str,
+    room_id: int,
+) -> str:
+    """Refuse a trial lesson on a teaching day that clashes; give back when it ends.
+
+    It is compared with the dated lessons, the held places and the other trials of the day.
+    """
+    teacher, room = _teacher_and_room(db, teacher_id, room_id)
+    instrument = None
+    if application.instrument_id is not None:
+        instrument = db.get(Instrument, application.instrument_id)
+    end = _end(start, TRIAL_MINUTES)
+    _check_place(db, teacher, room, day.weekday(), start, end, instrument)
+
+    others = []
+    lessons = select(Lesson).where(Lesson.date == day, Lesson.status == "planned")
+    for lesson in db.scalars(lessons):
+        query = select(LessonStudent.student_id).where(LessonStudent.lesson_id == lesson.id)
+        others.append(
+            Busy(
+                lesson.teacher_id,
+                lesson.room_id,
+                lesson.start,
+                lesson.end,
+                set(db.scalars(query)),
+            )
+        )
+    for term in (1, 2):
+        first, last = term_span(year, term)
+        if first <= day <= last:
+            others += [
+                _held(hold)
+                for hold in _holds(db, year.year, term, day.weekday())
+                if hold.id != application.id and hold.offer_starts_on <= day
+            ]
+    trials = select(Application).where(
+        Application.status.in_(OPEN),
+        Application.trial_date == day,
+        Application.id != application.id,
+    )
+    others += [_trial(row) for row in db.scalars(trials)]
+    _check_clashes(db, Busy(teacher_id, room_id, start, end, {application.student_id}), others)
+    return end
+
+
+def _freed_like(slot: WeeklyLesson):
+    return select(FreedPlace).where(
+        FreedPlace.instrument_id == slot.instrument_id,
+        FreedPlace.group_id == slot.group_id,
+        FreedPlace.year == slot.year,
+        FreedPlace.term == slot.term,
+        FreedPlace.weekday == slot.weekday,
+        FreedPlace.start == slot.start,
+        FreedPlace.teacher_id == slot.teacher_id,
+    )
+
+
+def free(db: Session, slot: WeeklyLesson) -> None:
+    """A place in this weekly time became free: the waiting list shows it."""
+    year = db.get(SchoolYear, slot.year)
+    assert year is not None
+    if term_span(year, slot.term)[1] < today() or db.scalar(_freed_like(slot)):
+        return
+    keys = ("instrument_id", "group_id", "year", "term", "weekday", "start")
+    values = {key: getattr(slot, key) for key in (*keys, "teacher_id", "room_id")}
+    db.add(FreedPlace(**values))
+    db.flush()
+
+
+def take_freed(db: Session, slot: WeeklyLesson) -> None:
+    for row in db.scalars(_freed_like(slot)):
+        db.delete(row)
 
 
 def lock_year(db: Session, year: int) -> SchoolYear | None:
@@ -283,6 +520,8 @@ def remove(db: Session, weekly: WeeklyLesson) -> None:
         raise _refuse("lesson_used", 409)
     for lesson in lessons:
         _drop(db, lesson)
+    if places_of(db, weekly.id):
+        free(db, weekly)
     for place in places_of(db, weekly.id):
         db.delete(place)
     db.flush()

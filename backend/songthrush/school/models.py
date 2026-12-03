@@ -2,7 +2,17 @@ from datetime import date
 from datetime import date as Day
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Date, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Date,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from songthrush.common.db import Base
@@ -162,3 +172,52 @@ class LessonStudent(Base):
     mark: Mapped[str | None] = mapped_column(String(20))
     # attended, excused, not_excused, cancelled_teacher
     note: Mapped[str] = mapped_column(Text, default="")
+
+
+class Application(Base):
+    """A wish to join a course. While waiting or offered it can have a trial lesson; while
+    offered it holds a weekly time (the offer_ columns)."""
+
+    __tablename__ = "applications"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
+    # Exactly one of the two, as in a weekly lesson.
+    instrument_id: Mapped[int | None] = mapped_column(ForeignKey("instruments.id"))
+    group_id: Mapped[int | None] = mapped_column(ForeignKey("group_courses.id"))
+    days: Mapped[list[int]] = mapped_column(JSON)  # weekdays that suit, 0 is Monday
+    times: Mapped[str] = mapped_column(Text)
+    plays: Mapped[str] = mapped_column(Text)  # what the child already plays
+    created_at: Mapped[float] = mapped_column(Float(precision=53))  # the order of the list
+    status: Mapped[str] = mapped_column(String(20))  # waiting, offered, accepted, declined
+    # The trial_ columns are all set or all empty, and so are the offer_ columns. They are
+    # typed as set: read them only after the status or trial_date says that they are.
+    trial_date: Mapped[date] = mapped_column(Date, nullable=True)
+    trial_start: Mapped[str] = mapped_column(String(5), nullable=True)
+    trial_end: Mapped[str] = mapped_column(String(5), nullable=True)
+    trial_teacher_id: Mapped[str] = mapped_column(ForeignKey("staff.id"), nullable=True)
+    trial_room_id: Mapped[int] = mapped_column(ForeignKey("rooms.id"), nullable=True)
+    offer_year: Mapped[int] = mapped_column(ForeignKey("school_years.year"), nullable=True)
+    offer_term: Mapped[int] = mapped_column(Integer, nullable=True)
+    offer_weekday: Mapped[int] = mapped_column(Integer, nullable=True)
+    offer_start: Mapped[str] = mapped_column(String(5), nullable=True)
+    offer_end: Mapped[str] = mapped_column(String(5), nullable=True)
+    offer_teacher_id: Mapped[str] = mapped_column(ForeignKey("staff.id"), nullable=True)
+    offer_room_id: Mapped[int] = mapped_column(ForeignKey("rooms.id"), nullable=True)
+    offer_starts_on: Mapped[date] = mapped_column(Date, nullable=True)
+
+
+class FreedPlace(Base):
+    """A weekly time of a course that became free, until it is offered or dismissed."""
+
+    __tablename__ = "freed_places"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    instrument_id: Mapped[int | None] = mapped_column(ForeignKey("instruments.id"))
+    group_id: Mapped[int | None] = mapped_column(ForeignKey("group_courses.id"))
+    year: Mapped[int] = mapped_column(ForeignKey("school_years.year"))
+    term: Mapped[int] = mapped_column(Integer)
+    weekday: Mapped[int] = mapped_column(Integer)
+    start: Mapped[str] = mapped_column(String(5))
+    teacher_id: Mapped[str] = mapped_column(ForeignKey("staff.id"))
+    room_id: Mapped[int] = mapped_column(ForeignKey("rooms.id"))

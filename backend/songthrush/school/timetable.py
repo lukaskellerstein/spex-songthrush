@@ -150,14 +150,20 @@ def save(db: Session, weekly: WeeklyLesson, body: WeeklyData) -> None:
     year = planning.lock_year(db, body.year)
     if year is None or (not new and (weekly.year, weekly.term) != (body.year, body.term)):
         raise HTTPException(422, "invalid")
+    first, last = planning.term_span(year, body.term)
+    since = planning.today()
+    if new and body.instrument_id is not None and body.students:
+        # A new individual lesson has no dates before its student starts.
+        since = max(since, body.students[0].starts_on or first)
+    taken = 0 if new else len(planning.places_of(db, weekly.id))
     for key in ("year", "term", "weekday", "start", "teacher_id", "room_id"):
         setattr(weekly, key, getattr(body, key))
     weekly.instrument_id, weekly.group_id = body.instrument_id, body.group_id
-    planning.check(db, weekly, [p.student_id for p in body.students], body.length_minutes)
+    ids = [p.student_id for p in body.students]
+    planning.check(db, weekly, ids, body.length_minutes, since=since)
     db.add(weekly)
     db.flush()
 
-    first, last = planning.term_span(year, body.term)
     default = first if new else min(max(first, planning.today()), last)
     present = {p.student_id: p for p in planning.places_of(db, weekly.id)}
     for data in body.students:
@@ -171,6 +177,8 @@ def save(db: Session, weekly: WeeklyLesson, body: WeeklyData) -> None:
             place.starts_on = max(data.starts_on, first)
     for place in present.values():
         db.delete(place)
+    if len(body.students) < taken:
+        planning.free(db, weekly)
     planning.sync(db, weekly, since=None if new else planning.today())
 
 
@@ -179,6 +187,12 @@ def _weekly(db: Session, weekly_id: int) -> WeeklyLesson:
     if weekly is None:
         raise HTTPException(404, "not_found")
     return weekly
+
+
+def _refuse_if_held(db: Session, weekly: WeeklyLesson) -> None:
+    """A group time with an offered place cannot move or go: withdraw the offer first."""
+    if planning.holds_on(db, weekly):
+        raise HTTPException(409, "offer_held")
 
 
 @office.get("")
@@ -202,6 +216,10 @@ def add_weekly(body: WeeklyData, db: Session = Depends(get_db)) -> WeeklyView:
 @office.put("/{weekly_id}")
 def change_weekly(weekly_id: int, body: WeeklyData, db: Session = Depends(get_db)) -> WeeklyView:
     weekly = _weekly(db, weekly_id)
+    planning.lock_year(db, weekly.year)
+    slot = ("weekday", "start", "teacher_id", "room_id", "group_id")
+    if any(getattr(weekly, key) != getattr(body, key) for key in slot):
+        _refuse_if_held(db, weekly)
     save(db, weekly, body)
     db.commit()
     return _view(db, weekly)
@@ -211,6 +229,7 @@ def change_weekly(weekly_id: int, body: WeeklyData, db: Session = Depends(get_db
 def remove_weekly(weekly_id: int, db: Session = Depends(get_db)) -> None:
     weekly = _weekly(db, weekly_id)
     planning.lock_year(db, weekly.year)
+    _refuse_if_held(db, weekly)
     planning.remove(db, weekly)
     db.commit()
 
