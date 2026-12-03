@@ -8,7 +8,7 @@ from st_common.errors import ApiError, not_found
 from st_common.events import emit
 
 from .models import (Application, Availability, Concert, Course, Enrolment, Family, FreeTime, Lesson, Participant,
-                     ProgramItem, Slot, Student, Teacher)
+                     ProgramItem, Slot, Student, Teacher, Term)
 
 
 def publish_family(s, f: Family) -> None:
@@ -91,12 +91,36 @@ def mark_left(s, family_id: str, left_on: date) -> None:
     f.left_on = left_on
 
 
+def departed_since(s, f: Family) -> date | None:
+    """The day the family left, or None while it is still with us.
+
+    Marked by the office, or simply gone: no place in a term that has not ended
+    and no open application (the waiting list counts as open).
+    """
+    from . import joining
+
+    mine = select(Student.id).where(Student.family_id == f.id)
+    places = list(s.execute(select(Enrolment, Term).join(Term, Term.id == Enrolment.term_id)
+                            .where(Enrolment.student_id.in_(mine))))
+    current = any(e.status in joining.HOLDING and e.ends is None and term.ends >= clock.today()
+                  for e, term in places)
+    if f.left_on:
+        return None if current else f.left_on
+    applications = list(s.scalars(select(Application).where(Application.student_id.in_(mine))))
+    if current or any(a.status in joining.OPEN for a in applications):
+        return None
+    days = [e.ends or term.ends for e, term in places] + [a.created_at.date() for a in applications]
+    return max(days) if days else None
+
+
 def erase_departed(s) -> None:
     """One year after a family left, its data goes (invoices are billing's and stay)."""
     today = clock.today()
-    for f in list(s.scalars(select(Family).where(Family.left_on.is_not(None)))):
-        year_later = f.left_on.replace(year=f.left_on.year + 1, day=min(f.left_on.day, 28)
-                                       if f.left_on.month == 2 else f.left_on.day)
+    for f in list(s.scalars(select(Family))):
+        since = departed_since(s, f)
+        if since is None:
+            continue
+        year_later = since.replace(year=since.year + 1, day=min(since.day, 28) if since.month == 2 else since.day)
         if today < year_later:
             continue
         ids = list(s.scalars(select(Student.id).where(Student.family_id == f.id)))

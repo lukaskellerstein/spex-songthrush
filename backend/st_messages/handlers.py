@@ -60,6 +60,7 @@ def _invoice(category):
 HANDLERS = {
     "family.saved": family_saved, "family.erased": family_erased, "enrolment.saved": enrolment_saved,
     "year.saved": year_saved, "signin.link_requested": signin, "lesson.cancelled": cancelled,
-    "place.offered": _simple("place_offered"), "makeup.booked": _simple("makeup_booked"),
+    "place.offered": _simple("place_offered"),
+    "reenrolment.asked": _simple("reenrolment"), "place.lapsed": _simple("lapsed"), "makeup.booked": _simple("makeup_booked"),
     "invoice.sent": _invoice("invoice"), "invoice.reminder": _invoice("reminder"),
 }

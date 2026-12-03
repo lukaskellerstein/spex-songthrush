@@ -162,6 +162,7 @@ class Rental(Base):
     student_id: Mapped[str] = mapped_column(String(36))
     student_name: Mapped[str]
     from_term_id: Mapped[str] = mapped_column(String(36))
+    replaces_id: Mapped[str | None] = mapped_column(String(36))  # swapped for another of its kind
     started: Mapped[dt.date]
     returned_on: Mapped[dt.date | None]
     return_condition: Mapped[str] = mapped_column(default="")

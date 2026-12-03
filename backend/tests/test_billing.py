@@ -283,3 +283,35 @@ def test_access_rules(w, db):
     for path in ("invoices", "unpaid", "payments/unmatched", "refunds", "instruments", "rentals", "students",
                  "terms", "preview?term_id=t1", "payroll?year=2026&month=9", "prices/y", "rates", "overview"):
         assert client("office").get(f"/api/billing/{path}").status_code == 200, path
+
+
+def test_swapping_a_rented_instrument_charges_rent_and_deposit_once(w):
+    small = instruments.add(w.s, "V-1", "violin", "1/2")
+    big = instruments.add(w.s, "V-2", "violin", "3/4")
+    flute = instruments.add(w.s, "F-1", "flute")
+    w.enrol("e1", student="anna")
+    first = instruments.rent(w.s, small.id, "anna", "t1")
+    invoicing.send(w.s, "t1")
+    instruments.give_back(w.s, first.id, "good", good=True, repair=False)
+    second = instruments.rent(w.s, big.id, "anna", "t1")
+    assert invoicing.send(w.s, "t1") == 0
+    assert not instruments.deposit_due(w.s, first) and second.deposit_invoice_id
+    instruments.rent(w.s, flute.id, "anna", "t1")  # another instrument is a second rental
+    invoicing.send(w.s, "t1")
+    assert w.lines(w.invoices()[-1]) == [("deposit", 2000), ("rent", 900)]
+
+
+def test_swapping_before_the_invoice_also_charges_once(w):
+    small = instruments.add(w.s, "V-1", "violin", "1/2")
+    big = instruments.add(w.s, "V-2", "violin", "3/4")
+    w.enrol("e1", student="anna")
+    first = instruments.rent(w.s, small.id, "anna", "t1")
+    instruments.give_back(w.s, first.id, "good", good=True, repair=False)
+    instruments.rent(w.s, big.id, "anna", "t1")
+    invoicing.send(w.s, "t1")
+    assert w.lines(w.invoices()[0]) == [("course", 7800), ("deposit", 2000), ("rent", 900)]
+
+
+def test_the_office_sees_which_lessons_hold_up_the_month(w):
+    lesson(w, "d", state="unmarked", day="2026-09-15")
+    assert payroll.month(w.s, 2026, 9)["unmarked_lessons"] == [{"date": "2026-09-15", "teacher": "Anna"}]

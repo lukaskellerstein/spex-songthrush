@@ -124,3 +124,14 @@ def test_erasure_removes_the_log_and_the_files(app, box):
     bus("lesson.cancelled", CANCEL)
     bus("family.erased", {"id": "f1"})
     assert files(box, "email") == [] and files(box, "sms") == []
+
+
+def test_re_enrolment_and_lapse_emails(app, box):
+    bus = Bus(app)
+    family(bus, language="en")
+    values = {"family_id": "f1", "student_name": "Eliska", "course_cs": "Klavír", "course_en": "Piano",
+              "teacher_name": "Anna", "weekday": 1, "time": "15:00", "date": "2027-01-15"}
+    bus("reenrolment.asked", values)
+    bus("place.lapsed", values)
+    mails = files(box, "email")
+    assert len(mails) == 2 and any("15 January 2027" in m for m in mails) and all("Eliska" in m for m in mails)

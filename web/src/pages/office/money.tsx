@@ -117,6 +117,7 @@ export function Instruments() {
   return (
     <>
       <Card title="Půjčit nástroj">
+        <p>Výměna velikosti: nejdřív zapište vrácení, potom půjčte nový nástroj. Nájem ani záloha se pak neúčtují znovu.</p>
         <Form reset submit="Půjčit" fields={[
           { name: "instrument_id", label: "Nástroj", type: "select", options: items.data.filter((i) => i.status === "available").map((i) => [i.id, `${i.number} ${kind(i.kind)} ${i.size}`]) },
           { name: "student_id", label: "Student", type: "select", options: students.data?.map((s) => [s.id, `${s.name} (${s.family_name})`]) },
@@ -165,6 +166,9 @@ export function Payroll() {
       {!data ? <Loading /> : (
         <>
           <p>{data.closed ? "Měsíc je uzavřený a už se nezmění." : data.unmarked ? `Neoznačených lekcí: ${data.unmarked}. Nejdřív je musí učitelé označit.` : "Všechny lekce jsou označené."}</p>
+          {data.unmarked > 0 && (
+            <Table head={["Neoznačená lekce", "Učitel"]} rows={data.unmarked_lessons.map((x: any) => [date(x.date), x.teacher])} />
+          )}
           <Table head={["Učitel", "Individuální h", "Skupinové h", "Sazby", "Odměna"]} rows={data.rows.map((r: any) => [
             r.teacher, (r.individual_minutes / 60).toFixed(2), (r.group_minutes / 60).toFixed(2),
             r.individual_rate == null ? "chybí sazba" : `${r.individual_rate} / ${r.group_rate}`, r.pay == null ? "?" : money(r.pay),

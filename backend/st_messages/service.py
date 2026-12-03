@@ -34,10 +34,15 @@ def queue(s, category: str, family_id: str | None, channel: str, to: str, subjec
                   body=body))
 
 
+# Messages about keeping a place follow the same choice as the offer of one.
+SAME_CHOICE = {"reenrolment": "place_offered", "lapsed": "place_offered"}
+
+
 def notify(s, category: str, family_id: str, values: dict, to: str | None = None, language: str | None = None):
     contact = s.get(Contact, family_id)
     to = to or (contact.email if contact else None)
-    if to is None or (category in CHOICES and not preferences(s, family_id)[category]):
+    choice = SAME_CHOICE.get(category, category)
+    if to is None or (choice in CHOICES and not preferences(s, family_id)[choice]):
         return
     subject, body = render(category, language or contact.language, values)
     queue(s, category, family_id, "email", to, subject, body)

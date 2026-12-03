@@ -54,13 +54,16 @@ The seven instruments for individual lessons are there from the start.
 | Before a term | Rozvrh → Potvrzení | ask current students to confirm, with a date |
 | Two weeks before a term | Faktury | check the list, send. Press again later for late joiners |
 | Weekly | Platby | load the bank file, sort out the rest, look at unpaid and money back |
+| Another time, teacher or group | Rodiny | "Změnit čas / učitele". Do not end the place and offer a new one: that bills again |
+| Another instrument size | Nástroje | record the return first, then rent the new one (within 14 days) |
 | Teacher ill | Lekce | cancel all their lessons for those days |
 | After a month | Uzávěrka | close it, download the file for the accountant |
 | Family leaves | Rodiny | "Rodina odchází"; data is deleted a year later |
 
 The system does these by itself, once an hour: lapse unconfirmed places, reminders and the
 make-up block for unpaid invoices, money back after a term ends, deletion of
-departed families.
+departed families. A family counts as departed when you marked it so, or when it
+has had no place and no open application (the waiting list is open).
 
 ## Backups and restore
 
@@ -101,6 +104,8 @@ transfer.
   (`backend/st_billing/cards.py`).
 - Set your bank account: `BANK_ACCOUNT=123456789/0100`. Invoices show a
   placeholder until then.
+- Behind a proxy, set `TRUSTED_PROXY` (gateway) to its address, so that request
+  limits count each visitor and not the proxy.
 - Set `DB_PASSWORD` **before the first start**, serve over HTTPS, and set
   `COOKIE_SECURE=1` and `PUBLIC_URL`. By default it listens on this computer only.
 - Have the accountant and a lawyer look at the invoice and the handling of

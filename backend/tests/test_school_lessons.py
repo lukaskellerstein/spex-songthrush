@@ -171,3 +171,109 @@ def test_a_family_that_left_is_erased_after_one_year(school):
     people.erase_departed(w.s)
     assert not w.s.get(models.Family, family_id) and w.events("family.erased") == [{"id": family_id}]
     assert w.s.query(models.Student).count() == 0 and w.s.query(models.Participant).count() == 0
+
+
+# ---------- found in review ----------
+
+def test_changing_a_students_time_keeps_one_place_and_one_price(school):
+    w, e, parts = setup_one(school)
+    at(D(2026, 10, 10))
+    before = (e.id, e.total_lessons, e.billable_lessons)
+    joining.change_place(w.s, e.id, from_date=D(2026, 10, 15), teacher_id=w.boris.id, room_id=w.piano.id,
+                         weekday=THU, start=T(16))
+    assert (e.id, e.total_lessons, e.billable_lessons) == before and e.status == "active"
+    mine = [(x.date, x.teacher_id) for _, x in w.parts(e)]
+    assert all(t == w.anna.id for d, t in mine if d < D(2026, 10, 15))
+    assert all(t == w.boris.id and d.weekday() == THU for d, t in mine if d >= D(2026, 10, 15))
+    assert w.s.query(models.Enrolment).count() == 1
+    assert w.events("enrolment.saved")[-1]["teacher_id"] == w.boris.id
+    w.enrol(email="new@example.com", child="Novy", starts=D(2026, 10, 20))  # the old time is free again
+
+
+def test_a_cancellation_marked_after_the_lesson_sends_no_text_message(school):
+    w, e, parts = setup_one(school)
+    at(D(2026, 9, 1), 19)
+    lessons.mark(w.s, w.anna.id, parts[0][0].id, "teacher_cancelled", None)
+    assert w.events("lesson.cancelled")[-1]["same_day"] is False
+
+
+def test_a_place_still_attended_is_not_free(school):
+    w = World(school)
+    slot = joining.create_group_slot(w.s, w.theory.id, w.t1.id, w.anna.id, w.hall.id, THU, T(16))
+    first = joining.offer_group(w.s, w.apply(course=w.theory).id, slot.id)
+    joining.accept(w.s, first.id)
+    joining.end(w.s, first.id, D(2026, 12, 17))
+    assert joining.free_places(w.s, slot) == 2
+    at(D(2026, 12, 18))
+    assert joining.free_places(w.s, slot) == 3
+
+
+def test_families_are_told_to_confirm_and_when_a_place_lapses(school):
+    w, e, parts = setup_one(school)
+    at(D(2027, 1, 5))
+    assert code(joining.open_reenrolment, w.s, w.t1.id, w.t2.id, D(2027, 2, 15)) == "bad_dates"
+    joining.open_reenrolment(w.s, w.t1.id, w.t2.id, D(2027, 1, 15))
+    assert w.events("reenrolment.asked")[0]["date"] == "2027-01-15"
+    at(D(2027, 1, 16))
+    joining.lapse_unconfirmed(w.s)
+    assert w.events("place.lapsed")[0]["family_id"] == fam(w, e)
+
+
+def test_families_that_simply_stop_or_never_join_are_erased_too(school):
+    w, e, parts = setup_one(school)          # term 1 only, never asked on
+    never = w.apply(email="x@example.com", child="X")
+    joining.withdraw(w.s, never.id)          # withdrawn on 20 August 2026
+    waiting = w.apply(email="w@example.com", child="W")
+    joining.wait(w.s, waiting.id)
+    stays, gone, waits = fam(w, e), never.family_id, waiting.family_id
+    at(D(2027, 8, 21))
+    people.erase_departed(w.s)
+    assert [w.s.get(models.Family, f) is not None for f in (stays, gone, waits)] == [True, False, True]
+    at(D(2028, 2, 1))                        # a year after term 1 ended
+    people.erase_departed(w.s)
+    assert w.s.get(models.Family, stays) is None and w.s.get(models.Family, waits)
+
+
+def test_a_stranger_using_the_public_form_cannot_stop_erasure(school):
+    w, e, parts = setup_one(school)
+    family_id = fam(w, e)
+    people.mark_left(w.s, family_id, D(2026, 9, 10))
+    at(D(2027, 3, 1))
+    w.apply(email="jana@example.com", child="Intruder")
+    assert w.s.get(models.Family, family_id).left_on == D(2026, 9, 10)
+    at(D(2027, 9, 10))
+    people.erase_departed(w.s)
+    assert w.s.get(models.Family, family_id) is None
+
+
+def test_a_returning_family_the_office_takes_back_is_kept(school):
+    w, e, parts = setup_one(school)
+    family_id = fam(w, e)
+    people.mark_left(w.s, family_id, D(2026, 9, 10))
+    at(D(2027, 3, 1))
+    joining.wait(w.s, w.apply(email="jana@example.com").id)
+    at(D(2027, 9, 10))
+    people.erase_departed(w.s)
+    assert w.s.get(models.Family, family_id)
+
+
+def test_another_teacher_can_take_over_at_the_same_time(school):
+    w, e, parts = setup_one(school)
+    at(D(2026, 10, 10))
+    old = w.parts(e)[-1][1]
+    joining.change_place(w.s, e.id, from_date=D(2026, 10, 15), teacher_id=w.boris.id, room_id=old.room_id,
+                         weekday=old.date.weekday(), start=old.start)
+    after = [x for _, x in w.parts(e) if x.date >= D(2026, 10, 15)]
+    assert after and all(x.teacher_id == w.boris.id and x.start == old.start for x in after)
+
+
+def test_moving_to_another_group_keeps_the_place(school):
+    w = World(school)
+    first = joining.create_group_slot(w.s, w.theory.id, w.t1.id, w.anna.id, w.hall.id, THU, T(16))
+    second = joining.create_group_slot(w.s, w.theory.id, w.t1.id, w.anna.id, w.hall.id, THU, T(18))
+    e = joining.offer_group(w.s, w.apply(course=w.theory).id, first.id)
+    joining.accept(w.s, e.id)
+    total = e.total_lessons
+    joining.change_place(w.s, e.id, from_date=D(2026, 10, 1), slot_id=second.id)
+    assert e.slot_id == second.id and e.total_lessons == total
+    assert all(x.slot_id == (second.id if x.date >= D(2026, 10, 1) else first.id) for _, x in w.parts(e))

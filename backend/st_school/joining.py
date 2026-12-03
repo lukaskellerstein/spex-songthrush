@@ -1,7 +1,7 @@
 """Applying, trial lessons, offers, the waiting list, weekly slots and re-enrolment."""
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 
 from st_common import clock
 from st_common.errors import ApiError, not_found
@@ -16,7 +16,8 @@ OPEN = ("new", "trial", "waiting", "offered")
 
 
 def apply(s, *, parent_name, email, phone, language, child_name, birth_date, course_id, duration, preferred,
-          experience, family_id: str | None = None) -> Application:
+          experience, family_id: str | None = None,
+          by_family: bool = False) -> Application:
     course = s.get(Course, course_id)
     if course is None or not course.active:
         raise ApiError("invalid", fields="course")
@@ -26,12 +27,13 @@ def apply(s, *, parent_name, email, phone, language, child_name, birth_date, cou
         raise ApiError("invalid", fields="birth_date")
     if family_id:
         family = s.get(Family, family_id)
+        if by_family:
+            family.left_on = None
     else:
         # An address we know joins its family; the stored contact is not overwritten.
         family = s.scalar(select(Family).where(Family.email == email.strip().lower()))
         if family is None:
             family = people.create_family(s, parent_name, email, phone, language)
-    family.left_on = None
     name = child_name.strip()
     student = s.scalar(select(Student).where(Student.family_id == family.id, Student.birth_date == birth_date,
                                              func.lower(Student.name) == name.lower()))
@@ -60,8 +62,15 @@ def get_application(s, application_id: str, *allowed: str) -> Application:
     return app
 
 
+def _came_back(s, student_id: str) -> None:
+    """The office is working with the family again: it is no longer leaving."""
+    s.get(Family, s.get(Student, student_id).family_id).left_on = None
+
+
 def wait(s, application_id: str) -> None:
-    get_application(s, application_id, "new", "trial", "declined").status = "waiting"
+    app = get_application(s, application_id, "new", "trial", "declined")
+    app.status = "waiting"
+    _came_back(s, app.student_id)
 
 
 def withdraw(s, application_id: str) -> None:
@@ -100,6 +109,7 @@ def trial(s, application_id: str, teacher_id: str, room_id: str, day: date, star
     s.flush()
     s.add(Participant(lesson_id=lesson.id, student_id=app.student_id))
     app.status = "trial"
+    _came_back(s, app.student_id)
     lessons.publish(s, lesson)
     return lesson
 
@@ -180,6 +190,7 @@ def _start_date(term: Term, wanted: date | None) -> date:
 
 def _offered(s, app: Application, e: Enrolment) -> None:
     app.status, app.enrolment_id = "offered", e.id
+    _came_back(s, app.student_id)
     slot = s.get(Slot, e.slot_id)
     course = s.get(Course, slot.course_id)
     student = s.get(Student, app.student_id)
@@ -225,8 +236,9 @@ def offer_group(s, application_id, slot_id, starts=None) -> Enrolment:
 
 def free_places(s, slot: Slot) -> int:
     s.flush()
-    taken = s.scalar(select(func.count()).select_from(Enrolment)
-                     .where(Enrolment.slot_id == slot.id, Enrolment.status.in_(HOLDING), Enrolment.ends.is_(None)))
+    taken = s.scalar(select(func.count()).select_from(Enrolment).where(
+        Enrolment.slot_id == slot.id, Enrolment.status.in_((*HOLDING, "ended")),
+        or_(Enrolment.ends >= clock.today(), Enrolment.ends.is_(None) & (Enrolment.status != "ended"))))
     return s.get(Course, slot.course_id).capacity - taken
 
 
@@ -337,11 +349,21 @@ def end(s, enrolment_id: str, last_day: date) -> None:
         _application_of(s, e, "withdrawn")
 
 
+def _tell(s, type_: str, e: Enrolment, day: date) -> None:
+    slot = s.get(Slot, e.slot_id)
+    course = s.get(Course, slot.course_id)
+    student = s.get(Student, e.student_id)
+    emit(s, type_, {
+        "family_id": student.family_id, "student_name": student.name, "course_cs": course.name_cs,
+        "course_en": course.name_en, "teacher_name": s.get(Teacher, slot.teacher_id).name, "weekday": slot.weekday,
+        "time": slot.start.strftime("%H:%M"), "date": day})
+
+
 def open_reenrolment(s, from_term_id: str, to_term_id: str, confirm_by: date) -> dict:
     """Offer every current student the same time and teacher in the next term."""
     scheduling.lock(s)
     source, target = calendar.get_term(s, from_term_id), calendar.get_term(s, to_term_id)
-    if target.starts <= source.ends or confirm_by < clock.today() or confirm_by > target.ends:
+    if target.starts <= source.ends or confirm_by < clock.today() or confirm_by >= target.starts:
         raise ApiError("bad_dates")
     asked, failed = 0, []
     rows = s.scalars(select(Enrolment).where(Enrolment.term_id == source.id, Enrolment.status == "active",
@@ -358,8 +380,9 @@ def open_reenrolment(s, from_term_id: str, to_term_id: str, confirm_by: date) ->
                     slot = create_slot(s, s.get(Course, old_slot.course_id), target, old_slot.teacher_id,
                                        old_slot.room_id, old_slot.weekday, old_slot.start, old_slot.duration,
                                        origin_id=old_slot.id)
-                _join(s, old.student_id, slot, "awaiting", target.starts, old.price_code,
-                      confirm_by=confirm_by, previous_id=old.id)
+                new = _join(s, old.student_id, slot, "awaiting", target.starts, old.price_code,
+                            confirm_by=confirm_by, previous_id=old.id)
+                _tell(s, "reenrolment.asked", new, confirm_by)
             asked += 1
         except ApiError as error:
             failed.append({"student": s.get(Student, old.student_id).name, "code": error.code})
@@ -388,5 +411,58 @@ def lapse_unconfirmed(s) -> None:
     scheduling.lock(s)
     for e in list(s.scalars(select(Enrolment).where(Enrolment.status == "awaiting",
                                                     Enrolment.confirm_by < clock.today()))):
+        _tell(s, "place.lapsed", e, e.confirm_by)
         e.status = "lapsed"
         _leave(s, e)
+
+
+def change_place(s, enrolment_id: str, *, from_date: date, teacher_id=None, room_id=None, weekday=None, start=None,
+                 slot_id=None) -> None:
+    """Another time, teacher, room or group from `from_date`. The same place at the same
+    price: nothing is invoiced again and no money moves."""
+    scheduling.lock(s)
+    e = _offer_of(s, enrolment_id, "active", "awaiting", "offered")
+    old = s.get(Slot, e.slot_id)
+    course = s.get(Course, old.course_id)
+    term = s.get(Term, e.term_id)
+    first = max(from_date, e.starts, clock.today())
+    if first > term.ends or e.ends:
+        raise ApiError("outside_term")
+    # Lessons still ahead that carry nothing yet (no mark, no make-up) move over.
+    moving = [(p, x) for p, x in lessons.participants_of(s, e.id)
+              if x.date >= first and not lessons.started(x) and x.state == "scheduled" and p.mark is None]
+    for p, _ in moving:
+        s.delete(p)
+    s.flush()
+    for _, x in moving:
+        if not lessons.participants(s, x.id):
+            x.state = "removed"
+        lessons.publish(s, x)
+    s.flush()
+    if course.kind == "group":
+        new = s.get(Slot, slot_id) if slot_id else None
+        if new is None or not new.active or new.id == old.id or new.course_id != course.id or new.term_id != term.id:
+            raise ApiError("invalid", fields="slot_id")
+        if free_places(s, new) < 1:
+            raise ApiError("group_full", 409)
+    else:
+        if None in (teacher_id, room_id, weekday, start):
+            raise ApiError("invalid", fields="teacher_id, room_id, weekday, start")
+        old.active = False  # before the new one, so the two do not clash
+        new = create_slot(s, course, term, teacher_id, room_id, weekday, start, old.duration, from_date=first)
+    rows = s.scalars(select(Lesson).where(Lesson.slot_id == new.id, Lesson.date >= first, Lesson.state != "removed")
+                     .order_by(Lesson.date))
+    for x in list(rows):
+        if lessons.started(x):
+            continue
+        if x.state == "scheduled":
+            scheduling.check_clashes(s, x.date, x.start, x.duration, x.room_id, x.teacher_id, [e.student_id],
+                                     exclude=x.id)
+        if not s.scalar(select(Participant.id).where(Participant.lesson_id == x.id,
+                                                     Participant.student_id == e.student_id)):
+            s.add(Participant(lesson_id=x.id, student_id=e.student_id, enrolment_id=e.id))
+        s.flush()
+        lessons.publish(s, x)
+    e.slot_id = new.id
+    if e.status == "active":
+        publish_enrolment(s, e)

@@ -113,7 +113,7 @@ def consent(student_id: str, body: Consent, s: Db, who=Parent):
 @router.post("/me/applications")
 def apply_signed_in(body: Child, s: Db, who=Parent):
     family = s.get(Family, who.family_id)
-    joining.apply(s, family_id=family.id, parent_name=family.name, email=family.email, phone=family.phone,
+    joining.apply(s, family_id=family.id, by_family=True, parent_name=family.name, email=family.email, phone=family.phone,
                   language=family.language, **body.model_dump())
     return {"received": True}
 

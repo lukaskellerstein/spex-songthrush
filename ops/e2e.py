@@ -72,6 +72,10 @@ for path in ("/api/school/families", "/api/billing/invoices", "/api/messages/log
 anonymous("/internal/session")  # falls through to the web app, never to identity
 step("web served; forged role headers are ignored")
 
+for _ in range(30):  # a whole school behind one address, e.g. on invoice day
+    anonymous("/api/identity/link", {"email": "nobody@example.com"})
+step("thirty sign-in requests in a row are not refused")
+
 director = staff("director@example.com", DIRECTOR_PW)
 office = staff("office1@example.com", SAMPLE_PW)
 setup = office("/api/school/setup")
@@ -199,4 +203,13 @@ assert stats["rooms"] and overview["unpaid_count"] > 0 and overview["hours"]
 for path in ("identity/export", "school/me/export", "billing/me/export", "messages/me/export"):
     assert parent(f"/api/{path}")
 step(f"bulk email to {counted} families; director numbers; parent export")
+statuses = []
+for _ in range(60):  # invalid on purpose: nothing is stored, the limit is what is tested
+    try:
+        anonymous("/api/school/public/applications", {"x": 1}, expect=422)
+        statuses.append(422)
+    except AssertionError:
+        statuses.append(429)
+assert 429 in statuses, statuses
+step("a flood of applications is slowed down")
 print("ALL END-TO-END CHECKS PASSED")

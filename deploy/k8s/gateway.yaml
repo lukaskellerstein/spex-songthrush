@@ -46,5 +46,8 @@ spec:
             - {name: BILLING_HOST, value: billing.songthrush.svc.cluster.local}
             - {name: MESSAGES_HOST, value: messages.songthrush.svc.cluster.local}
             - {name: WEB_HOST, value: web.songthrush.svc.cluster.local}
+            # Behind an ingress, set this to its address range so that limits count
+            # each visitor. The default trusts nobody's forwarded address.
+            - {name: TRUSTED_PROXY, value: 127.0.0.1/32}
           ports: [{containerPort: 8080}]
           readinessProbe: {httpGet: {path: /, port: 8080}}

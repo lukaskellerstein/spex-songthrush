@@ -16,6 +16,18 @@ T = {
                "{time}, od {date}.\nPřijměte nebo odmítněte ho prosím na {url}"),
         "en": ("A place for {student_name}: {course}", "We can offer {student_name} a place: {course} with "
                "{teacher_name}, {weekday} at {time}, from {date}.\nPlease accept or decline it at {url}")},
+    "reenrolment": {
+        "cs": ("Pokračujete? Potvrďte do {date}", "Pokračuje {student_name} v dalším pololetí? ({course}, "
+               "{teacher_name}, {weekday} v {time})\nPotvrďte prosím do {date} na {url}. Bez potvrzení místo "
+               "připadne dalším zájemcům."),
+        "en": ("Do you continue? Please confirm by {date}", "Does {student_name} continue next term? ({course} with "
+               "{teacher_name}, {weekday} at {time})\nPlease confirm by {date} at {url}. Without that the place "
+               "goes to the waiting list.")},
+    "lapsed": {
+        "cs": ("Místo nebylo potvrzeno", "Do {date} jsme nedostali potvrzení, místo pro {student_name} ({course}, "
+               "{weekday} v {time}) jsme proto uvolnili. Pokud je to omyl, ozvěte se prosím kanceláři."),
+        "en": ("The place was not confirmed", "We had no confirmation by {date}, so the place of {student_name} "
+               "({course}, {weekday} at {time}) has been released. If this is a mistake, please contact the office.")},
     "lesson_cancelled": {
         "cs": ("Zrušená lekce {date}", "Lekce ({course}, {student_name}) dne {date} v {time} s učitelem "
                "{teacher_name} je zrušena.\nPodrobnosti: {url}"),

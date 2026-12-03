@@ -50,7 +50,7 @@ export function Timetable() {
         <Form submit="Vyzvat k potvrzení" fields={[
           { name: "from_term_id", label: "Z pololetí", type: "select", options: termOptions(s), initial: s.current_term_id },
           { name: "to_term_id", label: "Na pololetí", type: "select", options: termOptions(s) },
-          { name: "confirm_by", label: "Potvrdit do", type: "date" },
+          { name: "confirm_by", label: "Potvrdit do (před začátkem pololetí)", type: "date" },
         ]} onSubmit={(v) => act(async () => {
           const r = await api("school/reenrolment", "POST", v);
           alert(`Vyzváno: ${r.asked}.` + (r.failed.length ? ` Nešlo přenést: ${r.failed.map((f: any) => f.student).join(", ")}` : ""));

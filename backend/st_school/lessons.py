@@ -159,7 +159,7 @@ def cancel(s, lesson_id: str, by: str, marked: bool = False) -> bool:
     _release_free_time(s, lesson, keep=False)
     for p in people:
         if counted(s, p) or p.enrolment_id and s.get(Enrolment, p.enrolment_id).status == "awaiting":
-            notice(s, "lesson.cancelled", lesson, p, by=by, same_day=lesson.date == clock.today())
+            notice(s, "lesson.cancelled", lesson, p, by=by, same_day=lesson.date == clock.today() and not started(lesson))
     publish(s, lesson)
     return True
 

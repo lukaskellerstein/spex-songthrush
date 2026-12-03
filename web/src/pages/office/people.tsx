@@ -98,6 +98,25 @@ const familyFields = (f?: any): Field[] => [
   { name: "language", label: "Jazyk", type: "select", options: [["cs", "čeština"], ["en", "angličtina"]], initial: f?.language ?? "cs" },
 ];
 
+/** Another time, teacher or group for a running place: nothing is invoiced again. */
+function ChangePlace({ e, setup, done }: { e: any; setup: any; done: () => void }) {
+  const act = useAction();
+  const group = setup.courses.find((c: any) => c.name_cs === e.course_cs)?.kind === "group";
+  const slots = useLoad<any[]>(group ? `school/slots?term_id=${e.term_id}` : null);
+  const fields: Field[] = group
+    ? [{ name: "slot_id", label: "Jiná skupina", type: "select", options: (slots.data ?? []).filter((s) => s.course_cs === e.course_cs && s.id !== e.slot_id).map((s) => [s.id, `${WEEKDAYS.cs[s.weekday]} ${time(s.start)} ${s.teacher_name}`]) }]
+    : [
+        { name: "teacher_id", label: "Učitel", type: "select", options: teacherOptions(setup) },
+        { name: "room_id", label: "Učebna", type: "select", options: roomOptions(setup) },
+        { name: "weekday", label: "Den", type: "select", options: days },
+        { name: "start", label: "Čas", type: "time", initial: time(e.start) },
+      ];
+  return (
+    <Form submit="Změnit" fields={[...fields, { name: "from_date", label: "Od data", type: "date", initial: setup.today }]}
+      onSubmit={(v) => act(async () => { await api(`school/enrolments/${e.id}/change`, "POST", v); done(); })} />
+  );
+}
+
 function Family({ id, done }: { id: string; done: () => void }) {
   const act = useAction();
   const setup = useLoad<any>("school/setup");
@@ -113,10 +132,16 @@ function Family({ id, done }: { id: string; done: () => void }) {
       <Table head={["Student", "Kurz", "Pololetí", "Kdy", "Stav", ""]} rows={data.enrolments.map((e: any) => [
         e.student_name, e.course_cs, e.term_number, `${WEEKDAYS.cs[e.weekday]} ${time(e.start)} ${e.teacher_name}`, status[e.status],
         ["active", "awaiting", "offered"].includes(e.status) && (
-          <Toggle label="Ukončit">{() => (
-            <Form inline submit="Ukončit" fields={[{ name: "last_day", label: "Poslední den", type: "date", initial: setup.data.today }]}
-              onSubmit={(v) => act(async () => { await api(`school/enrolments/${e.id}/end`, "POST", v); reload(); })} />
-          )}</Toggle>
+          <div className="row">
+            <Toggle label="Změnit čas / učitele">{() => <ChangePlace e={e} setup={setup.data} done={reload} />}</Toggle>
+            <Toggle label="Ukončit">{() => (
+              <>
+                <p>Jen když student končí. Pro jiný čas nebo učitele použijte „Změnit“, jinak se bude fakturovat znovu.</p>
+                <Form inline submit="Ukončit" fields={[{ name: "last_day", label: "Poslední den", type: "date", initial: setup.data.today }]}
+                  onSubmit={(v) => act(async () => { await api(`school/enrolments/${e.id}/end`, "POST", v); reload(); })} />
+              </>
+            )}</Toggle>
+          </div>
         ),
       ])} />
       <div className="row">

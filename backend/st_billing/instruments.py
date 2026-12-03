@@ -1,4 +1,6 @@
 """Our own instruments: numbers, rentals, returns, repairs and deposits."""
+from datetime import timedelta
+
 from sqlalchemy import select
 
 from st_common import clock
@@ -21,6 +23,16 @@ def open_rental(s, instrument_id: str) -> Rental | None:
     return s.scalar(select(Rental).where(Rental.instrument_id == instrument_id, Rental.returned_on.is_(None)))
 
 
+def _just_swapped(s, student_id: str, kind: str) -> Rental | None:
+    """A rental of the same kind of instrument, returned in good condition in the last two weeks."""
+    s.flush()
+    taken = select(Rental.replaces_id).where(Rental.replaces_id.is_not(None))
+    return s.scalar(select(Rental).join(Instrument).where(
+        Rental.student_id == student_id, Instrument.kind == kind, Rental.returned_good.is_(True),
+        Rental.returned_on >= clock.today() - timedelta(14), Rental.id.not_in(taken))
+        .order_by(Rental.returned_on.desc()).limit(1))
+
+
 def _get(s, instrument_id: str) -> Instrument:
     item = s.get(Instrument, instrument_id, with_for_update=True)
     if item is None:
@@ -39,6 +51,11 @@ def rent(s, instrument_id: str, student_id: str, term_id: str) -> Rental:
         raise ApiError("not_a_student")
     rental = Rental(instrument_id=item.id, family_id=student.family_id, student_id=student_id,
                     student_name=student.student_name, from_term_id=term_id, started=clock.today())
+    if swapped := _just_swapped(s, student_id, item.kind):
+        rental.replaces_id = swapped.id
+        if swapped.deposit_returned_on is None:
+            # The deposit stays with us and now belongs to the new instrument.
+            rental.deposit_invoice_id, swapped.deposit_invoice_id = swapped.deposit_invoice_id, None
     s.add(rental)
     s.flush()
     return rental

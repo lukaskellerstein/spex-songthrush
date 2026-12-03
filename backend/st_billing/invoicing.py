@@ -82,14 +82,24 @@ def pending_lines(s, family_id: str, term: Term) -> list[Line]:
         if owed > 0:
             new.append(Line(kind="discount", term_id=term.id, amount=-owed,
                             text_cs="Sourozenecká sleva 10 %", text_en="Sibling discount 10 %"))
-    for rental in s.scalars(select(Rental).where(Rental.family_id == family_id)):
+    s.flush()
+    rentals = {r.id: r for r in s.scalars(select(Rental).where(Rental.family_id == family_id))}
+    replaced = {r.replaces_id for r in rentals.values() if r.replaces_id}
+    charged = {x.ref for x in _lines_of(s, family_id, term.id, "rent")}
+    for rental in rentals.values():
+        if rental.id in replaced:
+            continue  # its successor stands for it
         start = get_term(s, rental.from_term_id)
         held = (start.starts <= term.starts and rental.started <= term.ends
                 and (rental.returned_on is None or rental.returned_on >= term.starts))
         if not held:
             continue
         number = s.get(Instrument, rental.instrument_id).number
-        if not any(x.ref == rental.id for x in _lines_of(s, family_id, term.id, "rent")):
+        chain, link = set(), rental
+        while link:
+            chain.add(link.id)
+            link = rentals.get(link.replaces_id)
+        if not chain & charged:
             new.append(Line(kind="rent", ref=rental.id, term_id=term.id, amount=_price(table, "rent"),
                             text_cs=f"{rental.student_name}: pronájem nástroje {number}",
                             text_en=f"{rental.student_name}: instrument rent {number}"))

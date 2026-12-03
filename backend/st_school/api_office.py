@@ -361,6 +361,21 @@ def office_mark(participant_id: str, body: Mark, s: Db):
     return {}
 
 
+class ChangePlace(BaseModel):
+    from_date: dt.date
+    teacher_id: str | None = None
+    room_id: str | None = None
+    weekday: int | None = Field(None, ge=0, le=6)
+    start: dt.time | None = None
+    slot_id: str | None = None
+
+
+@router.post("/enrolments/{enrolment_id}/change")
+def change_place(enrolment_id: str, body: ChangePlace, s: Db):
+    joining.change_place(s, enrolment_id, **body.model_dump())
+    return {}
+
+
 class Reenrolment(BaseModel):
     from_term_id: str
     to_term_id: str

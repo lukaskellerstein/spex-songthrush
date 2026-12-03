@@ -45,9 +45,10 @@ restore)
     dc up -d --wait
     echo "Restored $name. Please check invoices and payments made after that backup (README)." ;;
 test)
-    # Needs uv and npm. Starts a throwaway database on port 55432.
+    # Needs uv and npm. Starts a throwaway database (port 55432) and NATS (54222).
     docker run -d --rm --name songthrush-testdb -e POSTGRES_PASSWORD=test -p 127.0.0.1:55432:5432 postgres:17-alpine >/dev/null
-    trap 'docker stop songthrush-testdb >/dev/null' EXIT
+    docker run -d --rm --name songthrush-testnats -p 127.0.0.1:54222:4222 nats:2.11-alpine -js >/dev/null
+    trap 'docker stop songthrush-testdb songthrush-testnats >/dev/null' EXIT
     until docker exec songthrush-testdb pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; do sleep 1; done
     (cd backend && uv run pytest -q)
     (cd web && npm ci --silent && npm test --silent && npm run build --silent) ;;

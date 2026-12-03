@@ -138,7 +138,7 @@ const pairs: Record<string, Pair> = {
   photoConsent: ["Souhlasím s fotografováním na koncertech", "I agree to photos at concerts"],
   messages: ["Které zprávy chcete dostávat", "Which messages you want"],
   alwaysSent: ["Faktury a upomínky posíláme vždy.", "Invoices and reminders are always sent."],
-  "pref.place_offered": ["Nabídka místa (e-mail)", "A place is offered (email)"],
+  "pref.place_offered": ["Nabídka a potvrzení místa (e-mail)", "Offering and keeping a place (email)"],
   "pref.lesson_cancelled": ["Zrušená lekce (e-mail)", "A lesson is cancelled (email)"],
   "pref.sms_cancelled": ["Zrušená lekce v týž den (SMS)", "Cancelled the same day (text message)"],
   "pref.makeup_booked": ["Rezervace náhradní lekce (e-mail)", "A make-up lesson is booked (email)"],

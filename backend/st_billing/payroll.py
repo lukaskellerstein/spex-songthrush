@@ -35,13 +35,13 @@ def month(s, year: int, month_: int) -> dict:
     first, last = bounds(year, month_)
     closed = s.get(ClosedMonth, (year, month_))
     if closed:
-        return {"closed": True, "unmarked": 0, "rows": closed.rows}
+        return {"closed": True, "unmarked": 0, "unmarked_lessons": [], "rows": closed.rows}
     s.flush()
     teachers: dict[str, dict] = {}
-    unmarked = 0
+    waiting: list[dict] = []
     for x in s.scalars(select(LessonFact).where(LessonFact.date >= first, LessonFact.date <= last)):
         if x.state == "unmarked":
-            unmarked += 1
+            waiting.append({"date": x.date.isoformat(), "teacher": x.teacher_name})
         if x.state != "taught":
             continue
         row = teachers.setdefault(x.teacher_id, {"teacher_id": x.teacher_id, "teacher": x.teacher_name,
@@ -53,7 +53,8 @@ def month(s, year: int, month_: int) -> dict:
         row["group_rate"] = rate.group if rate else None
         row["pay"] = (row["individual_minutes"] * rate.individual // 60
                       + row["group_minutes"] * rate.group // 60) if rate else None
-    return {"closed": False, "unmarked": unmarked, "rows": sorted(teachers.values(), key=lambda r: r["teacher"])}
+    waiting.sort(key=lambda w: (w["date"], w["teacher"]))
+    return {"closed": False, "unmarked": len(waiting), "unmarked_lessons": waiting, "rows": sorted(teachers.values(), key=lambda r: r["teacher"])}
 
 
 def close(s, year: int, month_: int) -> None:
