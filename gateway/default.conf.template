@@ -17,19 +17,19 @@ server {
     }
 
     location /api/identity/ {
-        set $upstream http://identity:8000;
+        set $upstream http://identity${UPSTREAM_SUFFIX}:8000;
         proxy_pass $upstream;
     }
     location /api/school/ {
-        set $upstream http://school:8000;
+        set $upstream http://school${UPSTREAM_SUFFIX}:8000;
         proxy_pass $upstream;
     }
     location /api/billing/ {
-        set $upstream http://billing:8000;
+        set $upstream http://billing${UPSTREAM_SUFFIX}:8000;
         proxy_pass $upstream;
     }
     location /api/messages/ {
-        set $upstream http://messages:8000;
+        set $upstream http://messages${UPSTREAM_SUFFIX}:8000;
         proxy_pass $upstream;
     }
     location /api/ {
@@ -37,7 +37,7 @@ server {
     }
 
     location / {
-        set $upstream http://web:8080;
+        set $upstream http://web${UPSTREAM_SUFFIX}:8080;
         proxy_pass $upstream;
     }
 }

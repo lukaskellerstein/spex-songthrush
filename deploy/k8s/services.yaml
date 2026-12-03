@@ -1,0 +1,236 @@
+# The outbox: the mail and text messages that would be sent.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: outbox
+  namespace: songthrush
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: { storage: 1Gi }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity
+  namespace: songthrush
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: identity }
+  template:
+    metadata:
+      labels: { app: identity }
+    spec:
+      enableServiceLinks: false
+      securityContext: { runAsUser: 1000, fsGroup: 1000 }
+      containers:
+        - name: identity
+          image: songthrush-backend
+          imagePullPolicy: IfNotPresent
+          args: [identity]
+          env:
+            - { name: SERVICE, value: identity }
+            - { name: NATS_URL, value: "nats://nats:4222" }
+            # The address people open. Change it to the school's own.
+            - { name: PUBLIC_URL, value: "http://localhost:8080" }
+            - name: SESSION_SECRET
+              valueFrom:
+                secretKeyRef: { name: songthrush, key: session-secret }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: songthrush, key: identity-db-password }
+            - name: DATABASE_URL
+              value: postgresql+psycopg://identity:$(DB_PASSWORD)@identity-db:5432/identity
+          ports:
+            - containerPort: 8000
+          startupProbe:
+            httpGet: { path: /api/identity/health, port: 8000 }
+            periodSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /api/identity/health, port: 8000 }
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity
+  namespace: songthrush
+spec:
+  selector: { app: identity }
+  ports:
+    - port: 8000
+      targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: school
+  namespace: songthrush
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: school }
+  template:
+    metadata:
+      labels: { app: school }
+    spec:
+      enableServiceLinks: false
+      securityContext: { runAsUser: 1000, fsGroup: 1000 }
+      containers:
+        - name: school
+          image: songthrush-backend
+          imagePullPolicy: IfNotPresent
+          args: [school]
+          env:
+            - { name: SERVICE, value: school }
+            - { name: NATS_URL, value: "nats://nats:4222" }
+            # The address people open. Change it to the school's own.
+            - { name: PUBLIC_URL, value: "http://localhost:8080" }
+            - name: SESSION_SECRET
+              valueFrom:
+                secretKeyRef: { name: songthrush, key: session-secret }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: songthrush, key: school-db-password }
+            - name: DATABASE_URL
+              value: postgresql+psycopg://school:$(DB_PASSWORD)@school-db:5432/school
+          ports:
+            - containerPort: 8000
+          startupProbe:
+            httpGet: { path: /api/school/health, port: 8000 }
+            periodSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /api/school/health, port: 8000 }
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: school
+  namespace: songthrush
+spec:
+  selector: { app: school }
+  ports:
+    - port: 8000
+      targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: billing
+  namespace: songthrush
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: billing }
+  template:
+    metadata:
+      labels: { app: billing }
+    spec:
+      enableServiceLinks: false
+      securityContext: { runAsUser: 1000, fsGroup: 1000 }
+      containers:
+        - name: billing
+          image: songthrush-backend
+          imagePullPolicy: IfNotPresent
+          args: [billing]
+          env:
+            - { name: SERVICE, value: billing }
+            - { name: NATS_URL, value: "nats://nats:4222" }
+            # The address people open. Change it to the school's own.
+            - { name: PUBLIC_URL, value: "http://localhost:8080" }
+            - name: SESSION_SECRET
+              valueFrom:
+                secretKeyRef: { name: songthrush, key: session-secret }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: songthrush, key: billing-db-password }
+            - name: DATABASE_URL
+              value: postgresql+psycopg://billing:$(DB_PASSWORD)@billing-db:5432/billing
+          ports:
+            - containerPort: 8000
+          startupProbe:
+            httpGet: { path: /api/billing/health, port: 8000 }
+            periodSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /api/billing/health, port: 8000 }
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: billing
+  namespace: songthrush
+spec:
+  selector: { app: billing }
+  ports:
+    - port: 8000
+      targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: messages
+  namespace: songthrush
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: messages }
+  template:
+    metadata:
+      labels: { app: messages }
+    spec:
+      enableServiceLinks: false
+      securityContext: { runAsUser: 1000, fsGroup: 1000 }
+      containers:
+        - name: messages
+          image: songthrush-backend
+          imagePullPolicy: IfNotPresent
+          args: [messages]
+          env:
+            - { name: SERVICE, value: messages }
+            - { name: NATS_URL, value: "nats://nats:4222" }
+            # The address people open. Change it to the school's own.
+            - { name: PUBLIC_URL, value: "http://localhost:8080" }
+            - name: SESSION_SECRET
+              valueFrom:
+                secretKeyRef: { name: songthrush, key: session-secret }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: songthrush, key: messages-db-password }
+            - name: DATABASE_URL
+              value: postgresql+psycopg://messages:$(DB_PASSWORD)@messages-db:5432/messages
+            - { name: OUTBOX_DIR, value: /outbox }
+          ports:
+            - containerPort: 8000
+          startupProbe:
+            httpGet: { path: /api/messages/health, port: 8000 }
+            periodSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /api/messages/health, port: 8000 }
+            periodSeconds: 10
+          volumeMounts:
+            - { name: outbox, mountPath: /outbox }
+      volumes:
+        - name: outbox
+          persistentVolumeClaim: { claimName: outbox }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: messages
+  namespace: songthrush
+spec:
+  selector: { app: messages }
+  ports:
+    - port: 8000
+      targetPort: 8000

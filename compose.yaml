@@ -1,7 +1,7 @@
 name: songthrush
 
 # The passwords below are for a developer's computer: no database is published, and
-# each is on a network that only its own service can reach.
+# each is on a network that only its own service and the backup can reach.
 
 x-service: &service
   image: ${COMPOSE_PROJECT_NAME:-songthrush}-backend
@@ -39,6 +39,7 @@ services:
       - "127.0.0.1:${SONGTHRUSH_PORT:-8080}:8080"
     environment:
       NGINX_ENTRYPOINT_LOCAL_RESOLVERS: "1"
+      UPSTREAM_SUFFIX: "" # Kubernetes needs one; here the plain names work
     volumes:
       - ./gateway/default.conf.template:/etc/nginx/templates/default.conf.template:ro
     depends_on:
@@ -128,6 +129,27 @@ services:
       messages-db: { condition: service_healthy }
       nats: { condition: service_healthy }
     networks: [backbone, messages-db]
+
+  # Copies every database each night into ./backups and keeps the copies 30 days.
+  backup:
+    build: ./backup
+    image: ${COMPOSE_PROJECT_NAME:-songthrush}-backup
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Prague
+    volumes:
+      - ${BACKUP_DIR:-./backups}:/backups
+    depends_on:
+      identity: { condition: service_healthy }
+      school: { condition: service_healthy }
+      billing: { condition: service_healthy }
+      messages: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "test", "!", "-f", "/tmp/backup-failed"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks: [identity-db, school-db, billing-db, messages-db]
 
   identity-db:
     <<: *database

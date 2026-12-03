@@ -36,3 +36,7 @@ __pycache__/
 # Local outbox: the mail that would be sent
 outbox/*
 !outbox/.gitkeep
+
+# Local backups: copies of the databases, with personal data
+backups/*
+!backups/.gitkeep

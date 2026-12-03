@@ -1,0 +1,54 @@
+# Every night one copy of each database; copies are kept 30 days.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: backups
+  namespace: songthrush
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: { storage: 10Gi }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup
+  namespace: songthrush
+spec:
+  schedule: "0 2 * * *"
+  timeZone: Europe/Prague
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 43200
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      template:
+        metadata:
+          labels: { app: backup }
+        spec:
+          enableServiceLinks: false
+          restartPolicy: OnFailure
+          containers:
+            - name: backup
+              image: songthrush-backup
+              imagePullPolicy: IfNotPresent
+              command: [backup.sh]
+              env:
+                  - { name: TZ, value: Europe/Prague }
+                  - name: IDENTITY_DB_PASSWORD
+                    valueFrom:
+                      secretKeyRef: { name: songthrush, key: identity-db-password }
+                  - name: SCHOOL_DB_PASSWORD
+                    valueFrom:
+                      secretKeyRef: { name: songthrush, key: school-db-password }
+                  - name: BILLING_DB_PASSWORD
+                    valueFrom:
+                      secretKeyRef: { name: songthrush, key: billing-db-password }
+                  - name: MESSAGES_DB_PASSWORD
+                    valueFrom:
+                      secretKeyRef: { name: songthrush, key: messages-db-password }
+              volumeMounts:
+                - { name: backups, mountPath: /backups }
+          volumes:
+            - name: backups
+              persistentVolumeClaim: { claimName: backups }

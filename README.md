@@ -3,16 +3,38 @@
 One system for the parents, the teachers and the office of Songthrush music school.
 It runs on your own computer, in Docker (Docker or Podman, with Compose).
 
+## Before you begin
+
+You need one computer that stays with the school, and on it:
+
+- **Docker** (Docker Desktop, or Podman Desktop with Compose), installed and running.
+- This folder of files.
+- The **terminal**: the window where you type commands. On a Mac it is the app "Terminal".
+
+Type every command below in the terminal, inside this folder, and press Enter. To get
+there, type `cd ` (with the space), drag the folder into the terminal and press Enter.
+
 ## Start it
 
 ```bash
 docker compose up --detach --build --wait
 ```
 
-Then open <http://localhost:8080>. To use another port, set `SONGTHRUSH_PORT`.
+The first time takes several minutes. When the command ends without an error, open
+<http://localhost:8080> in the web browser. To use another port, set `SONGTHRUSH_PORT`.
 
-Stop it with `docker compose down`. The data stays. `docker compose down --volumes`
-deletes it.
+The system starts again by itself after the computer restarts, once Docker is running.
+
+Stop it with `docker compose down`. The data stays. **Never add `--volumes`** unless you
+mean to delete all the school's data.
+
+Set it up in this order:
+
+1. Make the director account (below).
+2. The director makes the office accounts, and the office makes the teacher accounts.
+3. The office enters the buildings and rooms, the school year and the courses.
+4. The director sets the prices.
+5. The office adds the families, or lets them apply.
 
 ## The first director account
 
@@ -251,6 +273,100 @@ is missing, so it is safe to run again. The sample teachers
 parents (`family01@example.com` …) sign in with a link from `outbox/email/`.
 Nothing loads it by itself.
 
+## Daily running
+
+**Every day**
+
+- Check that the system opens in the browser.
+- Under "Přihlášky" look for new applications and answers.
+- Cancel the lessons of an ill teacher under "Zrušené hodiny".
+
+**Every week**
+
+- Load the bank statement under "Platby" and sort the payments left over.
+- Send the money back that is listed there.
+- Look that there is a backup from last night (see "Backups"), and copy the `backups`
+  folder to another device.
+
+**Every month**
+
+- Remind teachers to mark their lessons, then close the month under "Mzdy učitelů" and
+  send the file to the accountant.
+
+**Every term**
+
+- Open confirmation of the next term under "Další pololetí" and tell the parents.
+- Send the term invoices under "Faktury".
+
+**Every summer**
+
+- Enter the new school year, and the director sets its prices.
+
+## Backups
+
+Every night at 02:00 (Prague time) each of the four databases is copied into the folder
+`backups`, into a folder named after the day, such as `backups/2026-12-03`. If the computer
+is off or asleep then, the copy is made as soon as it runs again. Copies are kept for 30
+days.
+
+- **Copy the `backups` folder to another device** regularly, for example a USB drive kept
+  somewhere else. The system does not do this, and a broken disk takes the data and the
+  copies on it together.
+- The copies hold personal data: keep them as safely as the system itself. A family
+  deleted from the system stays in older copies for up to 30 days.
+- A copy does not hold the files in `outbox/`.
+
+To make a copy now, for example before a big change:
+
+```bash
+docker compose exec backup backup.sh
+```
+
+If a nightly copy fails, `docker compose ps` shows `backup` as `unhealthy`.
+
+### Restore a backup
+
+To see which backups there are:
+
+```bash
+scripts/restore.sh
+```
+
+To restore one, give its name, here the copy of 3 December 2026:
+
+```bash
+scripts/restore.sh 2026-12-03
+```
+
+It asks you to type `yes`. Then it stops the system for a few minutes, puts **all** the
+data back as it was in that copy, and starts the system again.
+
+- Everything entered after the copy was made is gone. A night's copy can lose up to a day
+  of work: enter it again, for example by loading the bank statement again.
+- Passwords and closed accounts go back too. Close again what was closed since.
+- Messages sent after the copy may be sent a second time, such as payment reminders.
+- Just before it restores, it saves the data as it is now in a folder named
+  `before-restore-…`. If you restored the wrong one, restore that folder.
+
+## When something is wrong
+
+- **The page does not open:** check that Docker is running, then run
+  `docker compose up --detach --wait`.
+- **To see which part is not working** (each should say `healthy`):
+
+```bash
+docker compose ps
+```
+
+- **To see what a part wrote**, here billing, and send it to whoever helps you (it can
+  hold personal data):
+
+```bash
+docker compose logs --tail 100 billing
+```
+
+- **The data is damaged or something was deleted by mistake:** restore a backup (above).
+
 ## Email and text messages
 
 No real email or text message is sent. Each one is a file in `outbox/email/` or
@@ -271,3 +387,6 @@ cd web && npm run dev         # web UI with live reload, against the running sys
 - `web/` — the React UI. Signed-in screens are listed in `web/src/screens.tsx`; texts are
   in `web/src/i18n/`.
 - `gateway/` — the Nginx gateway. `compose.yaml` starts everything.
+- `backup/` — the nightly copies and the restore.
+- `deploy/` — the Kubernetes files, for the owners who deploy later (`deploy/README.md`).
+  Check them with `scripts/check-kubernetes.sh`; no cluster is needed.
