@@ -1,6 +1,12 @@
 import { Apply } from "../features/apply/Apply";
 import { Accounts } from "../features/auth/Accounts";
 import { Applications } from "../features/office/applications/Applications";
+import { Billing } from "../features/office/billing/Billing";
+import { Invoices } from "../features/parent/invoices/Invoices";
+import { Continuation } from "../features/office/continuation/Continuation";
+import { Confirmation } from "../features/parent/confirmation/Confirmation";
+import { Messages } from "../features/office/messages/Messages";
+import { Preferences } from "../features/parent/preferences/Preferences";
 import { Unmarked } from "../features/office/unmarked/Unmarked";
 import { MyApplications } from "../features/parent/applications/MyApplications";
 import { Makeup } from "../features/parent/makeup/Makeup";
@@ -23,6 +29,12 @@ export const pages: Page[] = [
   { path: "/unmarked", label: "nav.unmarked", roles: OFFICE, element: () => <Unmarked /> },
   { path: "/makeup-offers", label: "nav.makeupOffers", roles: ["teacher", "office", "director"], element: (me) => <Offers me={me} /> },
   { path: "/makeup", label: "nav.makeup", roles: ["parent"], element: () => <Makeup /> },
+  { path: "/my-messages", label: "nav.preferences", roles: ["parent"], element: () => <Preferences /> },
+  { path: "/messages", label: "nav.messages", roles: OFFICE, element: () => <Messages /> },
+  { path: "/confirmation", label: "nav.confirmation", roles: ["parent"], element: () => <Confirmation /> },
+  { path: "/continuation", label: "nav.continuation", roles: OFFICE, element: () => <Continuation /> },
+  { path: "/invoices", label: "nav.invoices", roles: ["parent"], element: () => <Invoices /> },
+  { path: "/billing", label: "nav.billing", roles: OFFICE, element: () => <Billing /> },
   { path: "/timetable", label: "nav.timetable", roles: OFFICE, element: () => <Timetable /> },
   { path: "/families", label: "nav.families", roles: OFFICE, element: () => <Families /> },
   { path: "/setup/buildings", label: "nav.buildings", roles: OFFICE, element: () => <Buildings /> },

@@ -1,11 +1,8 @@
 """The email about an offered place, in the family's language (FR-012)."""
 
-import uuid
-
 from sqlalchemy.orm import Session
 
-from app.db.models import ContactCopy
-from app.domain.send import queue
+from app.domain import families
 from app.domain.templates import WEEKDAYS, render
 from common.events import Event
 
@@ -13,10 +10,7 @@ from common.events import Event
 def handler(public_url: str):
     def place_offered(session: Session, event: Event) -> None:
         data = event.data
-        family = session.get(ContactCopy, uuid.UUID(data["family_id"]))
-        if family is None:
-            # The family event has not arrived yet; delivery is tried again.
-            raise LookupError("contacts not known yet")
+        family = families.contacts_of(session, data["family_id"])
         language = family.language
         subject, body = render(
             "offer",
@@ -30,17 +24,6 @@ def handler(public_url: str):
                 "link": public_url,
             },
         )
-        for contact in family.contacts:
-            queue(
-                session,
-                key=f"offer-{event.id}-{contact['email']}",
-                channel="email",
-                topic="offer",
-                language=language,
-                recipient=contact["email"],
-                subject=subject,
-                body=body,
-                family_id=family.family_id,
-            )
+        families.email(session, family, "offer", f"offer-{event.id}", subject, body)
 
     return place_offered

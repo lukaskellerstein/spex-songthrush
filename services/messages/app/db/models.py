@@ -40,3 +40,28 @@ class ContactCopy(Base):
     family_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     language: Mapped[str] = mapped_column(String(2))
     contacts: Mapped[list[dict[str, str]]] = mapped_column(JSONB)  # name, email, phone
+
+
+class Preference(Base):
+    """A family's choice; no row means yes."""
+
+    __tablename__ = "preference"
+
+    family_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    topic: Mapped[str] = mapped_column(String, primary_key=True)
+    on: Mapped[bool]
+
+
+class Announcement(Base):
+    __tablename__ = "announcement"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    author: Mapped[str] = mapped_column(String)
+    audience: Mapped[str] = mapped_column(String)  # teacher, course, school
+    audience_id: Mapped[uuid.UUID | None]
+    subject_cs: Mapped[str] = mapped_column(String)
+    body_cs: Mapped[str] = mapped_column(Text)
+    subject_en: Mapped[str] = mapped_column(String)
+    body_en: Mapped[str] = mapped_column(Text)
+    family_ids: Mapped[list[str]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

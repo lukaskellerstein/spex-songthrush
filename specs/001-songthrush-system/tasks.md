@@ -232,20 +232,20 @@ school rules, including their boundaries.
 
 ### Tests for User Story 7 (write first, see them fail)
 
-- [ ] T093 [P] [US7] Tests in `services/messages/tests/unit/test_preferences.py`: topics offer, cancellation_email, cancellation_sms, makeup_booked, announcement default on; invoice, reminder and sign-in cannot be off
-- [ ] T094 [P] [US7] Integration tests in `services/messages/tests/integration/test_notifications.py`: SMS only for same-day cancellation (Prague date); redelivery writes one file; failure stored and retried; service stopped then started loses nothing
-- [ ] T095 [P] [US7] Integration tests in `services/messages/tests/integration/test_announcements.py`: audiences teacher, course, school give exactly one email per family
+- [X] T093 [P] [US7] Tests in `services/messages/tests/unit/test_preferences.py`: topics offer, cancellation_email, cancellation_sms, makeup_booked, announcement default on; invoice, reminder and sign-in cannot be off
+- [X] T094 [P] [US7] Integration tests in `services/messages/tests/integration/test_notifications.py`: SMS only for same-day cancellation (Prague date); redelivery writes one file; failure stored and retried; service stopped then started loses nothing
+- [X] T095 [P] [US7] Integration tests in `services/messages/tests/integration/test_announcements.py`: audiences teacher, course, school give exactly one email per family
 
 ### Implementation for User Story 7
 
-- [ ] T096 [US7] Create `preference`, `announcement` in `services/messages/migrations/versions/messages_prefs.py`
-- [ ] T097 [US7] Implement `SmsSender.send(key, to, text)` writing `outbox/sms/<date>_<key>.txt` in `services/messages/app/adapters/sms.py`
-- [ ] T098 [US7] Implement cancellation (email and same-day SMS) and make-up booked messages with cs/en templates in `services/messages/app/events/lessons.py` (FR-038)
-- [ ] T099 [US7] Implement `/my/preferences` in `services/messages/app/api/preferences.py` (FR-039)
-- [ ] T100 [US7] Implement audience resolution as request `songthrush.school.audience` in `services/school/app/events/audience.py`, and announcement preview and send (subject and body required in cs and en) in `services/messages/app/api/announcements.py` (FR-040)
-- [ ] T101 [US7] Implement `/messages?state`, retry, in `services/messages/app/api/messages.py`
-- [ ] T102 [P] [US7] Build parent message choices in `web/src/features/parent/preferences/`
-- [ ] T103 [P] [US7] Build office announcements and failed messages in `web/src/features/office/messages/`
+- [X] T096 [US7] Create `preference`, `announcement` in `services/messages/migrations/versions/messages_prefs.py`
+- [X] T097 [US7] Implement `SmsSender.send(key, to, text)` writing `outbox/sms/<date>_<key>.txt` in `services/messages/app/adapters/sms.py`
+- [X] T098 [US7] Implement cancellation (email and same-day SMS) and make-up booked messages with cs/en templates in `services/messages/app/events/lessons.py` (FR-038)
+- [X] T099 [US7] Implement `/my/preferences` in `services/messages/app/api/preferences.py` (FR-039)
+- [X] T100 [US7] Implement audience resolution as request `songthrush.school.audience` in `services/school/app/events/audience.py`, and announcement preview and send (subject and body required in cs and en) in `services/messages/app/api/announcements.py` (FR-040)
+- [X] T101 [US7] Implement `/messages?state`, retry, in `services/messages/app/api/messages.py`
+- [X] T102 [P] [US7] Build parent message choices in `web/src/features/parent/preferences/`
+- [X] T103 [P] [US7] Build office announcements and failed messages in `web/src/features/office/messages/`
 - [ ] T104 [P] [US7] Playwright journey in `e2e/tests/us7-messages.spec.ts` checking files in `outbox/`
 
 **Checkpoint**: run `./songthrush test`, check the independent test, commit.
@@ -260,16 +260,16 @@ school rules, including their boundaries.
 
 ### Tests for User Story 8 (write first, see them fail)
 
-- [ ] T105 [P] [US8] Integration tests in `services/school/tests/integration/test_continuation.py`: offered for term 1 → 2 and June → next September; held until the date; lapses after it; age range rechecked; confirmed enrolment creates lessons
-- [ ] T106 [P] [US8] Integration tests in `services/school/tests/integration/test_leave.py`: future lessons removed, place released, `enrolment_changed` carries state and whether any lesson of the term had taken place (FR-016)
+- [X] T105 [P] [US8] Integration tests in `services/school/tests/integration/test_continuation.py`: offered for term 1 → 2 and June → next September; held until the date; lapses after it; age range rechecked; confirmed enrolment creates lessons
+- [X] T106 [P] [US8] Integration tests in `services/school/tests/integration/test_leave.py`: future lessons removed, place released, `enrolment_changed` carries state and whether any lesson of the term had taken place (FR-016)
 
 ### Implementation for User Story 8
 
-- [ ] T107 [US8] Implement opening confirmation with a date (copies enrolments as `awaiting_confirmation`, holding their time; confirm-by must be before the invoicing day, 14 days before term start; publishes `term_changed`) in `services/school/app/domain/continuation.py` (FR-014)
-- [ ] T108 [US8] Implement `/terms/{id}/confirmation`, confirm and leave endpoints in `services/school/app/api/continuation.py`
-- [ ] T109 [US8] Implement the lapse job in `services/school/app/jobs/lapse.py`
-- [ ] T110 [P] [US8] Build parent confirmation in `web/src/features/parent/confirmation/`
-- [ ] T111 [P] [US8] Build office confirmation overview and leave action (with confirmation dialog) in `web/src/features/office/continuation/`
+- [X] T107 [US8] Implement opening confirmation with a date (copies enrolments as `awaiting_confirmation`, holding their time; confirm-by must be before the invoicing day, 14 days before term start; publishes `term_changed`) in `services/school/app/domain/continuation.py` (FR-014)
+- [X] T108 [US8] Implement `/terms/{id}/confirmation`, confirm and leave endpoints in `services/school/app/api/continuation.py`
+- [X] T109 [US8] Implement the lapse job in `services/school/app/jobs/lapse.py`
+- [X] T110 [P] [US8] Build parent confirmation in `web/src/features/parent/confirmation/`
+- [X] T111 [P] [US8] Build office confirmation overview and leave action (with confirmation dialog) in `web/src/features/office/continuation/`
 - [ ] T112 [P] [US8] Playwright journey in `e2e/tests/us8-continuation.spec.ts`
 
 **Checkpoint**: run `./songthrush test`, check the independent test, commit.
@@ -284,29 +284,29 @@ school rules, including their boundaries.
 
 ### Tests for User Story 6 (write first, see them fail)
 
-- [ ] T113 [P] [US6] Tests in `services/billing/tests/unit/test_charges.py` for R8: due = `floor(P × k × d / N)`; ranking total `floor(P × k / N)`, ties eldest; 7 800 + 5 400 → 4 860; 7 800 × 13/19 → 5 336; sibling joining → credit 540 and total 7 260; re-run adds nothing; money back 7 800/20 discounted → 351; rent and deposit never discounted; after a credit note for leaving before the first lesson a re-run charges nothing for that enrolment and ranks siblings without it
-- [ ] T114 [P] [US6] Tests in `services/billing/tests/unit/test_credit.py`: total never below zero, rest carries forward, zero invoice is paid
-- [ ] T115 [P] [US6] Tests in `services/billing/tests/unit/test_bank_file.py` for every rule in contracts/bank-statement.md, using its example rows
-- [ ] T116 [P] [US6] Integration tests in `services/billing/tests/integration/test_numbering.py`: gapless under concurrent and interrupted runs, new series each year, credit notes `D2026-0001`; term run refused before the confirm-by date has passed; audit entries for invoices, credit notes, repayments and payments
-- [ ] T117 [P] [US6] Integration tests in `services/billing/tests/integration/test_payments.py`: reload counts nothing twice, card fail/cancel leaves unpaid, card then bank sends second to sort-out
-- [ ] T118 [P] [US6] Integration tests in `services/billing/tests/integration/test_overdue.py`: one reminder at due + 7; block at due + 30; unblock on payment
+- [X] T113 [P] [US6] Tests in `services/billing/tests/unit/test_charges.py` for R8: due = `floor(P × k × d / N)`; ranking total `floor(P × k / N)`, ties eldest; 7 800 + 5 400 → 4 860; 7 800 × 13/19 → 5 336; sibling joining → credit 540 and total 7 260; re-run adds nothing; money back 7 800/20 discounted → 351; rent and deposit never discounted; after a credit note for leaving before the first lesson a re-run charges nothing for that enrolment and ranks siblings without it
+- [X] T114 [P] [US6] Tests in `services/billing/tests/unit/test_credit.py`: total never below zero, rest carries forward, zero invoice is paid
+- [X] T115 [P] [US6] Tests in `services/billing/tests/unit/test_bank_file.py` for every rule in contracts/bank-statement.md, using its example rows
+- [X] T116 [P] [US6] Integration tests in `services/billing/tests/integration/test_numbering.py`: gapless under concurrent and interrupted runs, new series each year, credit notes `D2026-0001`; term run refused before the confirm-by date has passed; audit entries for invoices, credit notes, repayments and payments
+- [X] T117 [P] [US6] Integration tests in `services/billing/tests/integration/test_payments.py`: reload counts nothing twice, card fail/cancel leaves unpaid, card then bank sends second to sort-out
+- [X] T118 [P] [US6] Integration tests in `services/billing/tests/integration/test_overdue.py`: one reminder at due + 7; block at due + 30; unblock on payment
 
 ### Implementation for User Story 6
 
-- [ ] T119 [US6] Create `family_copy`, `student_copy`, `enrolment_copy` (`N`, `k` fixed at first charge), `number_counter`, `invoice`, `invoice_line` (course, adjustment, rent, deposit, credit_used), `credit_note` (with enrolment?), `credit_entry` (unique source key), `statement_import`, `statement_row` (`row_hash`; matched, to_sort, resolved), `card_payment`, `payment` in `services/billing/migrations/versions/billing_invoices.py`, with a database trigger refusing delete and any update of invoices other than state and reminded_at
-- [ ] T120 [US6] Consume `family_changed` and `enrolment_changed` in `services/billing/app/events/copies.py`
-- [ ] T121 [US6] Implement charge and discount calculation in `services/billing/app/domain/charges.py` (FR-027, FR-028)
-- [ ] T122 [US6] Implement the credit ledger in `services/billing/app/domain/credit.py` and consume `makeup_expired` in `services/billing/app/events/money_back.py` (FR-029, R9)
-- [ ] T123 [US6] Implement preview and resumable, idempotent invoice runs (one transaction per family; counter row locked; term run 14 days before term, due in 14 days; additional invoice for later starts; only active or confirmed enrolments; refuse the term run until confirm-by has passed; "already invoiced" subtracts credit notes (R8)) in `services/billing/app/domain/invoicing.py` and `app/api/invoices.py` (FR-025, FR-026); publish `invoice_issued` with enrolment ids
-- [ ] T124 [US6] Consume `invoice_issued` in `services/school/app/events/invoiced.py` to mark enrolments as invoiced (used by R8 calendar changes)
-- [ ] T125 [US6] Implement the invoice document (HTML with print style from the stored snapshot, cs/en, school details, variable symbol, no VAT) in `services/billing/app/api/documents.py` (FR-030, R14)
-- [ ] T126 [US6] Implement credit notes, the course-price correction for leaving before the first lesson (credit note naming the enrolment, due 0, siblings recalculated, any charge on an additional invoice), family credit and recorded repayments in `services/billing/app/api/corrections.py`
-- [ ] T127 [US6] Implement parsing and matching in `services/billing/app/domain/bank.py` and upload (storing `row_hash`), sort-out list and resolve in `services/billing/app/api/statements.py` (FR-032)
-- [ ] T128 [US6] Implement `CardProvider.start/status`, `FakeCardProvider` with a page marked as test (Pay, Fail, Cancel; no card data) and card payment endpoints in `services/billing/app/adapters/card.py` and `app/api/cards.py` (FR-031, FR-041)
-- [ ] T129 [US6] Implement reminders, `/unpaid`, `/money-to-repay` and `family_block_changed` in `services/billing/app/jobs/overdue.py` (FR-033)
-- [ ] T130 [US6] Add invoice and reminder emails (cannot be turned off) in `services/messages/app/events/billing.py`
-- [ ] T131 [P] [US6] Build office invoice run, invoices, corrections, bank upload, sort-out, unpaid and money-to-repay screens in `web/src/features/office/billing/`
-- [ ] T132 [P] [US6] Build parent invoices and card payment in `web/src/features/parent/invoices/`
+- [X] T119 [US6] Create `family_copy`, `student_copy`, `enrolment_copy` (`N`, `k` fixed at first charge), `number_counter`, `invoice`, `invoice_line` (course, adjustment, rent, deposit, credit_used), `credit_note` (with enrolment?), `credit_entry` (unique source key), `statement_import`, `statement_row` (`row_hash`; matched, to_sort, resolved), `card_payment`, `payment` in `services/billing/migrations/versions/billing_invoices.py`, with a database trigger refusing delete and any update of invoices other than state and reminded_at
+- [X] T120 [US6] Consume `family_changed` and `enrolment_changed` in `services/billing/app/events/copies.py`
+- [X] T121 [US6] Implement charge and discount calculation in `services/billing/app/domain/charges.py` (FR-027, FR-028)
+- [X] T122 [US6] Implement the credit ledger in `services/billing/app/domain/credit.py` and consume `makeup_expired` in `services/billing/app/events/money_back.py` (FR-029, R9)
+- [X] T123 [US6] Implement preview and resumable, idempotent invoice runs (one transaction per family; counter row locked; term run 14 days before term, due in 14 days; additional invoice for later starts; only active or confirmed enrolments; refuse the term run until confirm-by has passed; "already invoiced" subtracts credit notes (R8)) in `services/billing/app/domain/invoicing.py` and `app/api/invoices.py` (FR-025, FR-026); publish `invoice_issued` with enrolment ids
+- [X] T124 [US6] Consume `invoice_issued` in `services/school/app/events/invoiced.py` to mark enrolments as invoiced (used by R8 calendar changes)
+- [X] T125 [US6] Implement the invoice document (HTML with print style from the stored snapshot, cs/en, school details, variable symbol, no VAT) in `services/billing/app/api/documents.py` (FR-030, R14)
+- [X] T126 [US6] Implement credit notes, the course-price correction for leaving before the first lesson (credit note naming the enrolment, due 0, siblings recalculated, any charge on an additional invoice), family credit and recorded repayments in `services/billing/app/api/corrections.py`
+- [X] T127 [US6] Implement parsing and matching in `services/billing/app/domain/bank.py` and upload (storing `row_hash`), sort-out list and resolve in `services/billing/app/api/statements.py` (FR-032)
+- [X] T128 [US6] Implement `CardProvider.start/status`, `FakeCardProvider` with a page marked as test (Pay, Fail, Cancel; no card data) and card payment endpoints in `services/billing/app/adapters/card.py` and `app/api/cards.py` (FR-031, FR-041)
+- [X] T129 [US6] Implement reminders, `/unpaid`, `/money-to-repay` and `family_block_changed` in `services/billing/app/jobs/overdue.py` (FR-033)
+- [X] T130 [US6] Add invoice and reminder emails (cannot be turned off) in `services/messages/app/events/billing.py`
+- [X] T131 [P] [US6] Build office invoice run, invoices, corrections, bank upload, sort-out, unpaid and money-to-repay screens in `web/src/features/office/billing/`
+- [X] T132 [P] [US6] Build parent invoices and card payment in `web/src/features/parent/invoices/`
 - [ ] T133 [P] [US6] Playwright journey in `e2e/tests/us6-billing.spec.ts`
 
 **Checkpoint**: run `./songthrush test`, check the independent test, commit.

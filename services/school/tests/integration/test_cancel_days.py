@@ -3,6 +3,7 @@ from datetime import timedelta
 import pytest
 
 from app.db.models import shared
+from app.events.audience import replier
 from common import clock, testing
 from tests.school import OFFICE, School, monday
 
@@ -86,3 +87,15 @@ def test_a_break_added_later_removes_or_cancels_depending_on_the_invoice(client,
     left = [(x["start"], x["state"]) for x in school.lessons() if x["day"] == day]
     assert left == [("15:00:00", "cancelled_school")]
     assert testing.published(db, shared, "enrolment_changed")[-1] is not None
+
+
+def test_announcement_audience_of_a_teacher_a_course_and_the_school(client, db):
+    school = School(client)
+    student, family = school.student()
+    _, other = school.student()
+    school.post("/enrolments", **school.lesson_request(student, "15:00"))
+    audience = replier(db)
+    for kind, ident in (("teacher", school.teacher), ("course", school.course)):
+        assert audience({"audience": kind, "id": ident}) == {"family_ids": [family]}
+    everyone = audience({"audience": "school", "id": None})["family_ids"]
+    assert everyone == sorted([family, other])

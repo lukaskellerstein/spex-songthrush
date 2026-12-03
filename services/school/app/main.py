@@ -4,6 +4,7 @@ from app.api import (
     applications,
     attendance,
     cancellations,
+    continuation,
     families,
     lessons,
     makeup,
@@ -12,10 +13,11 @@ from app.api import (
     timetable,
 )
 from app.db import applications as joining
+from app.db import continuation as continuations
 from app.db import makeup as makeups
 from app.db.models import shared
 from app.events import applications as application_events
-from app.events import blocks
+from app.events import audience, blocks, invoiced
 from common.app import Job, create_app
 from common.config import Settings, load_settings
 from common.db import Database
@@ -34,6 +36,7 @@ def build(settings: Settings, db: Database, *, start_bus: bool = True, public_ke
         applications.router,
         public.router,
         makeup.router,
+        continuation.router,
     ]
     bus.on("identity.application_email_confirmed")(application_events.email_confirmed)
 
@@ -42,12 +45,19 @@ def build(settings: Settings, db: Database, *, start_bus: bool = True, public_ke
             joining.drop_unconfirmed(session)
 
     bus.on("billing.family_block_changed")(blocks.family_block_changed)
+    bus.on("billing.invoice_issued")(invoiced.invoice_issued)
+    bus.reply("audience")(audience.replier(db))
 
     def report_expired() -> None:
         with db.transaction() as session:
             makeups.report_expired(session)
 
+    def lapse() -> None:
+        with db.transaction() as session:
+            continuations.lapse(session)
+
     jobs = [
+        Job("lapse", lapse),
         Job("drop-unconfirmed", drop_unconfirmed, 3600),
         Job("makeup-expiry", report_expired),
     ]

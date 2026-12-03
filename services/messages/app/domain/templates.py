@@ -25,6 +25,50 @@ TEMPLATES: dict[str, dict[str, tuple[str, str]]] = {
             "teacher {teacher}.\n\nAccept or decline it after signing in at\n{link}\n",
         ),
     },
+    "cancellation_email": {
+        "cs": ("Zrušená hodina", "Dobrý den,\n\ntyto hodiny se nekonají:\n\n{lessons}\n"),
+        "en": ("Lesson cancelled", "Hello,\n\nthese lessons are cancelled:\n\n{lessons}\n"),
+    },
+    "cancellation_sms": {
+        "cs": ("Zrušená hodina", "Songthrush: dnes se nekoná {lessons}"),
+        "en": ("Lesson cancelled", "Songthrush: cancelled today: {lessons}"),
+    },
+    "makeup_booked": {
+        "cs": (
+            "Náhradní hodina rezervována",
+            "Dobrý den,\n\n{child} má náhradní hodinu ({course}) {day} v {start}, učí {teacher}.\n",
+        ),
+        "en": (
+            "Make-up lesson booked",
+            "Hello,\n\n{child} has a make-up lesson ({course}) on {day} at {start}, "
+            "teacher {teacher}.\n",
+        ),
+    },
+    "invoice": {
+        "cs": (
+            "Faktura {number}",
+            "Dobrý den,\n\nvystavili jsme fakturu {number} na {total} Kč, splatnou {due}. "
+            "Variabilní symbol: {symbol}.\nFakturu najdete a kartou zaplatíte po přihlášení na\n"
+            "{link}\n",
+        ),
+        "en": (
+            "Invoice {number}",
+            "Hello,\n\nwe have issued invoice {number} for {total} CZK, due {due}. "
+            "Variable symbol: {symbol}.\nSee it, and pay by card, after signing in at\n{link}\n",
+        ),
+    },
+    "reminder": {
+        "cs": (
+            "Upomínka: faktura {number}",
+            "Dobrý den,\n\nfaktura {number} byla splatná {due} a zbývá zaplatit {total} Kč. "
+            "Variabilní symbol: {symbol}.\n{link}\n",
+        ),
+        "en": (
+            "Reminder: invoice {number}",
+            "Hello,\n\ninvoice {number} was due on {due} and {total} CZK is still to pay. "
+            "Variable symbol: {symbol}.\n{link}\n",
+        ),
+    },
 }
 
 WEEKDAYS = {

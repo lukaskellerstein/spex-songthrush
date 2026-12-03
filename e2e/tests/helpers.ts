@@ -62,3 +62,13 @@ export async function signInLink(email: string, used = "", timeout = 20_000): Pr
     .not.toBe("");
   return link;
 }
+
+/** The texts of the messages written for one address or number. */
+export function written(kind: "email" | "sms", to: string): string[] {
+  const folder = join(OUTBOX, "..", kind);
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder)
+    .filter((name) => !name.startsWith("."))
+    .map((name) => readFileSync(join(folder, name), "utf8"))
+    .filter((text) => text.includes(to));
+}

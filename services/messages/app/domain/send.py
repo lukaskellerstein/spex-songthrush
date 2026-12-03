@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.adapters.email import EmailSender
+from app.adapters.sms import SmsSender
 from app.db.models import Message
 from common import clock
 from common.db import Database
@@ -51,8 +52,11 @@ def queue(
 Writer = Callable[[Message], None]
 
 
-def writers(email: EmailSender) -> dict[str, Writer]:
-    return {"email": lambda m: email.send(m.key, m.recipient, m.subject, m.body)}
+def writers(email: EmailSender, sms: SmsSender) -> dict[str, Writer]:
+    return {
+        "email": lambda m: email.send(m.key, m.recipient, m.subject, m.body),
+        "sms": lambda m: sms.send(m.key, m.recipient, m.body),
+    }
 
 
 def deliver_pending(db: Database, channels: dict[str, Writer]) -> int:

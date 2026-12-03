@@ -1,7 +1,18 @@
 import uuid
-from datetime import date
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Any
 
-from sqlalchemy import CheckConstraint, String, UniqueConstraint
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from common.db import new_metadata
@@ -85,3 +96,194 @@ class SchoolDetails(Base):
     address: Mapped[str] = mapped_column(String)
     company_id: Mapped[str] = mapped_column(String)
     bank_account: Mapped[str] = mapped_column(String)
+
+
+# More copies of the school's data.
+class FamilyCopy(Base):
+    __tablename__ = "family_copy"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    language: Mapped[str] = mapped_column(String(2))
+    contacts: Mapped[list[dict[str, str]]] = mapped_column(JSONB)
+    left_on: Mapped[date | None]
+
+
+class StudentCopy(Base):
+    __tablename__ = "student_copy"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    family_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    name: Mapped[str] = mapped_column(String)
+    birth_date: Mapped[date]
+
+
+class EnrolmentCopy(Base):
+    __tablename__ = "enrolment_copy"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    student_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    family_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    course_id: Mapped[uuid.UUID]
+    term_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    state: Mapped[str] = mapped_column(String)
+    n: Mapped[int]
+    k: Mapped[int]
+    any_lesson_taken: Mapped[bool]
+    # Set at the first charge and never changed after (R8).
+    price: Mapped[int | None]
+    charged_n: Mapped[int | None]
+    charged_k: Mapped[int | None]
+    discounted: Mapped[bool] = mapped_column(default=False)
+
+
+# Invoices and money.
+class NumberCounter(Base):
+    __tablename__ = "number_counter"
+
+    series: Mapped[str] = mapped_column(String, primary_key=True)  # invoice, credit_note
+    year: Mapped[int] = mapped_column(primary_key=True)
+    last: Mapped[int]
+
+
+class Invoice(Base):
+    __tablename__ = "invoice"
+    __table_args__ = (
+        CheckConstraint("state IN ('issued', 'paid')", name="state"),
+        CheckConstraint("total >= 0", name="total"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    number: Mapped[str] = mapped_column(String, unique=True)
+    family_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    term_id: Mapped[uuid.UUID]
+    issued_on: Mapped[date]
+    due_on: Mapped[date]
+    total: Mapped[int]
+    # Everything the document shows, as it was on the day.
+    snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    state: Mapped[str] = mapped_column(String)
+    reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class InvoiceLine(Base):
+    __tablename__ = "invoice_line"
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN ('course', 'adjustment', 'rent', 'deposit', 'credit_used')", name="kind"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    invoice_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("invoice.id"), index=True)
+    kind: Mapped[str] = mapped_column(String)
+    enrolment_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
+    rental_id: Mapped[uuid.UUID | None]
+    amount: Mapped[int]
+
+
+class CreditNote(Base):
+    __tablename__ = "credit_note"
+    __table_args__ = (CheckConstraint("amount > 0", name="amount"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    number: Mapped[str] = mapped_column(String, unique=True)
+    invoice_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("invoice.id"), index=True)
+    enrolment_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
+    amount: Mapped[int]
+    # The part that lowers what the invoice asks; the rest became family credit.
+    off_due: Mapped[int]
+    reason: Mapped[str] = mapped_column(Text)
+    snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class CreditEntry(Base):
+    __tablename__ = "credit_entry"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    family_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    amount: Mapped[int]
+    reason: Mapped[str] = mapped_column(String)  # money_back, adjustment, correction, used, repaid
+    reference: Mapped[str] = mapped_column(Text)
+    source_key: Mapped[str] = mapped_column(String, unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class StatementImport(Base):
+    __tablename__ = "statement_import"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    file_hash: Mapped[str] = mapped_column(String)
+    loaded_by: Mapped[str] = mapped_column(String)
+    loaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    rows: Mapped[int]
+
+
+class StatementRow(Base):
+    __tablename__ = "statement_row"
+    __table_args__ = (
+        UniqueConstraint("row_hash", "occurrence"),
+        CheckConstraint("state IN ('matched', 'to_sort', 'resolved')", name="state"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    import_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("statement_import.id"))
+    day: Mapped[date]
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    currency: Mapped[str] = mapped_column(String)
+    symbol: Mapped[str] = mapped_column(String)
+    account_name: Mapped[str] = mapped_column(Text)
+    message: Mapped[str] = mapped_column(Text)
+    row_hash: Mapped[str] = mapped_column(String)
+    occurrence: Mapped[int]
+    state: Mapped[str] = mapped_column(String, index=True)
+    reason: Mapped[str | None] = mapped_column(String)
+    invoice_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("invoice.id"))
+    resolution: Mapped[str | None] = mapped_column(Text)
+
+
+class CardPayment(Base):
+    __tablename__ = "card_payment"
+    __table_args__ = (
+        CheckConstraint("state IN ('started', 'succeeded', 'failed', 'cancelled')", name="state"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    invoice_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("invoice.id"), index=True)
+    provider_ref: Mapped[str] = mapped_column(String, unique=True)
+    amount: Mapped[int]
+    state: Mapped[str] = mapped_column(String)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class FakeCard(Base):
+    """What the pretend card provider remembers. A real provider keeps this itself."""
+
+    __tablename__ = "fake_card"
+
+    ref: Mapped[str] = mapped_column(String, primary_key=True)
+    reference: Mapped[str] = mapped_column(String)
+    amount: Mapped[int]
+    language: Mapped[str] = mapped_column(String(2))
+    return_url: Mapped[str] = mapped_column(String)
+    state: Mapped[str] = mapped_column(String)
+
+
+class Payment(Base):
+    __tablename__ = "payment"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    invoice_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("invoice.id"), index=True)
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    source: Mapped[str] = mapped_column(String)  # bank, card, manual
+    reference: Mapped[str] = mapped_column(String, unique=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class FamilyBlockState(Base):
+    """What the school was last told about a family."""
+
+    __tablename__ = "family_block_state"
+
+    family_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    blocked: Mapped[bool]
