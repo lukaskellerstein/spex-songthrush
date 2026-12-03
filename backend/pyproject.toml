@@ -1,0 +1,54 @@
+[project]
+name = "songthrush"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "alembic>=1.20.1",
+    "fastapi>=0.165.0",
+    "nats-py>=2.17.0",
+    "psycopg[binary]>=3.3.9",
+    "pydantic>=2.14.4",
+    "sqlalchemy>=2.1.9",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["songthrush"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--timeout=60 -m 'not stack'"
+markers = ["stack: needs Docker; starts the whole system in a throwaway compose project"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Cookie", "songthrush.common.auth.require"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = false
+check_untyped_defs = true
+packages = ["songthrush"]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-timeout>=2.4.0",
+    "pyyaml>=6.0.4",
+    "ruff>=0.17.6",
+    "types-pyyaml>=6.0.12.20261122",
+]
+
+[project.scripts]
+songthrush-director = "songthrush.identity.cli:main"

@@ -1,0 +1,182 @@
+name: songthrush
+
+# The passwords below are for a developer's computer: no database is published, and
+# each is on a network that only its own service can reach.
+
+x-service: &service
+  image: ${COMPOSE_PROJECT_NAME:-songthrush}-backend
+  restart: unless-stopped
+  healthcheck:
+    test:
+      - CMD-SHELL
+      - >-
+        python -c "import os, urllib.request;
+        urllib.request.urlopen('http://127.0.0.1:8000/api/' + os.environ['SERVICE'] + '/health', timeout=3)"
+    interval: 3s
+    timeout: 5s
+    retries: 40
+
+x-environment: &environment
+  NATS_URL: nats://nats:4222
+  SESSION_SECRET_FILE: /run/songthrush/session-secret
+  PUBLIC_URL: ${PUBLIC_URL:-http://localhost:${SONGTHRUSH_PORT:-8080}}
+
+x-database: &database
+  image: postgres:17-alpine
+  restart: unless-stopped
+  healthcheck:
+    # Over TCP: the temporary server of the first start does not listen there.
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+    interval: 3s
+    timeout: 3s
+    retries: 40
+
+services:
+  gateway:
+    image: nginxinc/nginx-unprivileged:1.29-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${SONGTHRUSH_PORT:-8080}:8080"
+    environment:
+      NGINX_ENTRYPOINT_LOCAL_RESOLVERS: "1"
+    volumes:
+      - ./gateway/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+    depends_on:
+      web: { condition: service_healthy }
+      identity: { condition: service_healthy }
+      school: { condition: service_healthy }
+      billing: { condition: service_healthy }
+      messages: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/gateway/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks: [backbone]
+
+  web:
+    build: ./web
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/web-health"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks: [backbone]
+
+  identity:
+    <<: *service
+    build: ./backend
+    command: [identity]
+    environment:
+      <<: *environment
+      SERVICE: identity
+      DATABASE_URL: postgresql+psycopg://identity:identity@identity-db:5432/identity
+    volumes:
+      - session-secret:/run/songthrush
+    depends_on:
+      identity-db: { condition: service_healthy }
+      nats: { condition: service_healthy }
+    networks: [backbone, identity-db]
+
+  school:
+    <<: *service
+    pull_policy: never
+    command: [school]
+    environment:
+      <<: *environment
+      SERVICE: school
+      DATABASE_URL: postgresql+psycopg://school:school@school-db:5432/school
+    volumes:
+      - session-secret:/run/songthrush
+    depends_on:
+      identity: { condition: service_healthy }
+      school-db: { condition: service_healthy }
+      nats: { condition: service_healthy }
+    networks: [backbone, school-db]
+
+  billing:
+    <<: *service
+    pull_policy: never
+    command: [billing]
+    environment:
+      <<: *environment
+      SERVICE: billing
+      DATABASE_URL: postgresql+psycopg://billing:billing@billing-db:5432/billing
+    volumes:
+      - session-secret:/run/songthrush
+    depends_on:
+      identity: { condition: service_healthy }
+      billing-db: { condition: service_healthy }
+      nats: { condition: service_healthy }
+    networks: [backbone, billing-db]
+
+  messages:
+    <<: *service
+    pull_policy: never
+    command: [messages]
+    environment:
+      <<: *environment
+      SERVICE: messages
+      DATABASE_URL: postgresql+psycopg://messages:messages@messages-db:5432/messages
+      OUTBOX_DIR: /outbox
+    volumes:
+      - session-secret:/run/songthrush
+      - ${OUTBOX_DIR:-./outbox}:/outbox
+    depends_on:
+      identity: { condition: service_healthy }
+      messages-db: { condition: service_healthy }
+      nats: { condition: service_healthy }
+    networks: [backbone, messages-db]
+
+  identity-db:
+    <<: *database
+    environment: { POSTGRES_USER: identity, POSTGRES_PASSWORD: identity, POSTGRES_DB: identity }
+    volumes: ["identity-data:/var/lib/postgresql/data"]
+    networks: [identity-db]
+
+  school-db:
+    <<: *database
+    environment: { POSTGRES_USER: school, POSTGRES_PASSWORD: school, POSTGRES_DB: school }
+    volumes: ["school-data:/var/lib/postgresql/data"]
+    networks: [school-db]
+
+  billing-db:
+    <<: *database
+    environment: { POSTGRES_USER: billing, POSTGRES_PASSWORD: billing, POSTGRES_DB: billing }
+    volumes: ["billing-data:/var/lib/postgresql/data"]
+    networks: [billing-db]
+
+  messages-db:
+    <<: *database
+    environment: { POSTGRES_USER: messages, POSTGRES_PASSWORD: messages, POSTGRES_DB: messages }
+    volumes: ["messages-data:/var/lib/postgresql/data"]
+    networks: [messages-db]
+
+  nats:
+    image: nats:2.11-alpine
+    restart: unless-stopped
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    volumes: ["nats-data:/data"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8222/healthz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks: [backbone]
+
+# Not `internal: true`: with it, Podman stops answering on the gateway's published port.
+networks:
+  backbone:
+  identity-db:
+  school-db:
+  billing-db:
+  messages-db:
+
+volumes:
+  session-secret:
+  identity-data:
+  school-data:
+  billing-data:
+  messages-data:
+  nats-data:
