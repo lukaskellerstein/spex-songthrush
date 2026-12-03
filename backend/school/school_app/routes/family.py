@@ -149,6 +149,7 @@ def answer_continuation(continuation_id: str, answer: str, user: User = Parent, 
 @router.post("/family/lessons/{lesson_id}/excuse")
 def excuse(lesson_id: str, body: Excuse, user: User = Parent, db: Session = DB) -> dict:
     child = my_child(my_family(db, user), body.child_id)
+    timetable.lock(db)
     return {"in_time": lessons.excuse(db, timetable.get(db, Lesson, lesson_id), child.id)}
 
 

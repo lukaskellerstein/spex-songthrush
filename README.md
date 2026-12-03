@@ -49,7 +49,8 @@ already. To throw everything away and start again (this deletes all data):
    holidays are already known), makes the teacher accounts, enters what each teacher
    teaches and when, and makes the group courses and their weekly times.
 
-Parents sign in with a link sent to their email. Staff sign in with email and password.
+Parents sign in at <http://localhost:8080/signin> with a link sent to their email. Teachers,
+the office and the director sign in at <http://localhost:8080/staff> with email and password.
 A forgotten staff password: the director resets the office's, the office resets the
 teachers', and for the director run `./songthrush reset-password <email>`.
 

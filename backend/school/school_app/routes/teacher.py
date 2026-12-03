@@ -56,10 +56,10 @@ def unmarked(user: User = OnlyTeacher, db: Session = DB) -> list:
 
 @router.post("/lessons/{lesson_id}/mark")
 def mark(lesson_id: str, body: MarkBody, user: User = Staff, db: Session = DB) -> dict:
+    timetable.lock(db)
     item = timetable.get(db, Lesson, lesson_id)
     if user.role == "teacher" and item.teacher_id != user.id:
         raise forbidden()
-    timetable.lock(db)
     lessons.mark(db, item, body.cancelled, {m.child_id: (m.mark, m.note) for m in body.marks})
     return {}
 
