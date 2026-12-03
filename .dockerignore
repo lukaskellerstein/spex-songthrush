@@ -1,0 +1,15 @@
+.git
+.claude
+.agents
+.worktrees
+_bmad
+_bmad-output
+data
+**/.env
+**/.env.*
+**/node_modules
+**/dist
+**/__pycache__
+**/*.pyc
+**/.venv
+**/.pytest_cache

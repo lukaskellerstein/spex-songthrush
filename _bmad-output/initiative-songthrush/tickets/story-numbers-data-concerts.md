@@ -56,3 +56,4 @@ Dashboards for the director, family data download and erasure, and concert plann
 ## Notes
 
 - Decision: 2026-12-03 the web screens for these criteria are part of this story, with automated tests of the domain rules and of access control.
+- From ticket 1: family erasure must also cover identity (consume school.family_erased) and personal data kept in outbox rows and the unlimited SONGTHRUSH stream (sign-in link events carry email, name, url).

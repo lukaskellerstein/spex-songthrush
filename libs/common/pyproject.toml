@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "songthrush-common"
+version = "0.1.0"
+description = "Shared plumbing of the Songthrush services (no domain rules)"
+requires-python = ">=3.13"
+dependencies = [
+    "alembic",
+    "fastapi",
+    "httpx",
+    "nats-py",
+    "psycopg[binary]",
+    "pydantic-settings",
+    "pyjwt",
+    "sqlalchemy",
+    "tzdata",
+    "uvicorn",
+]
+
+[project.optional-dependencies]
+test = ["httpx2", "pytest"]
+
+[tool.setuptools]
+packages = ["songthrush_common"]

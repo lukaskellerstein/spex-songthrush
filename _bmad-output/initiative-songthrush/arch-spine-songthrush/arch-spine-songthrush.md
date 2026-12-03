@@ -21,8 +21,11 @@ gateway/                # nginx.conf, Dockerfile
 web/                    # React app, Dockerfile (static nginx)
 ops/backup/             # backup + restore container
 ops/seed/               # sample data command
+ops/nats/               # NATS server image and configuration
 deploy/k8s/             # kustomize base
 scripts/                # test.sh and helpers
+compose.test.yaml       # throwaway test containers (AD-13)
+constraints.txt         # pinned Python versions for every image
 data/{outbox,backups}/  # bind-mounted, git-ignored
 ```
 
@@ -42,15 +45,15 @@ Docker build context is the repository root so services can install `libs/common
 - **AD-10 Jobs.** Each service runs its own daily/periodic jobs in an in-process scheduler thread guarded by a Postgres advisory lock; every job is idempotent and also runnable by CLI (`python -m app.cli <job>`). Services run one replica.
 - **AD-11 Web.** One SPA. Route areas by role: public (`/apply`, `/signin`), `/family`, `/teacher`, `/office`, `/director`. A typed fetch client adds the CSRF header. i18n via one dictionary per language; staff areas Czech only, parent and public areas cs/en with a switch. Usable on a phone. Forms show server errors in plain words; destructive actions ask first.
 - **AD-12 Ops.** Containers run non-root where the image allows, have healthchecks and `restart: unless-stopped`; databases on named volumes. Secrets from env with development defaults so a clean checkout starts. `docker compose up` never loads sample data. Migrations run at service start.
-- **AD-13 Tests.** `scripts/test.sh [identity|school|billing|messages|common|web|e2e]` runs tests in containers against throwaway Postgres; no argument runs all unit/integration suites. Domain rules are pure functions with direct tests; API tests cover role and ownership checks.
+- **AD-13 Tests.** `scripts/test.sh [identity|school|billing|messages|common|web|gateway|e2e]` runs tests in containers against throwaway Postgres; no argument runs all unit/integration suites. Domain rules are pure functions with direct tests; API tests cover role and ownership checks.
 
 ## Contract Index: events (publisher → consumers)
 
 | Event | Data (all carry `version` where it is a projection) | Consumers |
 |---|---|---|
-| identity.account_changed | account_id, email, name, role, family_id?, active | school (teachers), messages |
+| identity.account_changed | account_id, email, name, role, family_id?, active, version | school (teachers), messages |
 | identity.signin_link_requested | email, name, language, url, expires_at | messages |
-| school.family_changed | family_id, name, parent_name, email, phone, language, address, status(active/left) | identity (creates/updates parent account), billing, messages |
+| school.family_changed | family_id, name, parent_name, email, phone, language, address, status(active/left), version | identity (creates/updates parent account), billing, messages |
 | school.family_erased | family_id | identity, billing, messages |
 | school.enrolment_changed | enrolment_id, family_id, student_id, student_name, term_id, term_name, term_start, term_end, course_id, course_name, kind(individual/group), teacher_id, term_price, lessons_total, lessons_billable, status(active/ended) | billing, messages |
 | school.refund_due | refund_id, lesson_id, family_id, student_name, course_name, lesson_date, amount, term_id | billing |
@@ -62,6 +65,8 @@ Docker build context is the repository root so services can install `libs/common
 | billing.reminder_due | invoice_id, number, family_id, total, outstanding, due_date, variable_symbol | messages |
 | billing.family_block_changed | family_id, blocked | school |
 
+Values: ids are UUID strings, times ISO 8601 with offset, `language` is `cs` or `en`, `family_id` of `identity.account_changed` is null for staff. identity names a parent account `parent_name` (else `name`), applies only a higher `version`, and keeps the account active when `status` is `left`.
+
 ## Synchronous calls (internal network, `/internal/...`, authorised by a service JWT `role=service`)
 
 | Caller → callee | Purpose |
@@ -70,8 +75,39 @@ Docker build context is the repository root so services can install `libs/common
 | billing → school `POST /internal/months/{YYYY-MM}/close` | atomically refuse if any lesson is unmarked, else lock the month and return its lessons (teacher, kind, minutes, status). Idempotent |
 | school → billing, messages, identity `GET /internal/families/{id}/export` | personal data download |
 
+The exception to the service JWT is gateway → identity `/internal/auth`: it is public and authorised by the session cookie.
+
 The build may add event fields; it must update this table when it does.
 
 ## Entity ownership
 
 identity: accounts, sessions, sign-in links. school: school years, terms, breaks, buildings, rooms, courses and prices per school year, teachers, availability, families, students, applications, offers, enrolments, lessons, attendance, make-up offers and entitlements, concerts, month locks. billing: invoices, payments, bank rows, credits, instruments, rentals, teacher rates, closed months. messages: contacts projection, preferences, sent log, bulk emails.
+
+## Conventions (set by story 1)
+
+**Service shape.** `services/<name>/app/{main,config,models,api,handlers,jobs,cli}.py`, rules as pure functions in `app/rules.py`, `migrations/{env.py,versions/NNNN_name.py}`, `tests/`. `app.main.build_app(settings=None)` is the uvicorn factory and calls `songthrush_common.app.create_app(settings, routers=, subscriptions=, jobs=, csrf_exempt=)`. Services route from `/`.
+
+**songthrush_common** (shared plumbing, no domain rules):
+
+- `config.Settings`: each service subclasses it and sets `service_name`. Fields come from the environment: `DATABASE_URL`, `NATS_URL`, `INTERNAL_TOKEN_SECRET`, `COOKIE_SECURE`, `PUBLIC_URL`, `MIGRATIONS_DIR`.
+- `db`: `Base`, `UuidPk`, `Database(url).session()` (one transaction), `advisory_xact_lock`. In endpoints use `session: SessionDep`; it commits before the response is sent. A change that must be kept although the request is refused uses its own `request.app.state.db.session()` and raises after it.
+- Migrations: revision `0001` calls `migrations.create_outbox_inbox(op)`, which is frozen. Migrations spell out their tables; they do not import models.
+- `auth`: every endpoint depends on at least one of `require(*roles)` (returns `Principal(id, role, name, family_id)`; `"office"` admits the director), `require_service`, `public`; otherwise the app does not start. If it declares several, all of them apply. Ownership checks are the endpoint's job. Only API routes can be added (no mounts, no websockets); `/docs` and `/openapi.json` are off.
+- `errors.ApiError(status, code, message, **params)`. Invalid input is `422 invalid_request` with `params.fields`, never echoing values. Codes already used: `not_signed_in`, `forbidden`, `csrf_header_missing`, `not_found`, `method_not_allowed`, `invalid_request`, `request_too_large`, `request_failed`, `internal_error`, `service_unavailable`, `service_timeout`, `invalid_credentials`, `too_many_attempts`, `link_invalid`, `email_taken`, `password_too_short`, `account_not_found`.
+- `outbox.publish(session, type, data)`; `consumer.Subscription(type, handler(session, envelope))`, at most one per event type in a service. A handler does not commit; raising rolls back and the event is redelivered (1 s doubling to 60 s, without limit). Effects outside the database must be safe to repeat (derive names or keys from `envelope.id`). The exception text is not logged.
+- `scheduler.Job(name, fn(session), every=... | daily_at=...)` (`daily_at` is Prague time and runs once on a later start the same day). `python -m app.cli <job>` runs a job; `cli.Command` adds other commands.
+- `client.ServiceClient(base_url, settings)` for `/internal/...` calls; the token names the caller by `settings.service_name`.
+- `clock.now()` (UTC) and `clock.today()` (Prague) are the only "now"; no `datetime.now()` or SQL `now()`.
+- `testing`: `fresh_database`, `clean_tables`, `headers(role, ...)`, `published`, `envelope`, `deliver`.
+
+**Gateway.** `X-Internal-Token` and `X-Real-IP` are set by the gateway on every API request; rate limits use `X-Real-IP`. Its DNS resolver comes from the container's `/etc/resolv.conf`. Request bodies are limited to 5 MB, and an upstream may take `GATEWAY_READ_TIMEOUT` (default 60s) to answer. A new service needs an upstream and a location in `gateway/nginx.conf`.
+
+**Runtime.** `GET /health` (public, database only) is every service's healthcheck; a service starts and stays healthy without NATS. NATS runs from `ops/nats/` with JetStream on a volume, synced on every write; stream `SONGTHRUSH` has no limits. The only bind mount is `data/outbox` → `/outbox` in messages, which starts as root to own it and then drops to `app` (so use `docker compose exec -u app messages ...` for commands that write there).
+
+**Identity.** Cookie sessions last 12 h (staff) and 30 days (parent), without extension. Rate limits count failed password attempts and accepted link requests in a sliding 15 minutes (a refused 429 request is not counted). The cleanup job also deletes sent `identity.signin_link_requested` outbox rows once their link has expired. Link `{PUBLIC_URL}/signin/link#token=...`; the page signs in on a button press. A link request for an address shared by several parent accounts sends one link per family. Roles manage: director → office, teacher; office → teacher.
+
+**Messages.** `EmailSender.send(Email)` is idempotent by `Email.id`; the file sender writes `/outbox/email/<time>-<id>.eml`, UTF-8, 8bit.
+
+**Web.** `web/src/{api,i18n,auth,components,areas/<area>}`. API calls go through `api/client.ts`. `i18n/cs.ts` defines the keys and `en.ts` must satisfy them by type; an error code is the key `error.<code>`. Staff areas are wrapped in `CzechOnly`; guards are `RequireRole`. A new screen is a route inside its area.
+
+**Tests.** `compose.test.yaml` holds only `test-*` services on their own network, under the app's project name; never use `--remove-orphans`. Python tests create their database on the throwaway server. A new suite is a service there and a name in `scripts/test.sh`. The `gateway` suite (`gateway/tests/`) runs the real gateway image against a stub; a change to routing extends it.

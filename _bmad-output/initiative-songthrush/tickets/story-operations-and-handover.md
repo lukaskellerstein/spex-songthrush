@@ -61,3 +61,4 @@ Nightly backups with one-command restore, one-command sample data, Kubernetes fi
 ## Notes
 
 - Decision: 2026-12-03 the web screens for these criteria are part of this story, with automated tests of the domain rules and of access control.
+- From ticket 1: rate limits use the gateway's X-Real-IP (remote address); behind an ingress the gateway must take the real client address, or all users share one limit. Add the e2e suite to scripts/test.sh.

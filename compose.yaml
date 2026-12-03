@@ -1,0 +1,151 @@
+name: songthrush
+
+# `docker compose up` starts everything. The gateway is the only published port.
+# Every value has a development default; override with the environment or a .env file.
+
+x-service: &service
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+    interval: 5s
+    timeout: 5s
+    retries: 10
+    start_period: 20s
+    start_interval: 1s
+
+x-service-env: &service-env
+  NATS_URL: nats://nats:4222
+  INTERNAL_TOKEN_SECRET: ${INTERNAL_TOKEN_SECRET:-dev-only-internal-token-secret-change-me}
+  PUBLIC_URL: ${PUBLIC_URL:-http://localhost:${GATEWAY_PORT:-8080}}
+  COOKIE_SECURE: ${COOKIE_SECURE:-false}
+
+x-db: &db
+  image: postgres:17-alpine
+  restart: unless-stopped
+  healthcheck:
+    # Over TCP: the temporary server of the first initialisation listens on the socket only.
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+    interval: 5s
+    timeout: 5s
+    retries: 20
+    start_period: 30s
+    start_interval: 1s
+
+x-web-health: &web-health
+  interval: 5s
+  timeout: 5s
+  retries: 10
+  start_period: 10s
+  start_interval: 1s
+
+services:
+  gateway:
+    build: { context: ., dockerfile: gateway/Dockerfile }
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+    healthcheck:
+      <<: *web-health
+      # Through to web: healthy only once the gateway resolves the services behind it.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+    depends_on:
+      web: { condition: service_healthy }
+      identity: { condition: service_healthy }
+
+  web:
+    build: { context: ., dockerfile: web/Dockerfile, target: runtime }
+    restart: unless-stopped
+    healthcheck:
+      <<: *web-health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+
+  identity:
+    <<: *service
+    build: { context: ., dockerfile: services/identity/Dockerfile, target: runtime }
+    environment:
+      <<: *service-env
+      DATABASE_URL: postgresql+psycopg://identity:${IDENTITY_DB_PASSWORD:-identity-dev}@identity-db:5432/identity
+    depends_on:
+      identity-db: { condition: service_healthy }
+      nats: { condition: service_started }
+
+  school:
+    <<: *service
+    build: { context: ., dockerfile: services/school/Dockerfile, target: runtime }
+    environment:
+      <<: *service-env
+      DATABASE_URL: postgresql+psycopg://school:${SCHOOL_DB_PASSWORD:-school-dev}@school-db:5432/school
+    depends_on:
+      school-db: { condition: service_healthy }
+      nats: { condition: service_started }
+
+  billing:
+    <<: *service
+    build: { context: ., dockerfile: services/billing/Dockerfile, target: runtime }
+    environment:
+      <<: *service-env
+      DATABASE_URL: postgresql+psycopg://billing:${BILLING_DB_PASSWORD:-billing-dev}@billing-db:5432/billing
+    depends_on:
+      billing-db: { condition: service_healthy }
+      nats: { condition: service_started }
+
+  messages:
+    <<: *service
+    build: { context: ., dockerfile: services/messages/Dockerfile, target: runtime }
+    environment:
+      <<: *service-env
+      DATABASE_URL: postgresql+psycopg://messages:${MESSAGES_DB_PASSWORD:-messages-dev}@messages-db:5432/messages
+      EMAIL_SENDER: ${EMAIL_SENDER:-file}
+      OUTBOX_DIR: /outbox
+    volumes:
+      - ./data/outbox:/outbox
+    depends_on:
+      messages-db: { condition: service_healthy }
+      nats: { condition: service_started }
+
+  identity-db:
+    <<: *db
+    environment:
+      POSTGRES_DB: identity
+      POSTGRES_USER: identity
+      POSTGRES_PASSWORD: ${IDENTITY_DB_PASSWORD:-identity-dev}
+    volumes: ["identity-db-data:/var/lib/postgresql/data"]
+
+  school-db:
+    <<: *db
+    environment:
+      POSTGRES_DB: school
+      POSTGRES_USER: school
+      POSTGRES_PASSWORD: ${SCHOOL_DB_PASSWORD:-school-dev}
+    volumes: ["school-db-data:/var/lib/postgresql/data"]
+
+  billing-db:
+    <<: *db
+    environment:
+      POSTGRES_DB: billing
+      POSTGRES_USER: billing
+      POSTGRES_PASSWORD: ${BILLING_DB_PASSWORD:-billing-dev}
+    volumes: ["billing-db-data:/var/lib/postgresql/data"]
+
+  messages-db:
+    <<: *db
+    environment:
+      POSTGRES_DB: messages
+      POSTGRES_USER: messages
+      POSTGRES_PASSWORD: ${MESSAGES_DB_PASSWORD:-messages-dev}
+    volumes: ["messages-db-data:/var/lib/postgresql/data"]
+
+  nats:
+    build: { context: ., dockerfile: ops/nats/Dockerfile }
+    restart: unless-stopped
+    volumes: ["nats-data:/data"]
+    healthcheck:
+      <<: *web-health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8222/healthz"]
+
+volumes:
+  identity-db-data:
+  school-db-data:
+  billing-db-data:
+  messages-db-data:
+  nats-data:
