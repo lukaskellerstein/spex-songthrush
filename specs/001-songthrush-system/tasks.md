@@ -457,7 +457,7 @@ school rules, including their boundaries.
 
 ## Phase 17: Polish and verification
 
-- [ ] T180 [P] Add a full-size data generator (280 students, 22 teachers, 11 rooms, a term of lessons) in `e2e/perf/generate.py` and check screens within 2 s (SC-008) and a term invoice run (SC-004) in `e2e/perf/check.spec.ts`
+- [X] T180 [P] Add a full-size data generator (280 students, 22 teachers, 11 rooms, a term of lessons) in `e2e/perf/generate.py` and check screens within 2 s (SC-008) and a term invoice run (SC-004) in `e2e/perf/check.spec.ts`
 - [X] T181 [P] Check SC-005 with a generated statement of correct and wrong payments (at least 90 % of correct ones matched, all others listed) in `services/billing/tests/integration/test_match_rate.py`
 - [X] T182 Write a timed trial sheet for the school (apply under 5 min, SC-001; excuse or book under 2 min, SC-002; mark under 30 s, SC-003; start with sample data under 30 min and restore under 15 min, SC-009) in `specs/001-songthrush-system/checklists/timed-trials.md`; record only times actually measured by a person
 - [X] T183 [P] Check parent and teacher screens at phone width and both parent languages in `e2e/tests/phone-languages.spec.ts`
