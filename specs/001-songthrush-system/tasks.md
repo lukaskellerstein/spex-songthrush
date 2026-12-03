@@ -246,7 +246,7 @@ school rules, including their boundaries.
 - [X] T101 [US7] Implement `/messages?state`, retry, in `services/messages/app/api/messages.py`
 - [X] T102 [P] [US7] Build parent message choices in `web/src/features/parent/preferences/`
 - [X] T103 [P] [US7] Build office announcements and failed messages in `web/src/features/office/messages/`
-- [ ] T104 [P] [US7] Playwright journey in `e2e/tests/us7-messages.spec.ts` checking files in `outbox/`
+- [X] T104 [P] [US7] Playwright journey in `e2e/tests/us7-messages.spec.ts` checking files in `outbox/`
 
 **Checkpoint**: run `./songthrush test`, check the independent test, commit.
 
@@ -270,7 +270,7 @@ school rules, including their boundaries.
 - [X] T109 [US8] Implement the lapse job in `services/school/app/jobs/lapse.py`
 - [X] T110 [P] [US8] Build parent confirmation in `web/src/features/parent/confirmation/`
 - [X] T111 [P] [US8] Build office confirmation overview and leave action (with confirmation dialog) in `web/src/features/office/continuation/`
-- [ ] T112 [P] [US8] Playwright journey in `e2e/tests/us8-continuation.spec.ts`
+- [X] T112 [P] [US8] Playwright journey in `e2e/tests/us8-continuation.spec.ts`
 
 **Checkpoint**: run `./songthrush test`, check the independent test, commit.
 
@@ -307,7 +307,7 @@ school rules, including their boundaries.
 - [X] T130 [US6] Add invoice and reminder emails (cannot be turned off) in `services/messages/app/events/billing.py`
 - [X] T131 [P] [US6] Build office invoice run, invoices, corrections, bank upload, sort-out, unpaid and money-to-repay screens in `web/src/features/office/billing/`
 - [X] T132 [P] [US6] Build parent invoices and card payment in `web/src/features/parent/invoices/`
-- [ ] T133 [P] [US6] Playwright journey in `e2e/tests/us6-billing.spec.ts`
+- [X] T133 [P] [US6] Playwright journey in `e2e/tests/us6-billing.spec.ts`
 
 **Checkpoint**: run `./songthrush test`, check the independent test, commit.
 
@@ -322,18 +322,18 @@ school rules, including their boundaries.
 ### Tests for User Story 9 (write first, see them fail)
 
 - [ ] T134 [P] [US9] Access tests calling every endpoint in contracts/http-api.md as the wrong family, wrong teacher and wrong role in `e2e/tests/us9-access.spec.ts`
-- [ ] T135 [P] [US9] Tests in `services/school/tests/integration/test_export_erasure.py`: export has data of all four services; erasure at one year, not a day earlier; unsuccessful applications deleted one year after closing; after erasure no name, email or phone of the family is left in any table except invoices, their snapshots and matched bank rows; streams have the age limits of R18; family with money owed either way is listed, not erased
+- [X] T135 [P] [US9] Tests in `services/school/tests/integration/test_export_erasure.py`: export has data of all four services; erasure at one year, not a day earlier; unsuccessful applications deleted one year after closing; after erasure no name, email or phone of the family is left in any table except invoices, their snapshots and matched bank rows; streams have the age limits of R18; family with money owed either way is listed, not erased
 
 ### Implementation for User Story 9
 
-- [ ] T136 [P] [US9] Implement `songthrush.identity.export_family` and `family_erased` handling, and delete failed sign-in attempts after 1 day (R18), in `services/identity/app/events/privacy.py`
-- [ ] T137 [P] [US9] Implement `songthrush.billing.export_family` and `family_erased` handling (keep invoices, credit notes, snapshots, payments ten years, then remove), answer `family_balance`, and blank account name and message of unmatched bank rows after one year (R18), in `services/billing/app/events/privacy.py`
-- [ ] T138 [P] [US9] Implement `songthrush.messages.export_family` and `family_erased` handling including that family's outbox files in `services/messages/app/events/privacy.py`
-- [ ] T139 [US9] Implement `/my/export` (fails whole if a service does not answer) in `services/school/app/api/export.py`
-- [ ] T140 [US9] Implement `/families/{id}/leave`, the retention job and the money-owed list (billing balance by request-reply) in `services/school/app/jobs/erasure.py` (FR-044), keeping anonymous lesson rows and blanking lesson notes; delete unsuccessful applications one year after `closed_at`; money owed via request `songthrush.billing.family_balance`
-- [ ] T141 [US9] Implement photo consent endpoint (no answer is no) in `services/school/app/api/families.py` (FR-043)
-- [ ] T142 [P] [US9] Build parent consent and download in `web/src/features/parent/privacy/`
-- [ ] T143 [P] [US9] Build office family leaving and erasure list in `web/src/features/office/privacy/`
+- [X] T136 [P] [US9] Implement `songthrush.identity.export_family` and `family_erased` handling, and delete failed sign-in attempts after 1 day (R18), in `services/identity/app/events/privacy.py`
+- [X] T137 [P] [US9] Implement `songthrush.billing.export_family` and `family_erased` handling (keep invoices, credit notes, snapshots, payments ten years, then remove), answer `family_balance`, and blank account name and message of unmatched bank rows after one year (R18), in `services/billing/app/events/privacy.py`
+- [X] T138 [P] [US9] Implement `songthrush.messages.export_family` and `family_erased` handling including that family's outbox files in `services/messages/app/events/privacy.py`
+- [X] T139 [US9] Implement `/my/export` (fails whole if a service does not answer) in `services/school/app/api/export.py`
+- [X] T140 [US9] Implement `/families/{id}/leave`, the retention job and the money-owed list (billing balance by request-reply) in `services/school/app/jobs/erasure.py` (FR-044), keeping anonymous lesson rows and blanking lesson notes; delete unsuccessful applications one year after `closed_at`; money owed via request `songthrush.billing.family_balance`
+- [X] T141 [US9] Implement photo consent endpoint (no answer is no) in `services/school/app/api/families.py` (FR-043)
+- [X] T142 [P] [US9] Build parent consent and download in `web/src/features/parent/privacy/`
+- [X] T143 [P] [US9] Build office family leaving and erasure list in `web/src/features/office/privacy/`
 
 **Checkpoint**: run `./songthrush test`, check the independent test, commit.
 
@@ -347,14 +347,14 @@ school rules, including their boundaries.
 
 ### Tests for User Story 10 (write first, see them fail)
 
-- [ ] T144 [P] [US10] Tests in `services/billing/tests/integration/test_rentals.py`: one open rental per instrument, rent once per rental per term and in full mid-term, deposit once per rental, no discount, repair refused
+- [X] T144 [P] [US10] Tests in `services/billing/tests/integration/test_rentals.py`: one open rental per instrument, rent once per rental per term and in full mid-term, deposit once per rental, no discount, repair refused
 
 ### Implementation for User Story 10
 
-- [ ] T145 [US10] Create `instrument` (number unique, type, size, condition, state available/rented/repair/retired) and `rental` (from, returned_on?, return_condition?, deposit_repaid_on?) in `services/billing/migrations/versions/billing_instruments.py`
-- [ ] T146 [US10] Implement rules in `services/billing/app/domain/rentals.py` and endpoints in `services/billing/app/api/instruments.py` (FR-034); add rentals to export and erasure in `services/billing/app/events/privacy.py`
-- [ ] T147 [US10] Add rent and deposit lines to the term or an additional invoice in `services/billing/app/domain/invoicing.py` (FR-035)
-- [ ] T148 [US10] Build instrument and rental screens in `web/src/features/office/instruments/`
+- [X] T145 [US10] Create `instrument` (number unique, type, size, condition, state available/rented/repair/retired) and `rental` (from, returned_on?, return_condition?, deposit_repaid_on?) in `services/billing/migrations/versions/billing_instruments.py`
+- [X] T146 [US10] Implement rules in `services/billing/app/domain/rentals.py` and endpoints in `services/billing/app/api/instruments.py` (FR-034); add rentals to export and erasure in `services/billing/app/events/privacy.py`
+- [X] T147 [US10] Add rent and deposit lines to the term or an additional invoice in `services/billing/app/domain/invoicing.py` (FR-035)
+- [X] T148 [US10] Build instrument and rental screens in `web/src/features/office/instruments/`
 
 **Checkpoint**: run `./songthrush test`, check the independent test, commit.
 

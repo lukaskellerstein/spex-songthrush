@@ -38,7 +38,10 @@
   "confirmation": "Pokračování",
   "continuation": "Další pololetí",
   "invoices": "Faktury",
-  "billing": "Platby"
+  "billing": "Platby",
+  "privacy": "Moje údaje",
+  "leaving": "Odchody",
+  "instruments": "Nástroje"
  },
  "signIn": {
   "parents": "Rodiče",
@@ -118,7 +121,31 @@
   "guitar": "kytara",
   "flute": "flétna",
   "drums": "bicí",
-  "singing": "zpěv"
+  "singing": "zpěv",
+  "list": "Nástroje školy",
+  "number": "Inventární číslo",
+  "type": "Druh",
+  "size": "Velikost",
+  "condition": "Stav",
+  "add": "Přidat nástroj",
+  "rent": "Pronájem",
+  "rentIt": "Pronajmout",
+  "instrument": "Nástroj",
+  "from": "Od",
+  "rentals": "Pronájmy",
+  "returned": "Vráceno",
+  "deposit": "Kauce",
+  "good": "v pořádku",
+  "damaged": "poškozený",
+  "return_good": "Vrácen v pořádku",
+  "return_damaged": "Vrácen poškozený",
+  "reallyReturn": "Zaznamenat vrácení?",
+  "toRepay": "vrátit {{amount}} Kč",
+  "repaidOn": "vrácena {{day}}",
+  "markRepaid": "Kauce vrácena",
+  "set_available": "K dispozici",
+  "set_repair": "Do opravy",
+  "set_retired": "Vyřadit"
  },
  "families": {
   "new": "Nová rodina",
@@ -163,7 +190,7 @@
   "wrong_credentials": "Nesprávný e-mail nebo heslo.",
   "too_many_attempts": "Příliš mnoho pokusů, chvíli počkejte.",
   "backup_pause": "Probíhá záloha, zkuste to za chvíli.",
-  "service_unavailable": "Služba je dočasně nedostupná.",
+  "service_unavailable": "Část systému neodpovídá, zkuste to později.",
   "terms_overlap": "Pololetí se překrývají.",
   "rate_exists": "Sazba od tohoto data už existuje.",
   "teacher_busy": "Učitel už v tu dobu učí.",
@@ -223,7 +250,14 @@
   "not_on_this_invoice": "Zápis na této faktuře není.",
   "lessons_already_taken": "Hodiny už proběhly; zadejte částku.",
   "unknown_invoice": "Taková faktura není.",
-  "already_resolved": "Už vyřešeno."
+  "already_resolved": "Už vyřešeno.",
+  "left_in_the_future": "Datum je v budoucnosti.",
+  "number_taken": "Číslo už existuje.",
+  "instrument_not_available": "Nástroj není volný.",
+  "instrument_is_rented": "Nástroj je pronajatý.",
+  "already_returned": "Už vrácen.",
+  "bad_return_day": "Neplatné datum vrácení.",
+  "nothing_to_repay": "Není co vracet."
  },
  "timetable": {
   "previousWeek": "Předchozí týden",
@@ -407,10 +441,31 @@
   "owed": "Dluží",
   "toRepay": "Peníze k vrácení",
   "howToPay": "Plaťte převodem s uvedeným variabilním symbolem, nebo kartou (zde jen zkušebně).",
-  "payByCard": "Zaplatit kartou"
+  "payByCard": "Zaplatit kartou",
+  "rent": "Nájem",
+  "deposit": "Kauce"
  },
  "invoiceStates": {
   "issued": "k zaplacení",
   "paid": "zaplaceno"
+ },
+ "privacy": {
+  "photos": "Fotografie z koncertů",
+  "photosExplain": "Zaškrtněte, u kterých dětí souhlasíte se zveřejněním fotografií. Bez odpovědi platí ne.",
+  "download": "Stažení údajů",
+  "downloadExplain": "Soubor se vším, co o vaší rodině uchováváme.",
+  "downloadLink": "Stáhnout údaje",
+  "leaving": "Rodina odchází",
+  "leftOn": "Odešli dne",
+  "record": "Zaznamenat odchod",
+  "reallyLeave": "Zaznamenat odchod rodiny? Budoucí hodiny se zruší. Za rok se údaje smažou.",
+  "held": "Nelze smazat: zbývají peníze",
+  "heldExplain": "Rok uplynul, ale rodina dluží, nebo my dlužíme jí. Vyrovnejte to."
+ },
+ "instrumentStates": {
+  "available": "volný",
+  "rented": "pronajatý",
+  "repair": "v opravě",
+  "retired": "vyřazený"
  }
 }

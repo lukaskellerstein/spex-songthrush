@@ -21,12 +21,13 @@ from app.db.models import (
     InvoiceLine,
     NumberCounter,
     Price,
+    Rental,
     SchoolDetails,
     StudentCopy,
     TermCopy,
     shared,
 )
-from app.domain import accounts, charges, credit
+from app.domain import accounts, charges, credit, rentals
 from common import clock, events
 from common.db import Database
 from common.web import conflict
@@ -169,17 +170,19 @@ def draft(session: Session, term: TermCopy, family_id: uuid.UUID) -> Draft:
             }
         )
         priced.append((copy, price, n, k, line.discounted))
+    lines += rentals.lines(session, term, family_id)
     return Draft(family_id, lines, priced)
 
 
 def families_of(session: Session, term_id: uuid.UUID) -> list[uuid.UUID]:
-    query = (
-        select(EnrolmentCopy.family_id)
-        .where(EnrolmentCopy.term_id == term_id, EnrolmentCopy.state.in_(CHARGED))
-        .distinct()
-        .order_by(EnrolmentCopy.family_id)
+    """Families with lessons in the term or an instrument during it."""
+    term = session.get(TermCopy, term_id)
+    assert term
+    studying = select(EnrolmentCopy.family_id).where(
+        EnrolmentCopy.term_id == term_id, EnrolmentCopy.state.in_(CHARGED)
     )
-    return list(session.scalars(query))
+    renting = select(Rental.family_id).where(*rentals.during(term))
+    return sorted(set(session.scalars(studying)) | set(session.scalars(renting)))
 
 
 def issue(session: Session, term: TermCopy, family_id: uuid.UUID, who: str) -> Invoice | None:
@@ -229,6 +232,7 @@ def issue(session: Session, term: TermCopy, family_id: uuid.UUID, who: str) -> I
                 invoice_id=invoice.id,
                 kind=line["kind"],
                 enrolment_id=line.get("enrolment_id"),
+                rental_id=line.get("rental_id"),
                 amount=line["amount"],
             )
         )
@@ -252,7 +256,7 @@ def issue(session: Session, term: TermCopy, family_id: uuid.UUID, who: str) -> I
         {
             "number": number,
             "family_id": family_id,
-            "enrolment_ids": [line["enrolment_id"] for line in found.lines],
+            "enrolment_ids": [x["enrolment_id"] for x in found.lines if "enrolment_id" in x],
             "total": total,
             "due_on": invoice.due_on,
             "variable_symbol": symbol(number),

@@ -29,7 +29,7 @@ function Run() {
         <>
           <Table rows={preview.data.invoices} columns={[
             [t("billing.family"), (i) => i.family],
-            [t("billing.lines"), (i) => <ul>{i.lines.map((l, n) => <li key={n}>{l.student}: {l.course_cs} {l.amount} Kč</li>)}</ul>],
+            [t("billing.lines"), (i) => <ul>{i.lines.map((l, n) => <li key={n}>{l.instrument ? `${t(`billing.${l.kind}`)}: ${l.instrument}` : `${l.student}: ${l.course_cs}`} {l.amount} Kč</li>)}</ul>],
             [t("billing.charged"), (i) => `${i.charged} Kč`],
             [t("billing.credit"), (i) => `${i.credit} Kč`],
           ]} />

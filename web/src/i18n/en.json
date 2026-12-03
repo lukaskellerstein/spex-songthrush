@@ -38,7 +38,10 @@
   "confirmation": "Continuing",
   "continuation": "Next term",
   "invoices": "Invoices",
-  "billing": "Payments"
+  "billing": "Payments",
+  "privacy": "My data",
+  "leaving": "Leaving",
+  "instruments": "Instruments"
  },
  "signIn": {
   "parents": "Parents",
@@ -118,7 +121,31 @@
   "guitar": "guitar",
   "flute": "flute",
   "drums": "drums",
-  "singing": "singing"
+  "singing": "singing",
+  "list": "The school's instruments",
+  "number": "Number",
+  "type": "Type",
+  "size": "Size",
+  "condition": "Condition",
+  "add": "Add instrument",
+  "rent": "Rent out",
+  "rentIt": "Rent",
+  "instrument": "Instrument",
+  "from": "From",
+  "rentals": "Rentals",
+  "returned": "Returned",
+  "deposit": "Deposit",
+  "good": "good",
+  "damaged": "damaged",
+  "return_good": "Returned good",
+  "return_damaged": "Returned damaged",
+  "reallyReturn": "Record the return?",
+  "toRepay": "repay {{amount}} CZK",
+  "repaidOn": "repaid {{day}}",
+  "markRepaid": "Deposit repaid",
+  "set_available": "Available",
+  "set_repair": "To repair",
+  "set_retired": "Retire"
  },
  "families": {
   "new": "New family",
@@ -163,7 +190,7 @@
   "wrong_credentials": "Wrong email or password.",
   "too_many_attempts": "Too many attempts, please wait a moment.",
   "backup_pause": "A backup is running, try again shortly.",
-  "service_unavailable": "The service is briefly unavailable.",
+  "service_unavailable": "A part of the system is not answering, try again later.",
   "terms_overlap": "The terms overlap.",
   "rate_exists": "A rate from this date already exists.",
   "teacher_busy": "The teacher already has a lesson then.",
@@ -223,7 +250,14 @@
   "not_on_this_invoice": "The enrolment is not on this invoice.",
   "lessons_already_taken": "Lessons have taken place; give an amount.",
   "unknown_invoice": "No such invoice.",
-  "already_resolved": "Already resolved."
+  "already_resolved": "Already resolved.",
+  "left_in_the_future": "The date is in the future.",
+  "number_taken": "The number exists already.",
+  "instrument_not_available": "The instrument is not available.",
+  "instrument_is_rented": "The instrument is rented out.",
+  "already_returned": "Already returned.",
+  "bad_return_day": "That return day is not possible.",
+  "nothing_to_repay": "Nothing to repay."
  },
  "timetable": {
   "previousWeek": "Previous week",
@@ -407,10 +441,31 @@
   "owed": "Owed",
   "toRepay": "Money to repay",
   "howToPay": "Pay by bank transfer with the variable symbol shown, or by card (here a test only).",
-  "payByCard": "Pay by card"
+  "payByCard": "Pay by card",
+  "rent": "Rent",
+  "deposit": "Deposit"
  },
  "invoiceStates": {
   "issued": "to pay",
   "paid": "paid"
+ },
+ "privacy": {
+  "photos": "Concert photos",
+  "photosExplain": "Tick the children whose photos may be published. No answer counts as no.",
+  "download": "Download your data",
+  "downloadExplain": "A file with everything we keep about your family.",
+  "downloadLink": "Download my data",
+  "leaving": "A family leaves",
+  "leftOn": "Left on",
+  "record": "Record leaving",
+  "reallyLeave": "Record that the family leaves? Future lessons are removed. In a year their data is deleted.",
+  "held": "Not erased: money outstanding",
+  "heldExplain": "The year has passed but money is owed one way or the other. Settle it."
+ },
+ "instrumentStates": {
+  "available": "available",
+  "rented": "rented",
+  "repair": "in repair",
+  "retired": "retired"
  }
 }

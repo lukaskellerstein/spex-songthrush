@@ -1,9 +1,9 @@
 from fastapi import FastAPI
 
 from app.adapters.card import FakeCardProvider
-from app.api import cards, invoices, prices, statements
+from app.api import cards, instruments, invoices, prices, statements
 from app.db.models import shared
-from app.events import catalog, copies, money_back
+from app.events import catalog, copies, money_back, privacy
 from app.jobs import overdue
 from common.app import Job, create_app
 from common.config import Settings, load_settings
@@ -20,6 +20,14 @@ def build(settings: Settings, db: Database, *, start_bus: bool = True, public_ke
     bus.on("school.enrolment_changed")(copies.enrolment_changed)
     bus.on("school.makeup_expired")(money_back.makeup_expired)
 
+    bus.on("school.family_erased")(privacy.family_erased)
+    bus.reply("export_family")(privacy.exporter(db))
+    bus.reply("family_balance")(privacy.balance_replier(db))
+
+    def forget() -> None:
+        with db.transaction() as session:
+            privacy.purge(session)
+
     def remind() -> None:
         with db.transaction() as session:
             overdue.run(session)
@@ -28,8 +36,8 @@ def build(settings: Settings, db: Database, *, start_bus: bool = True, public_ke
         settings,
         db,
         bus,
-        [prices.router, invoices.router, statements.router, cards.router],
-        jobs=[Job("overdue", remind)],
+        [prices.router, invoices.router, statements.router, cards.router, instruments.router],
+        jobs=[Job("overdue", remind), Job("retention", forget, 3600)],
         # The pretend provider's own page posts plain forms, as a real one's would.
         csrf_exempt=("/test-card/",),
         start_bus=start_bus,

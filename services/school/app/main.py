@@ -1,3 +1,5 @@
+import uuid
+
 from fastapi import FastAPI
 
 from app.api import (
@@ -8,6 +10,7 @@ from app.api import (
     families,
     lessons,
     makeup,
+    privacy,
     public,
     setup,
     timetable,
@@ -18,6 +21,7 @@ from app.db import makeup as makeups
 from app.db.models import shared
 from app.events import applications as application_events
 from app.events import audience, blocks, invoiced
+from app.jobs import erasure
 from common.app import Job, create_app
 from common.config import Settings, load_settings
 from common.db import Database
@@ -37,6 +41,7 @@ def build(settings: Settings, db: Database, *, start_bus: bool = True, public_ke
         public.router,
         makeup.router,
         continuation.router,
+        privacy.router,
     ]
     bus.on("identity.application_email_confirmed")(application_events.email_confirmed)
 
@@ -56,7 +61,11 @@ def build(settings: Settings, db: Database, *, start_bus: bool = True, public_ke
         with db.transaction() as session:
             continuations.lapse(session)
 
+    def balance(family_id: uuid.UUID) -> dict:
+        return bus.request("billing", "family_balance", {"family_id": str(family_id)})
+
     jobs = [
+        Job("erasure", lambda: erasure.run(db, balance), 3600),
         Job("lapse", lapse),
         Job("drop-unconfirmed", drop_unconfirmed, 3600),
         Job("makeup-expiry", report_expired),

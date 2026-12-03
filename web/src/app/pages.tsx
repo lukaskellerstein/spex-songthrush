@@ -1,6 +1,9 @@
 import { Apply } from "../features/apply/Apply";
 import { Accounts } from "../features/auth/Accounts";
 import { Applications } from "../features/office/applications/Applications";
+import { Instruments } from "../features/office/instruments/Instruments";
+import { Leaving } from "../features/office/privacy/Leaving";
+import { Privacy } from "../features/parent/privacy/Privacy";
 import { Billing } from "../features/office/billing/Billing";
 import { Invoices } from "../features/parent/invoices/Invoices";
 import { Continuation } from "../features/office/continuation/Continuation";
@@ -35,6 +38,9 @@ export const pages: Page[] = [
   { path: "/continuation", label: "nav.continuation", roles: OFFICE, element: () => <Continuation /> },
   { path: "/invoices", label: "nav.invoices", roles: ["parent"], element: () => <Invoices /> },
   { path: "/billing", label: "nav.billing", roles: OFFICE, element: () => <Billing /> },
+  { path: "/privacy", label: "nav.privacy", roles: ["parent"], element: (me) => <Privacy me={me} /> },
+  { path: "/leaving", label: "nav.leaving", roles: OFFICE, element: () => <Leaving /> },
+  { path: "/instruments", label: "nav.instruments", roles: OFFICE, element: () => <Instruments /> },
   { path: "/timetable", label: "nav.timetable", roles: OFFICE, element: () => <Timetable /> },
   { path: "/families", label: "nav.families", roles: OFFICE, element: () => <Families /> },
   { path: "/setup/buildings", label: "nav.buildings", roles: OFFICE, element: () => <Buildings /> },

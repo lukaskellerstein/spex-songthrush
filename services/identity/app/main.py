@@ -7,7 +7,7 @@ from sqlalchemy import delete
 
 from app.api import accounts, auth
 from app.db.models import FailedAttempt, LoginSession, SignInLink, shared
-from app.events import applications, families
+from app.events import applications, families, privacy
 from common import clock
 from common.app import Job, create_app
 from common.auth import load_private_key
@@ -35,6 +35,7 @@ def build(
     bus = Bus(settings.service, db, shared, settings.nats_url)
     bus.on("school.family_changed")(families.family_changed)
     bus.on("school.family_erased")(families.family_erased)
+    bus.reply("export_family")(privacy.exporter(db))
     bus.on("school.teacher_changed")(families.teacher_changed)
     bus.on("school.application_submitted")(applications.submitted(settings.public_url))
 

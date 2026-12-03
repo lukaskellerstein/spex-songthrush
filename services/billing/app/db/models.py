@@ -287,3 +287,33 @@ class FamilyBlockState(Base):
 
     family_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     blocked: Mapped[bool]
+
+
+class Instrument(Base):
+    __tablename__ = "instrument"
+    __table_args__ = (
+        CheckConstraint("state IN ('available', 'rented', 'repair', 'retired')", name="state"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    number: Mapped[str] = mapped_column(String, unique=True)
+    type: Mapped[str] = mapped_column(String)
+    size: Mapped[str] = mapped_column(String, default="")
+    condition: Mapped[str] = mapped_column(String, default="")
+    state: Mapped[str] = mapped_column(String, default="available")
+
+
+class Rental(Base):
+    __tablename__ = "rental"
+    __table_args__ = (
+        CheckConstraint("return_condition IN ('good', 'damaged')", name="return_condition"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    instrument_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("instrument.id"), index=True)
+    student_id: Mapped[uuid.UUID]
+    family_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    from_day: Mapped[date]
+    returned_on: Mapped[date | None]
+    return_condition: Mapped[str | None] = mapped_column(String)
+    deposit_repaid_on: Mapped[date | None]

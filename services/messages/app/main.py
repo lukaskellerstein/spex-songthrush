@@ -5,7 +5,7 @@ from app.adapters.sms import FileSmsSender
 from app.api import announcements, messages, preferences
 from app.db.models import shared
 from app.domain.send import deliver_pending, writers
-from app.events import billing, families, lessons, offers, signin
+from app.events import billing, families, lessons, offers, privacy, signin
 from common.app import Job, create_app
 from common.config import Settings, load_settings
 from common.db import Database
@@ -25,6 +25,14 @@ def build(settings: Settings, db: Database, *, start_bus: bool = True, public_ke
     bus.on("school.family_changed")(families.family_changed)
     bus.on("school.place_offered")(offers.handler(settings.public_url))
     jobs = [Job("deliver", lambda: deliver_pending(db, writers(email, sms)), 1)]
+    bus.on("school.family_erased")(privacy.family_erased(settings.outbox_dir))
+    bus.reply("export_family")(privacy.exporter(db))
+
+    def forget() -> None:
+        with db.transaction() as session:
+            privacy.purge(session, settings.outbox_dir)
+
+    jobs.append(Job("retention", forget, 3600))
     routers = [preferences.router, announcements.router, messages.router]
     return create_app(
         settings, db, bus, routers, jobs=jobs, start_bus=start_bus, public_key=public_key

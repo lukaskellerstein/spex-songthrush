@@ -136,3 +136,19 @@ def test_a_consumer_more_than_a_day_behind_is_reported(monkeypatch):
         await sender.stop()
 
     asyncio.run(scenario())
+
+
+def test_streams_forget_messages_after_30_days_and_sign_in_links_after_an_hour():
+    prefix = f"t{uuid.uuid4().hex[:8]}"
+    bus, *_ = _service(prefix, "identity")
+
+    async def scenario() -> None:
+        await bus.start()
+        ages = [
+            (await bus._js.stream_info(bus._stream(lane))).config.max_age
+            for lane in ("event", "short")
+        ]
+        assert ages == [30 * 24 * 3600, 3600]
+        await bus.stop()
+
+    asyncio.run(scenario())

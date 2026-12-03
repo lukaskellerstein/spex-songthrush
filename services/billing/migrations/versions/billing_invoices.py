@@ -239,6 +239,10 @@ def upgrade() -> None:
         CREATE FUNCTION invoice_is_final() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN
             IF TG_OP = 'DELETE' THEN
+                -- Only the job that removes invoices after ten years sets this.
+                IF current_setting('songthrush.retention', true) = 'on' THEN
+                    RETURN OLD;
+                END IF;
                 RAISE EXCEPTION 'invoices are never deleted';
             END IF;
             IF (to_jsonb(NEW) - 'state' - 'reminded_at')

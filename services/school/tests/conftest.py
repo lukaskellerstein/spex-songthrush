@@ -19,8 +19,12 @@ def db(database):
 
 
 @pytest.fixture
-def client(db):
-    app = build(load_settings("school"), db, start_bus=False, public_key=testing.KEY.public_key())
+def app(db):
+    return build(load_settings("school"), db, start_bus=False, public_key=testing.KEY.public_key())
+
+
+@pytest.fixture
+def client(app):
     with TestClient(app) as test_client:
         yield test_client
 
