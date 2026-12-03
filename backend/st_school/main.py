@@ -1,0 +1,14 @@
+from st_common.app import create_app, database_from_env
+
+from . import api_family, api_office, api_teacher, handlers, joining, lessons, models, people
+
+JOBS = (joining.lapse_unconfirmed, lessons.run_refunds, people.erase_departed)
+
+
+def create(db):
+    routers = [api_family.router, api_teacher.router, api_office.router]
+    return create_app("school", db, routers, handlers.HANDLERS, JOBS)
+
+
+def app():
+    return create(database_from_env(models.Base))

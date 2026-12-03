@@ -20,3 +20,19 @@ def pg_url():
         return made[name]
 
     return url
+
+
+@pytest.fixture
+def school_db(pg_url):
+    from st_common import clock
+    from st_common.db import Database
+    from st_school import models
+
+    yield Database.fresh(pg_url("school"), models.Base)
+    clock.freeze(None)
+
+
+@pytest.fixture
+def school(school_db):
+    with school_db.session() as s:
+        yield s
