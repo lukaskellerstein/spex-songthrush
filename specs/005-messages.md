@@ -28,5 +28,10 @@ Parents should learn what happens without phoning the office.
 ## Decisions
 - D1 2026-12-03 Parents can turn off any message except invoices, reminders and sign-in links. (my pick, ok)
 - D2 2026-12-03 The choices hold every message kind from the start, text messages included. (my pick, added at writing)
+- D3 2026-12-03 (build, st-4io) now: a service sends a message by publishing `songthrush.message.requested` {kind, account_id, data} (`common.fields.MESSAGE_REQUESTED`); the kinds, their fields and Czech and English texts are in `messages/templates.py`: signin_link, trial_invitation, place_offer, lesson_cancelled, lesson_cancelled_sms, makeup_booked, invoice, reminder, office · was: `songthrush.email.requested` {to, subject, body} (st-c8p) · why: messages must pick the language and apply the parent's choice · replaces st-c8p
+- D4 2026-12-03 (build, st-4io) now: school tells messages how to reach each family (`songthrush.school.family_saved`); a message for an account that messages does not know yet is tried again until it is · was: not said · why: messages cannot read school's database
+- D5 2026-12-03 (build, st-4io) now: the sign-in link is in the family's language, and in the sign-in page's language only for an account with no family · was: the language the parent used (st-x8t) · why: A2
+- D6 2026-12-03 (build, st-4io) now: the log of sent messages (kind, address, language, subject, no body) is at `GET /api/messages/log` for the office; there is no screen for it · was: not said · why: a body can hold a sign-in link
+- D7 2026-12-03 (build, st-maa) now: a text message is `outbox/sms/<event id>.txt`; a family with no phone number gets none · was: not said · why: same shape as email
 
 ## Changes

@@ -32,5 +32,8 @@ Two office people who are not technical must run it, and data must never be lost
 ## Decisions
 - D1 2026-12-03 Restore brings all databases back from the same night. (my pick, added at writing)
 - D2 2026-12-03 Nightly backups can lose up to a day of work, and a backup on the same computer is lost with its disk; the owners' nightly rule stays. (my pick, ok)
+- D3 2026-12-03 (build, st-18w) now: a `backup` container (image from `backup/`) joins the four database networks and writes `backups/<date>/<service>.dump` (folder set by `BACKUP_DIR`) after 02:00 Prague time, or as soon as it runs again; a second copy of a day is `<date>-<time>`; failures show as `unhealthy` · was: each database network is joined only by its service (st-z2u) · why: one place copies all databases
+- D4 2026-12-03 (build, st-qn2) now: the command is `scripts/restore.sh <name>` (asks for `yes`); it first saves the current data as `backups/before-restore-<time>`, and empties NATS, so events on their way are dropped · was: not said · why: a wrong restore must not lose data, and later events must not reach older data
+- D5 2026-12-03 (build, st-vpx) now: Kubernetes files are in `deploy/k8s` (kustomize, a Secret `songthrush` made by hand, not deployed), checked by `scripts/check-kubernetes.sh` (kubeconform in Docker, fetches schemas from the internet); the gateway template needs `UPSTREAM_SUFFIX`, empty in compose · was: not said · why: the gateway looks names up itself and Kubernetes needs full names
 
 ## Changes

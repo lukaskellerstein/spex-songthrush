@@ -31,5 +31,10 @@ The system must know the families, their children and the 22 teachers before any
 - D1 2026-12-03 One sign-in email per family. (my pick, ok)
 - D2 2026-12-03 The teacher enters their own hours, and the office can edit them. (my pick, added at writing)
 - D3 2026-12-03 Sample emails use example.com, and sample phone numbers are made up. (my pick, added at writing)
+- D4 2026-12-03 (build, st-99p) now: identity publishes `songthrush.identity.account_saved` {id, email, name, role, active} for staff accounts, and school keeps them in `staff`; a teacher's id is the account id; subjects are instrument ids and group course ids, at `/api/school/teachers` · was: not said · why: school cannot read identity's database
+- D5 2026-12-03 (build, st-dvx) now: teaching hours are at most one {building_id, weekday, start, end} for each building and weekday, inside the opening hours when saved (a later change of opening hours does not change them); the same time may be offered in both buildings · was: not said · why: same shape as the opening hours
+- D6 2026-12-03 (build, st-puh) now: sample teachers are teacher01–22@example.com with no password until the office sets one, sample families are family01–40@example.com; the school service loads them and identity makes the accounts from its events · was: not said · why: one place makes the people
+- D7 2026-12-03 (build, st-4om) now: saving a family in school makes or updates its parent account through the event `songthrush.school.account_requested` {account_id, email, name, role}, which identity handles (no password); 006 makes a parent account by saving a family, and the account works once the event arrives; `identity.accounts.create_parent` is not the way in · was: parent accounts are made by the first application (001 D6, 006) · why: the office's families and the sample families need accounts to sign in
+- D8 2026-12-03 (build, st-4om) now: a family's email cannot be another family's or a staff account's; changing it moves the account and signs it out everywhere · was: not said · why: one email is one account
 
 ## Changes

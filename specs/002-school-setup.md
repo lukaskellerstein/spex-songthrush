@@ -33,5 +33,12 @@ Lessons, applications and invoices all rest on the rooms, the school year, the c
 - D1 2026-12-03 School data lives in the school service; prices live in billing. (my pick, added at writing)
 - D2 2026-12-03 Czech public holidays are computed by the system, Easter included; the office enters the breaks. (my pick, added at writing)
 - D3 2026-12-03 Money is in CZK. (my pick, ok)
+- D4 2026-12-03 (build, st-egk) now: a room's size is the number of people it holds; a room with a grand piano also counts as having a piano; weekdays are 0 (Monday) to 6, with at most one opening time span each · was: not said · why: simplest data that fits A1
+- D5 2026-12-03 (build, st-egk) now: buildings, rooms, instruments and group courses can be added and changed, not deleted · was: not said · why: later specs will point at them
+- D6 2026-12-03 (build, st-t4g) now: a school year is known by the calendar year it starts in (2026 is 2026/27), in school and billing; `GET /api/school/years/<year>` gives its holidays and teaching days · was: not said · why: the two services need one key without sharing a database
+- D7 2026-12-03 (build, st-t4g) now: teaching days are all days of the two terms, weekends too, less public holidays and breaks; the buildings' opening hours say which weekdays have lessons · was: not said · why: the school teaches on Saturdays and the hours already say when
+- D8 2026-12-03 (build, st-it9) now: an individual course is an instrument with a length of 30, 45 or 60 minutes (the same for every instrument); a group course has a kind (theory, songbirds, ensemble) that picks its price; instruments do not yet say whether they need a piano or the drum room · was: not said · why: matches the six rows of the price table; room rules belong to the timetable
+- D9 2026-12-03 (build, st-a5z) now: prices are whole CZK at `/api/billing/prices/<year>` for the items individual-30, individual-45, individual-60, theory, songbirds, ensemble; the office can read them, only the director sets them · was: not said · why: simplest table that fits A4
+- D10 2026-12-03 (build, st-b1p) now: the command is `scripts/load-sample-data.sh`, which runs `songthrush-sample` in each service of `songthrush.sample.SERVICES`; it also loads the 7 instruments and 7 group courses, adds only what is missing by name, and the room names, room sizes and group limits are made up · was: not said · why: one command over separate databases; later specs need the courses
 
 ## Changes
