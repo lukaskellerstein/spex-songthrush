@@ -155,7 +155,10 @@ A good result shows it:
    "commit your work when a part is done, do not push", and the worktree setup in `.claude/`.
    This README is not in that commit, so no tool reads it.
 2. Each tool works in its own worktree and branch, with the same model and settings.
-3. The first message names only the idea. A tool gets an owner decision only when it asks.
+3. The first message names the idea and the owners' decisions: the technology, the
+   architecture, and the answers to what the idea leaves open. So every tool builds the same
+   product, and the result shows how the tool planned and built it. (Kettlebird measured what a
+   tool asks.)
 4. During the build, the owners change a few rules. This shows how a tool keeps its plan up to
    date when the work and the plan no longer match.
 5. Code Judge scores each result from 0 to 100, with a checklist from the idea and the owners'
