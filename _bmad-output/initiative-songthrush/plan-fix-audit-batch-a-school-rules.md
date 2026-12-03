@@ -3,16 +3,16 @@ title: 'Fix audit batch A: school rules'
 type: bugfix
 ticket: ''
 created: '2026-12-03'
-status: in-progress
+status: built
 baseline_revision: '16b41a5c9f35309369a0aef89c61575ea1ebf58d'
 route: 'full'
 route_source: 'auto'
 risk: 'high'
-review: ''
-review_source: ''
-lenses_ran: []
+review: quick
+review_source: pinned
+lenses_ran: ['quick']
 review_loop_iteration: 0
-followup_review_recommended: false
+followup_review_recommended: true
 context:
   - '{project-root}/_bmad-output/initiative-songthrush/arch-spine-songthrush/arch-spine-songthrush.md'
   - '{project-root}/_bmad-output/initiative-songthrush/audit-2026-12-03.md'
@@ -120,6 +120,15 @@ Web `web/src/` -- `areas/lessons/{TimetablePage,LessonCard,CancellationsPage,Stu
 
 ## Review Triage Log
 
+### 2026-12-03 — Review pass
+- verdicts: 5 findings — high 0, medium 2, low 3, false 0, maybe-false 0
+- findings:
+  - `[medium]` `[patch]` Enrolments of finished terms are listed as current places -- nothing sets them `ended` when a term finishes; `current_places` now skips every term that ended before today, with a test (4819f67).
+  - `[medium]` `[patch]` Changing the weekday of an enrolment with an end date ahead drops a billed lesson of the end week (individual deleted, group member taken off) -- confirmed in `_move_rows` and `_remove_after_end`; `_keep_last_week` moves `end_date` past the new day (4819f67), only when that week is billed (5a5bc63, an edge the fix itself opened), with tests.
+  - `[low]` `[patch]` Offer into a changed group refused with a text naming none of its reasons -- reason added to `error.start_date_invalid`, cs and en (4819f67).
+  - `[low]` `[patch]` Spine row `school.reenrolment_opened` lists fewer fields than published -- row corrected (4819f67).
+  - `[low]` `[patch]` `cancellations.hint` still describes the old bulk cancel -- text corrected, cs and en (4819f67).
+
 ## Design Notes
 
 **Placement history (1).** The enrolment / class group row holds the latest slot (teacher, room, weekday, start). `past_slots(id, enrolment_id xor group_id, until, teacher_id, room_id, weekday, starts_at)`: the slot of a date is the first past slot with `until > date`, else the row. A group member's history is the group's. A second change deletes past slots with `until` later than its effective date and records the slot then in force up to it.
@@ -153,3 +162,38 @@ with no pipes, redirects, loops, heredocs, `;` or `&&`. No `docker ps`/`docker c
 - `docker compose down -v` -- afterwards
 
 Commit when done (repo rule), never push.
+
+## Auto Run Result
+
+Status: built
+
+**Summary.** All fourteen findings of audit batch A (1, 3, 4, 5, 6, 8, 9, 10, 12, 13, 19 school and web part, 20, 26, 27) are built with web screens (cs; en where parents see them) and tests named by finding. Spine and PRD updated (A12 amended, A25-A31 added). Billing code unchanged.
+
+**Files changed**
+- `services/school/app/placement.py` (new): change and end placements, office attention list.
+- `services/school/app/edits.py` (new): refuses room, course and opening-hours edits that break bookings.
+- `services/school/app/{lessons,lesson_rules,timetable,makeups,reenrolment,joining,concerts,privacy,models}.py` and the `*_api.py`, `api.py` modules: the rules and endpoints.
+- `services/school/migrations/versions/0007_placements.py`: new columns and tables, backfill of released make-ups.
+- `services/messages/app/{handlers,rules}.py`: placement changed or ended, lesson restored, re-enrolment opened.
+- `web/src/**`: screens and texts, including `Placements.tsx` and `Trials.tsx`.
+- Tests in school, messages and web; spine and PRD.
+
+**Review findings.** Quick lens, 5 findings: 5 patched (2 medium, 3 low), 0 deferred, 0 rejected.
+
+**Follow-up review recommended: true.** Two medium entries were patched. Unverified risk: the end-date adjustment on a weekday change (`placement._keep_last_week`) was not independently reviewed and moves money-relevant dates; combinations of repeated changes, an end date and holidays are covered only by three tests.
+
+**Verification** (after the last patch, commit 5a5bc63)
+- `scripts/test.sh`: all passed (common 34, identity 50, school 303, billing 188, messages 126, web 139, gateway 9, backup 26).
+- `scripts/test.sh e2e`: 9 passed.
+- `docker compose down -v` run for both compose files.
+- I/O matrix checked row by row against the tests. That each test fails without its fix was judged by reading; fixes were not reverted to prove it.
+
+**Residual risks**
+- New screens were not tried in a real browser (component tests with a faked API only).
+- An ended enrolment not yet invoiced is no longer billed once `status` is `ended` (batch B, finding 23).
+- Moving to another weekday can give one lesson more or fewer than billed around holidays.
+- A change can move an office-chosen end date a few days later, so a billed lesson is still had.
+- `status` turns `ended` at the next hourly `sync`, so the seat counts until then.
+- Saving a concert edit checks again that every program teacher is active.
+- PRD A25-A31 await the owners' confirmation.
+
