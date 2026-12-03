@@ -3,7 +3,7 @@ title: 'Parents get the messages they chose and the office can write to them'
 type: feature
 ticket: '7'
 created: '2026-12-03'
-status: built
+status: done
 baseline_revision: 'f24796796711f8ecd98804f3e692d1fa0eb9a38a'
 route: 'full'
 route_source: 'auto'
