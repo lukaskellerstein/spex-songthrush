@@ -287,6 +287,25 @@ def _tell(
     )
 
 
+def _keep_last_week(
+    session: Session, enrolment: Enrolment, new: Slot, effective: date
+) -> None:
+    """If the week of the end date had its lesson before that date and the new weekday
+    falls on or after it, the end moves past the new day: the lesson billed is had."""
+    end = enrolment.end_date
+    if end is None:
+        return
+    past, current = timetable.history_of(session, enrolment)
+    monday = week_of(end)
+    new_day = monday + timedelta(days=new.weekday)
+    for old_day in (monday + timedelta(days=n) for n in range(7)):
+        if lesson_rules.slot_on(old_day, past, current).weekday != old_day.weekday():
+            continue
+        if effective <= old_day < end <= new_day:
+            enrolment.end_date = new_day + timedelta(days=1)
+            return
+
+
 # --- one enrolment -----------------------------------------------------------------------
 
 
@@ -303,6 +322,7 @@ def change_enrolment(session: Session, enrolment_id: uuid.UUID, change: Change) 
         session, term, enrolment, change, max(change.since, enrolment.start_date)
     )
     movable, staying = _split(session, Lesson.enrolment_id == enrolment.id, effective)
+    _keep_last_week(session, enrolment, new, effective)
     end = enrolment.end_date
     dates = [
         day
@@ -497,6 +517,8 @@ def change_group(session: Session, group_id: uuid.UUID, change: Change) -> date:
         for c in _pending(session, [enrolment.id for enrolment in members])
     }
     old = timetable.slot_of(group)
+    for enrolment in members:
+        _keep_last_week(session, enrolment, new, effective)  # before the group's row changes
     moved = _move_rows(session, movable, dates, new)
     _record(session, effective, in_force, group_id=group.id)
     _set_slot(group, new)
@@ -526,7 +548,7 @@ def _slot_row(session: Session, slot: Slot) -> dict:
 
 
 def current_places(session: Session, family: Family) -> list[dict]:
-    """The family's enrolments that run, or ran in a term not yet over and were ended."""
+    """The family's enrolments of terms not yet over that run or were ended."""
     rows = session.execute(
         select(Enrolment, Student, Term)
         .join(Student, Student.id == Enrolment.student_id)
@@ -537,8 +559,8 @@ def current_places(session: Session, family: Family) -> list[dict]:
     today = clock.today()
     result = []
     for enrolment, student, term in rows:
-        ended = enrolment.end_date is not None and term.ends_on >= today
-        if enrolment.status != "active" and not ended:
+        over = enrolment.status != "active" and enrolment.end_date is None
+        if term.ends_on < today or over:
             continue
         past, current = timetable.history_of(session, enrolment)
         ahead = [until for until, _ in past if until > today]

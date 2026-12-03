@@ -65,7 +65,7 @@ Docker build context is the repository root so services can install `libs/common
 | school.makeup_booked | family_id, student_name, teacher_name, starts_at, room, building | messages |
 | school.lesson_restored | lesson_id, families[{family_id, student_name, course_name}], starts_at, teacher_name | messages |
 | school.placement_changed | change(moved/ended), families[{family_id, student_name, course_name}], from (date), teacher_name, weekday, time, room, building | messages |
-| school.reenrolment_opened | families[{family_id}], deadline (date) | messages |
+| school.reenrolment_opened | families[{family_id, student_name, course_name}], deadline (date) | messages |
 | billing.invoice_issued | invoice_id, number, family_id, total, due_date, variable_symbol, term_name, account_name, account_number, lines[{kind(course/discount/money_back/rent/deposit), student_name, course_name (empty on discount; the instrument on rent and deposit), lesson_date (money_back only), amount (signed)}] | messages |
 | billing.reminder_due | invoice_id, number, family_id, total, outstanding (decimal string), due_date, variable_symbol, account_name, account_number | messages |
 | billing.family_block_changed | family_id, blocked, version | school |
@@ -228,6 +228,7 @@ identity: accounts, sessions, sign-in links. school: school years, terms, breaks
 
 - The enrolment or group row holds the latest weekly time; the time of a date is the first `past_slots` row with `until` after it, else the row. A group member's time and history are the group's.
 - A change keeps the enrolment id, price and counts. Effective date: `from`, if in that week neither the old nor the new day lies before it or has started, else the next Monday. Lessons ahead move within their week by updating their rows; cancelled ones stay. Billing counts and refunds stay on `billing_weekday`.
+- If in the week of an `end_date` the old lesson day is before it and the new weekday on or after it, the change moves `end_date` to the day after the new day, so that week's lesson is still had.
 - A group change moves the group and its active members, is refused while it has an open offer or a trial ahead, and moves an unused next-term copy if free. Offers into a changed group start no earlier than its latest `until`.
 - Ending sets `end_date` (`sync` removes later lessons nobody on the staff has marked); `status` turns `ended` once the date arrives; make-ups of earlier lessons stay; no money back (A6).
 - Clashes: a regular date that clashes is made as a lesson cancelled by the school (families told) and recorded in `lesson_clashes`. A group member busy elsewhere while the group's lesson can take place is only recorded.

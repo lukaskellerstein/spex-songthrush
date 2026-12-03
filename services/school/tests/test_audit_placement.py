@@ -379,3 +379,54 @@ def test_finding_1_history_and_clashes_are_exported_and_erased_with_the_family(t
     run(town)
     mine = others(town, who)
     assert mine["past_slots"] == mine["lesson_clashes"] == []
+
+
+def test_finding_1_an_enrolment_of_a_finished_term_is_not_a_current_place(town):
+    town.prices()
+    who = town.enrol()
+    at("2027-01-31")
+    assert [p["id"] for p in places(town, who["family"])] == [who["enrolment"]]
+    at("2027-02-01")
+    assert places(town, who["family"]) == []
+
+
+def billable(town, who) -> int:
+    return [
+        e["lessons_billable"]
+        for e in town.events("school.enrolment_changed")
+        if e["enrolment_id"] == who["enrolment"]
+    ][-1]
+
+
+def test_finding_1_a_later_weekday_keeps_the_last_week_before_an_end(town):
+    town.prices()
+    who = town.enrol()
+    at("2026-09-15")
+    created(end(town, who, "2026-11-10"), 200)  # the Monday of that week is had
+    count = billable(town, who)
+    created(change(town, who, "2026-10-05"), 200)
+    last = by_date(town)["2026-11-11"]
+    assert [s["student_id"] for s in last["students"]] == [who["student"]]
+    assert max(by_date(town)) == "2026-11-11"
+    assert billable(town, who) == count
+    [shown] = places(town, who["family"])
+    assert shown["end_date"] == "2026-11-12"
+
+
+def test_finding_1_a_group_member_keeps_the_last_week_before_an_end(town):
+    town.prices(groups={town.songbirds: 3200})
+    group = town.group()  # Tuesdays
+    one = town.member(1, group)
+    two = town.member(2, group)
+    at("2026-09-15", "10:00")
+    created(end(town, one, "2026-11-11"), 200)  # the Tuesday of that week is had
+    count = billable(town, one)
+    body = {"from": "2026-10-05", "teacher_id": town.petr, "room_id": town.hall,
+            "weekday": THURSDAY, "start": "17:00"}
+    created(town.post(f"/groups/{group['id']}/change", body), 200)
+    rows = by_date(town)
+    assert {s["student_id"] for s in rows["2026-11-12"]["students"]} == {
+        one["student"], two["student"],
+    }
+    assert [s["student_id"] for s in rows["2026-11-19"]["students"]] == [two["student"]]
+    assert billable(town, one) == count
