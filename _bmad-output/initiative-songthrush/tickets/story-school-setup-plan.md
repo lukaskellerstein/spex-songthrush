@@ -3,7 +3,7 @@ title: 'The office and director set up the school'
 type: feature
 ticket: '2'
 created: '2026-12-03'
-status: built
+status: done
 baseline_revision: '47bcd8edec8b6d160cf7f366222b905531ada4bc'
 route: 'full'
 route_source: 'auto'
