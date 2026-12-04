@@ -3,6 +3,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from common.events import Handler
+from school.attendance import month_closed
 from school.models import Teacher
 
 
@@ -17,4 +18,5 @@ def account_changed(session: Session, p: dict[str, Any]) -> None:
 HANDLERS: dict[str, Handler] = {
     "account.created": account_changed,
     "account.changed": account_changed,
+    "month.closed": month_closed,
 }

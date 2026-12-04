@@ -86,5 +86,13 @@
   "parent.goon.answer.waiting": "We are waiting for your answer. We keep the time for you until then.",
   "parent.goon.answer.yes": "You go on.",
   "parent.goon.answer.no": "You stop.",
-  "parent.goon.answer.expired": "The date has passed and the place was released."
+  "parent.goon.answer.expired": "The date has passed and the place was released.",
+  "parent.lessons.notes": "Attendance and notes",
+  "parent.lessons.excuse": "Excuse:",
+  "parent.lessons.rule": "An excuse at least 24 hours before the lesson counts as excused; a later one counts as not excused.",
+  "parent.mark.attended": "Attended",
+  "parent.mark.excused": "Excused",
+  "parent.mark.not_excused": "Not excused",
+  "parent.error.too_late_to_excuse": "This lesson can no longer be excused.",
+  "parent.error.already_excused": "Already excused."
 }

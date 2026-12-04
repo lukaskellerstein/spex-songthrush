@@ -5,6 +5,7 @@ import { KIND_CS, STATUS_CS, type Lesson } from "../lessons";
 import { Act, Form, Table, useData, type Field, type Values } from "../ui";
 import { day, DAY_OPTIONS, DAYS, options, termOptions, type Building, type Course, type Teacher, type Year } from "./common";
 import type { Family } from "./Families";
+import { LessonDetail } from "./MyLessons";
 
 export interface Slot {
   id: string;
@@ -54,6 +55,8 @@ export function Timetable() {
   const currentTerm = term || termOptions(years)[0]?.[0] || "";
   const [lessons, reloadWeek] = useData<Lesson[]>(`school/timetable?week_of=${weekOf}&teacher_id=${teacher}&room_id=${room}`);
   const [slots, reloadSlots] = useData<Slot[]>(currentTerm ? `school/slots?term_id=${currentTerm}` : null);
+  const [openId, setOpen] = useState("");
+  const open = lessons?.find((l) => l.id === openId);
   const reload = () => {
     reloadWeek();
     reloadSlots();
@@ -70,10 +73,32 @@ export function Timetable() {
         <option value="">všechny</option>{rooms.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
       </select></label>
       <Table
-        head={["Datum", "Čas", "Kurz", "Učitel", "Učebna", "Žáci", "Stav"]}
+        head={["Datum", "Čas", "Kurz", "Učitel", "Učebna", "Žáci", "Stav", ""]}
         rows={lessons?.map((l) => [day(l.date), `${l.start}–${l.end}`, `${l.course_cs} ${KIND_CS[l.kind]}`, l.teacher,
-          `${l.room}, ${l.building}`, l.students.map((s) => s.name).join(", "), STATUS_CS[l.status]])}
+          `${l.room}, ${l.building}`, l.students.map((s) => s.name).join(", "), STATUS_CS[l.status],
+          <button key="x" onClick={() => setOpen(l.id)}>Otevřít</button>])}
       />
+      {open && (
+        <div key={open.id}>
+          <LessonDetail lesson={open} reload={reload} />
+          {open.status === "planned" ? (
+            <Act label="Zrušit lekci (škola)" done={reload} run={() => api("POST", `school/lessons/${open.id}/cancel`, { by: "school" })} />
+          ) : open.course_kind === "group" && (
+            <>
+              <h3>Přesunout skupinovou lekci</h3>
+              <Form
+                fields={[
+                  { name: "date", label: "Nové datum", type: "date" },
+                  { name: "start", label: "Začátek", type: "time" },
+                  { name: "room_id", label: "Učebna", type: "select", options: rooms, value: open.room_id },
+                ]}
+                submit="Přesunout" done={reload}
+                onSubmit={(v) => api("POST", `school/lessons/${open.id}/move`, v)}
+              />
+            </>
+          )}
+        </div>
+      )}
       <h2>Umístit žáka</h2>
       <Form
         fields={[

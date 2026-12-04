@@ -3,11 +3,21 @@ from fastapi import FastAPI
 from common.events import Bus
 from common.service import create_service
 from common.settings import Settings
-from school import families, joining, reenrolment, setup_api, timetable_api
+
+# announce: importing it makes every changed lesson go out as an event.
+from school import (
+    announce,  # noqa: F401
+    attendance,
+    families,
+    joining,
+    reenrolment,
+    setup_api,
+    timetable_api,
+)
 from school.handlers import HANDLERS
 
 ROUTERS = [setup_api.router, families.router, timetable_api.router, joining.router,
-           reenrolment.router]
+           reenrolment.router, attendance.router]
 JOBS = [reenrolment.release_unanswered]
 
 

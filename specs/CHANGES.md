@@ -26,3 +26,7 @@ st-huw · now: declining an offer closes the application (it leaves the waiting 
 st-huw · now: a trial for a group course can also be a guest visit to one of its lessons · was: "a one-off lesson" · why: a group is tried by joining it
 st-cn6 · now: opening the round holds each current time in the next term (held places); a time that can no longer be kept (teacher hours, age, a clash) is listed as "conflict" for the office; one round per term · was: not said · why: nobody else may get the time before the date
 st-cn6 · now: parents are told with notify kind "reenrolment" {student, deadline}; the last day to answer is before the term starts · was: not said · why: simplest
+st-3i0 · now: school publishes lesson.saved (teacher, date, minutes, course kind, kind, status, marks = one per real student) or lesson.removed {id} after every change to a lesson; a lesson with nobody on it counts as removed · was: not said · why: pay and the director's numbers are built from these
+st-3i0 · now: a cancellation (also by the school) sends notify kind "cancellation" {student, course_cs, course_en, date, time, teacher, by} per student · was: not said · why: 010 turns these into messages
+st-3i0 · now: a cancellation made by mistake can be undone; a closed month (event month.closed {month}) refuses marks, cancels and moves; the office can mark too · was: not said · why: marks can be corrected
+st-3i0 · now: a lesson can be marked only from its start time; a parent excuses once, before the start · was: not said · why: simplest

@@ -267,3 +267,10 @@ class Confirmation(Base):
     course_id: Mapped[str] = ref("courses.id")
     # waiting | yes | no | expired | conflict (the old time cannot be kept)
     answer: Mapped[str] = mapped_column(String(10), default="waiting")
+
+
+class ClosedMonth(Base):
+    """A month that billing closed for teachers' pay: its lessons no longer change."""
+
+    __tablename__ = "closed_months"
+    month: Mapped[str] = mapped_column(String(7), primary_key=True)  # YYYY-MM

@@ -81,6 +81,11 @@ export function Teachers() {
       </label>
       {chosen && (
         <div key={chosen.id}>
+          <h2>Nemoc: zrušit všechny lekce</h2>
+          <Form
+            fields={[{ name: "first", label: "Od", type: "date" }, { name: "last", label: "Do (včetně)", type: "date" }]}
+            submit="Zrušit lekce" onSubmit={(v) => api("POST", `school/teachers/${chosen.id}/ill`, v)}
+          />
           <h2>Učí</h2>
           <Teaches teacher={chosen} reload={reload} />
           <h2>Může učit</h2>

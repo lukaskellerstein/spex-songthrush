@@ -145,5 +145,19 @@
   "parent.goon.answer.waiting": "Čekáme na vaši odpověď. Do té doby vám čas držíme.",
   "parent.goon.answer.yes": "Pokračujete.",
   "parent.goon.answer.no": "Nepokračujete.",
-  "parent.goon.answer.expired": "Termín uplynul a místo bylo uvolněno."
+  "parent.goon.answer.expired": "Termín uplynul a místo bylo uvolněno.",
+  "parent.lessons.notes": "Docházka a poznámky",
+  "parent.lessons.excuse": "Omluvit:",
+  "parent.lessons.rule": "Omluva aspoň 24 hodin před lekcí se počítá jako omluvená, pozdější jako neomluvená.",
+  "parent.mark.attended": "Účast",
+  "parent.mark.excused": "Omluveno",
+  "parent.mark.not_excused": "Neomluveno",
+  "parent.error.too_late_to_excuse": "Tuto lekci už nelze omluvit.",
+  "parent.error.already_excused": "Už omluveno.",
+  "staff.error.lesson_not_started": "Lekce ještě nezačala.",
+  "staff.error.lesson_cancelled": "Lekce je zrušená.",
+  "staff.error.lesson_already_held": "Lekce už proběhla.",
+  "staff.error.lesson_moved": "Lekce už byla přesunuta.",
+  "staff.error.month_closed": "Měsíc je uzavřený, lekce už nejde měnit.",
+  "staff.error.only_cancelled_group_lessons_move": "Přesunout lze jen zrušenou skupinovou lekci."
 }
