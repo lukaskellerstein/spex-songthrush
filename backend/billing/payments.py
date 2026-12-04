@@ -301,6 +301,18 @@ def paid_back(
     return row(item)
 
 
+@router.get("/numbers/unpaid", dependencies=[Depends(office)])
+def owed(session: Session = Depends(get_session)) -> dict[str, Any]:
+    """Every issued invoice that is not paid, and how much is still to come."""
+    query = select(Invoice).where(Invoice.status == "issued").order_by(Invoice.due_on)
+    items = [
+        {"number": i.number, "family": i.customer["name"], "due_on": i.due_on,
+         "owed": max(i.total - received(session, i.id), 0)}
+        for i in session.scalars(query)
+    ]
+    return {"invoices": items, "total": sum(x["owed"] for x in items)}
+
+
 # --- daily ---------------------------------------------------------------------------------
 
 

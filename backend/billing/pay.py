@@ -152,6 +152,19 @@ def close_month(month: str, session: Session = Depends(get_session)) -> dict[str
     return month_view(month, session)
 
 
+@router.get("/numbers/hours/{month}", dependencies=[Depends(office)])
+def hours(month: str, session: Session = Depends(get_session)) -> list[dict[str, Any]]:
+    """Teaching hours, counted the same way as for pay."""
+    closed = session.get(MonthClose, month) if month_days(month) else None
+    rows = closed.rows if closed else rows_of(session, lessons_of(session, month))
+    return [
+        {"teacher": r["teacher"], "individual_hours": r["individual_hours"],
+         "group_hours": r["group_hours"],
+         "hours": round(r["individual_hours"] + r["group_hours"], 2)}
+        for r in rows
+    ]
+
+
 def decimal(value: float) -> str:
     return f"{value:.2f}".replace(".", ",")  # Czech spreadsheets
 

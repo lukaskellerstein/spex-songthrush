@@ -49,3 +49,4 @@ st-eeg · now: a bank file with any bad line is refused whole; equal lines are t
 st-eeg · now: the web page reads the statement as UTF-8 text · was: not said · why: the example file is plain ASCII
 st-66c · now: a lesson counts for pay and for "marked" from billing's copy of lesson.saved: not cancelled, every student marked; a month can be closed from its last day and only when every teacher with hours has rates · was: not said · why: a month with open lessons or no rate cannot be paid
 st-66c · now: billing publishes month.closed {month}; school then refuses to change marks, cancel or move lessons of that month · was: "closed month never changes" · why: marks live in school
+st-b21 · now: student numbers count active and ended places of the term, room fill is for one chosen week, lesson outcomes count each student's mark and each cancelled lesson once; unpaid means every issued invoice · was: not said · why: simplest

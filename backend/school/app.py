@@ -12,6 +12,7 @@ from school import (
     families,
     joining,
     makeups,
+    numbers,
     reenrolment,
     setup_api,
     timetable_api,
@@ -20,7 +21,7 @@ from school.handlers import HANDLERS
 
 ROUTERS = [setup_api.router, families.router, timetable_api.router, joining.router,
            reenrolment.router, attendance.router,
-           makeups.router, broadcast.router]
+           makeups.router, broadcast.router, numbers.router]
 JOBS = [reenrolment.release_unanswered, makeups.money_back_at_term_end]
 
 

@@ -9,6 +9,7 @@ import { Instruments } from "./Instruments";
 import { Invoices } from "./Invoices";
 import { MakeupTimes } from "./Makeups";
 import { MyLessons } from "./MyLessons";
+import { Numbers } from "./Numbers";
 import { Pay } from "./Pay";
 import { Payments } from "./Payments";
 import { Reenrolment } from "./Reenrolment";
@@ -26,6 +27,7 @@ export interface Page {
 const MANAGERS: Role[] = ["director", "office"];
 
 export const STAFF_PAGES: Page[] = [
+  { path: "/numbers", label: "Přehledy", roles: MANAGERS, element: () => <Numbers /> },
   { path: "/pay", label: "Odměny učitelů", roles: MANAGERS, element: (me) => <Pay director={me.role === "director"} /> },
   { path: "/payments", label: "Platby", roles: MANAGERS, element: () => <Payments /> },
   { path: "/invoices", label: "Faktury", roles: MANAGERS, element: () => <Invoices /> },
