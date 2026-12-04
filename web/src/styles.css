@@ -63,7 +63,8 @@ button {
 button:disabled { opacity: 0.6; cursor: default; }
 header button, .actions button, button.secondary { background: var(--paper); color: var(--accent); }
 .languages button { min-height: 2rem; padding: 0.2rem 0.6rem; }
-.languages button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+/* The language chosen, and the week shown from the unmarked list. */
+.languages button[aria-pressed="true"], .actions button[aria-pressed="true"] { background: var(--accent); color: #fff; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .muted { color: var(--muted); }
 .error { color: #a4161a; font-weight: 600; }
@@ -91,7 +92,68 @@ textarea { min-height: 4rem; resize: vertical; }
 .badge { display: inline-block; padding: 0 0.5rem; border-radius: 999px; background: var(--accent); color: #fff; font-size: 0.85rem; }
 .queue { padding-left: 1.5rem; }
 
+/* The office's menu: group headings that open one at a time. */
+header { position: relative; }
+header [hidden] { display: none; }
+header .menu { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
+header .menu a { display: flex; align-items: center; min-height: 2.5rem; padding: 0.25rem; }
+header .menu-toggle { display: none; }
+header .group { position: relative; }
+header .group > button { border-color: transparent; padding: 0.25rem 0.4rem; }
+/* The arrow is decoration: not part of the button's name where the browser can tell. */
+header .group > button::after { content: " ▾"; content: " ▾" / ""; }
+header .group > button[aria-expanded="true"] { border-color: var(--line); }
+header .group > button.current { font-weight: 600; border-bottom: 2px solid var(--accent); border-radius: 0; }
+header .group ul {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  left: 0;
+  z-index: 10;
+  min-width: 13rem;
+  margin: 0;
+  padding: 0.25rem 0.75rem;
+  list-style: none;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgb(29 36 51 / 0.15);
+}
+
+/* Narrow screens: the whole menu behind its button. */
+@media (max-width: 62rem) {
+  header .menu-toggle { display: inline-block; }
+  header nav.grouped .menu { display: none; }
+  /* Over the page, under the header: the button that opened it stays where it was. */
+  header nav.grouped.open .menu {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    padding: 0.25rem 1rem 0.5rem;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 6px 18px rgb(29 36 51 / 0.15);
+  }
+  header .group > button { width: 100%; text-align: left; }
+  header .group ul { position: static; box-shadow: none; border: 0; padding: 0 0 0 1.25rem; }
+}
+
+.filters { margin-bottom: 0.75rem; }
+.filters label { margin: 0; }
+.filters-toggle { display: none; }
+.badge.warn { background: #a4161a; }
+summary h3 { display: inline; }
+/* A heading after a button or a block does not touch it. */
+.page button + h2, .page section + h2, .page table + h2 { margin-top: 1.5rem; }
+
 @media (max-width: 40rem) {
+  .filters-toggle { display: inline-block; margin-bottom: 0.75rem; }
+  /* A list that failed to load is said also while the filters are collapsed. */
+  .filters:not(.open) > :not([role="alert"]) { display: none; }
   /* A time field needs about half a phone's width: the weekday goes above the pair. */
   .line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .line span { grid-column: 1 / -1; }

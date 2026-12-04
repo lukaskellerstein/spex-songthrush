@@ -3,11 +3,14 @@
 import uuid
 from datetime import date
 
+import pytest
+
 from app.models import LessonClash, MonthLock
 
 from .conftest import MONDAY, TUESDAY, WEDNESDAY, at, created, refused
 from .test_lessons import MONDAYS, dates, job
 from .test_privacy import leave, others, run
+from .test_reenrolment import answer, open_round
 
 THURSDAY = 3
 BILLED = ("enrolment_id", "term_price", "lessons_total", "lessons_billable")
@@ -69,7 +72,9 @@ def test_finding_1_a_weekly_time_changes_from_a_date_without_touching_money(town
     assert len(set(weeks(ahead))) == len(ahead)
     assert "2026-10-28" not in after  # a holiday Wednesday: that week has none
     assert billed(town) == money
+    assert town.application(who["application"])["enrolment"]["changing"] is True
     [told] = town.events("school.placement_changed")
+    assert "end_date" not in told["families"][0]
     assert (told["change"], told["from"], told["weekday"], told["time"], told["teacher_name"]) == (
         "moved", "2026-10-05", WEDNESDAY, "16:00", "Jana Malá",
     )
@@ -96,6 +101,7 @@ def test_finding_1_a_weekly_time_changes_from_a_date_without_touching_money(town
     job(town, "sync-lessons")
     assert town.events("school.enrolment_changed")[-1]["teacher_id"] == town.jana
     assert billed(town) == money
+    assert town.application(who["application"])["enrolment"]["changing"] is False
 
 
 def test_finding_1_money_back_counts_the_lessons_that_were_billed(town):
@@ -411,6 +417,8 @@ def test_finding_1_a_later_weekday_keeps_the_last_week_before_an_end(town):
     assert billable(town, who) == count
     [shown] = places(town, who["family"])
     assert shown["end_date"] == "2026-11-12"
+    [told] = [e for e in town.events("school.placement_changed") if e["change"] == "moved"]
+    assert [f.get("end_date") for f in told["families"]] == ["2026-11-12"]
 
 
 def test_finding_1_a_group_member_keeps_the_last_week_before_an_end(town):
@@ -430,17 +438,124 @@ def test_finding_1_a_group_member_keeps_the_last_week_before_an_end(town):
     }
     assert [s["student_id"] for s in rows["2026-11-19"]["students"]] == [two["student"]]
     assert billable(town, one) == count
+    [told] = [e for e in town.events("school.placement_changed") if e["change"] == "moved"]
+    assert {f["family_id"]: f.get("end_date") for f in told["families"]} == {
+        one["family"]: "2026-11-13", two["family"]: None,
+    }
 
 
-def test_finding_1_a_week_that_is_not_billed_does_not_move_the_end(town):
+FRIDAY = 4
+
+
+def week_has_what_is_billed(town, who, monday, lessons, end_date):
+    """The week of `monday` has `lessons` and is billed exactly if it has one; ending again
+    from its Monday takes just that away."""
+    [shown] = places(town, who["family"])
+    assert shown["end_date"] == end_date
+    week = date.fromisoformat(monday).isocalendar()[:2]
+    rows = town.lessons(to="2027-07-31")
+    had = [r["date"] for r in rows if date.fromisoformat(r["date"]).isocalendar()[:2] == week]
+    assert had == lessons
+    assert max(r["date"] for r in rows) < end_date
+    count = billable(town, who)
+    if monday < end_date:
+        created(end(town, who, monday), 200)
+    assert count - billable(town, who) == len(lessons)
+
+
+def test_finding_1_a_lesson_had_before_the_end_stays_had_and_billed(town):
     town.prices()
     who = town.enrol(weekday=THURSDAY)
     at("2026-09-15")
     created(change(town, who, "2026-10-05", weekday=TUESDAY), 200)  # billed on Thursdays
     created(end(town, who, "2026-11-11"), 200)  # after that Tuesday, before that Thursday
     count = billable(town, who)
-    friday = 4
-    created(change(town, who, "2026-10-19", weekday=friday), 200)
+    created(change(town, who, "2026-10-19", weekday=FRIDAY), 200)
     assert billable(town, who) == count
+    week_has_what_is_billed(town, who, "2026-11-09", ["2026-11-13"], "2026-11-14")
+
+
+def test_finding_1_a_holiday_on_the_old_day_does_not_move_the_end(town):
+    town.prices()
+    who = town.enrol()  # Mondays; 28. 9. is a holiday
+    at("2026-09-15")
+    created(end(town, who, "2026-09-29"), 200)
+    count = billable(town, who)
+    created(change(town, who, "2026-09-21"), 200)  # to Wednesdays
+    assert billable(town, who) == count
+    week_has_what_is_billed(town, who, "2026-09-28", [], "2026-09-29")
+
+
+def test_finding_1_a_new_day_after_the_term_does_not_move_the_end(town):
+    town.prices()
+    who = town.enrol(start_date="2027-02-01")
+    at("2026-09-15")
+    created(end(town, who, "2027-06-29"), 200)  # the Tuesday of the term's last week
+    created(change(town, who, "2027-02-01", weekday=FRIDAY), 200)
     [shown] = places(town, who["family"])
-    assert shown["end_date"] == "2026-11-11"
+    assert shown["end_date"] == "2027-06-29"  # Friday 2. 7. is after the term
+    assert max(r["date"] for r in town.lessons(to="2027-07-31")) == "2027-06-25"
+
+
+def test_finding_1_a_holiday_on_the_new_day_does_not_move_the_end(town):
+    town.prices()
+    who = town.enrol()
+    at("2026-09-15")
+    created(end(town, who, "2026-11-17"), 200)  # Tuesday 17. 11., a holiday
+    count = billable(town, who)
+    created(change(town, who, "2026-10-05", weekday=TUESDAY), 200)
+    assert billable(town, who) == count - 1
+    week_has_what_is_billed(town, who, "2026-11-16", [], "2026-11-17")
+
+
+def test_finding_1_an_earlier_weekday_adds_no_lesson_to_the_week_of_the_end(town):
+    town.prices()
+    who = town.enrol(weekday=WEDNESDAY)
+    at("2026-09-15")
+    created(end(town, who, "2026-11-10"), 200)  # that Wednesday is not had
+    count = billable(town, who)
+    created(change(town, who, "2026-10-05", weekday=MONDAY), 200)
+    assert billable(town, who) == count
+    week_has_what_is_billed(town, who, "2026-11-09", [], "2026-11-09")
+
+
+@pytest.mark.parametrize(
+    "billed_on,now_on,lessons",
+    [(MONDAY, FRIDAY, []), (FRIDAY, MONDAY, ["2026-11-02"])],
+)
+def test_finding_1_an_end_set_after_a_change_bills_the_lesson_that_is_had(
+    town, billed_on, now_on, lessons
+):
+    town.prices()
+    who = town.enrol(weekday=billed_on)
+    at("2026-09-15")
+    created(change(town, who, "2026-10-05", weekday=now_on), 200)
+    created(end(town, who, "2026-11-04"), 200)  # a Wednesday
+    week_has_what_is_billed(town, who, "2026-11-02", lessons, "2026-11-04")
+
+
+def test_finding_1_ending_again_from_earlier_counts_by_the_lesson_day(town):
+    town.prices()
+    who = town.enrol()
+    at("2026-09-15")
+    created(change(town, who, "2026-10-05", weekday=FRIDAY), 200)
+    created(end(town, who, "2026-12-09"), 200)
+    created(end(town, who, "2026-11-04"), 200)  # before that week's Friday
+    week_has_what_is_billed(town, who, "2026-11-02", [], "2026-11-04")
+
+
+def test_finding_1_the_application_shows_the_place_of_the_term_now_in_force(town):
+    town.prices()
+    who = town.enrol()
+
+    def shown():
+        row = town.application(who["application"])["enrolment"]
+        return row["id"], row["start_date"]
+
+    created(open_round(town), 200)
+    created(answer(town, who, "confirm"), 200)
+    assert shown() == (who["enrolment"], "2026-09-07")  # before any term has started
+    at("2027-01-31")
+    assert shown() == (who["enrolment"], "2026-09-07")
+    at("2027-02-01")
+    assert shown()[0] != who["enrolment"] and shown()[1] == "2027-02-01"

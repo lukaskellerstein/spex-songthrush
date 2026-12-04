@@ -62,6 +62,7 @@ function GroupCard({
       <details>
         <summary>{t("placement.change")}</summary>
         <ChangeForm
+          group
           name={name}
           setup={setup}
           initial={group}

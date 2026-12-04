@@ -1,12 +1,13 @@
 """Staff timetables and what is done with lessons, and the month close for billing."""
 
 import uuid
+from collections import Counter
 from datetime import date, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from songthrush_common import clock, outbox
@@ -134,6 +135,44 @@ def timetable_of(
     if building_id is not None:
         rows = [row for row in rows if row["building_id"] == str(building_id)]
     return rows
+
+
+@router.get("/unmarked")
+def unmarked(
+    session: SessionDep,
+    teacher_id: uuid.UUID | None = None,
+    room_id: uuid.UUID | None = None,
+    building_id: uuid.UUID | None = None,
+    principal: Principal = Depends(staff),
+):
+    """Started lessons without a mark, by week: what stops their month from closing.
+
+    The office sees all of them, however old; a teacher their own, from the current year.
+    """
+    query = select(Lesson).where(
+        Lesson.status == "scheduled",
+        Lesson.date <= clock.today(),
+        exists().where(LessonStudent.lesson_id == Lesson.id, LessonStudent.mark.is_(None)),
+    )
+    if principal.role == "teacher":
+        teacher_id = principal.id
+        query = query.where(Lesson.date >= current_year_start(session))
+    if teacher_id is not None:
+        query = query.where(Lesson.teacher_id == teacher_id)
+    if room_id is not None:
+        query = query.where(Lesson.room_id == room_id)
+    if building_id is not None:
+        query = query.join(Room, Room.id == Lesson.room_id).where(Room.building_id == building_id)
+    locked = lessons.locked_months(session)
+    weeks = Counter(
+        lesson_rules.week_of(lesson.date)
+        for lesson in session.scalars(query)
+        if lessons.has_started(lesson) and lesson_rules.month_of(lesson.date) not in locked
+    )
+    return {
+        "total": weeks.total(),
+        "weeks": [{"week": week, "count": count} for week, count in sorted(weeks.items())],
+    }
 
 
 def _trials(session: Session, *where):

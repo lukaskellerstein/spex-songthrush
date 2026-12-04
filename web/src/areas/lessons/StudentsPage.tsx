@@ -18,7 +18,8 @@ export function StudentsPage() {
         <section className="card" aria-label={student.name} key={student.student_id}>
           <h2>
             {student.name}
-            {student.trial && <span className="badge"> {t("students.trial")}</span>}
+            {student.trial && " "}
+            {student.trial && <span className="badge">{t("students.trial")}</span>}
           </h2>
           <p>
             <a href={`tel:${student.phone}`}>{student.phone}</a> ·{" "}

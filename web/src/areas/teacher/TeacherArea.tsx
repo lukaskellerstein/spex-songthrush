@@ -8,6 +8,7 @@ import { MakeupTimesPage } from "../lessons/MakeupTimesPage";
 import { StudentsPage } from "../lessons/StudentsPage";
 import { TimetablePage } from "../lessons/TimetablePage";
 import { MyAvailabilityPage } from "../teachers/MyAvailabilityPage";
+import { TermDatesPage } from "./TermDatesPage";
 
 export function TeacherArea() {
   return (
@@ -19,6 +20,7 @@ export function TeacherArea() {
         { to: "/teacher/concerts", label: "nav.concerts" },
         { to: "/teacher/times", label: "nav.makeupTimes" },
         { to: "/teacher/availability", label: "nav.availability" },
+        { to: "/teacher/year", label: "nav.year" },
         { to: "/teacher/password", label: "nav.password" },
       ]}
     >
@@ -28,6 +30,7 @@ export function TeacherArea() {
         <Route path="concerts" element={<ProgramPage role="teacher" />} />
         <Route path="times" element={<MakeupTimesPage />} />
         <Route path="availability" element={<MyAvailabilityPage />} />
+        <Route path="year" element={<TermDatesPage />} />
         <Route path="password" element={<PasswordPage />} />
         <Route path="*" element={<Welcome title="teacher.title" />} />
       </Routes>

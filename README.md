@@ -55,6 +55,20 @@ on the sign-in page they ask for a link, and it comes to them by e-mail. The scr
 staff are in Czech; the names below are what the menu says. Staff change their own password
 on **Změna hesla** (they give the current one); that signs them out everywhere else.
 
+The office's menu has five headings that open their pages. On a narrow screen (a phone) it
+is all behind the **Menu** button.
+
+| Heading | Pages |
+|--|--|
+| **Výuka** | Rozvrh, Rušení lekcí, K přesunu, Zápis na pololetí, Koncerty |
+| **Žáci a rodiny** | Přihlášky, Čekací listiny, Skupiny, Rodiny |
+| **Zprávy** | Zprávy, Odeslané zprávy |
+| **Peníze** | Faktury, Banka, Neuhrazené, Vratky, Nástroje, Odměny učitelů, Sazby a nájemné |
+| **Nastavení** | Školní rok, Budovy, Kurzy a ceny, Učitelé, Účty |
+
+**Přehled**, **Čísla**, **Změna hesla** and, for the director, **Ředitel** are outside the
+headings. The page names below are found under them.
+
 **Setting up (once, and each school year)**
 
 1. **Účty** (Accounts): the director makes accounts for the office; the office makes them
@@ -77,10 +91,20 @@ on **Změna hesla** (they give the current one); that signs them out everywhere 
   of its places from that day (from the next day for a place whose lesson that day has
   already started). Lessons before that are still invoiced if they were not yet; no money
   back is given for lessons from that day on.
+  The office also changes a place's weekly time, or ends the place, from a chosen date there.
+  A change of weekday can move an end date already set by a few days, so that the last
+  week's lesson is neither lost nor added; the e-mail to the family says the new date.
 
 **Lessons**
 
 - Teachers mark attendance in **Rozvrh** after each lesson. The office can too.
+- **Rozvrh** shows one week. It can be narrowed to one day of the week and, for the office,
+  to a teacher, building or room (on a phone behind **Filtry**). A lesson that has started
+  and still lacks attendance says **Neoznačeno**. **Neoznačené lekce** above the timetable
+  counts them and lists their weeks; choosing a week shows only its unmarked lessons. The
+  office sees all of them, however old; a teacher their own of the current school year.
+- A teacher's **Školní rok** shows the term dates, breaks and holidays of the current and
+  coming school years, for reading only.
 - **Rušení lekcí**: cancel several days at once (illness, closure). **K přesunu**: give
   cancelled group lessons a new date. Teachers offer make-up times in **Náhradní termíny**.
 - **Zápis na pololetí**: asking families to confirm their place for the next term.
@@ -92,7 +116,9 @@ on **Změna hesla** (they give the current one); that signs them out everywhere 
   charged for the lessons before its end. A term nobody is enrolled in is listed too, so
   that an instrument rented on into it is invoiced. The school's address and company number
   are printed if set (see [Before real use](#before-real-use)). When money back covers the
-  whole sum, the invoice and its e-mail ask for no payment.
+  whole sum, the invoice and its e-mail ask for no payment. The list of issued invoices can be
+  searched by number, family name (diacritics may be left out) or variable symbol, and
+  narrowed to unpaid, overdue or paid ones.
 - **Banka**: download the statement from the bank and press **Nahrát výpis**. The file is a
   CSV whose first line is exactly
   `date;amount;currency;variable_symbol;account_name;message`, with dates as `2026-09-30`.
@@ -125,7 +151,8 @@ A rental recorded by mistake can be deleted (**Smazat**) as long as it is on no 
    **Sazby a nájemné**, then close again.
 3. **Stáhnout pro účetní (CSV)** gives the file for the accountant.
 
-A closed month cannot be changed.
+A closed month cannot be changed. The page shows the newest closed month; older ones open
+when clicked.
 
 **Messages and the rest**
 

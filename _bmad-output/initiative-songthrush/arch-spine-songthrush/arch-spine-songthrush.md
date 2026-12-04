@@ -65,7 +65,7 @@ Docker build context is the repository root so services can install `libs/common
 | school.lesson_moved | lesson_id (the new lesson), families[{family_id, student_name, course_name}], old_starts_at, new_starts_at, room, building | messages |
 | school.makeup_booked | family_id, student_name, teacher_name, starts_at, room, building | messages |
 | school.lesson_restored | lesson_id, families[{family_id, student_name, course_name}], starts_at, teacher_name | messages |
-| school.placement_changed | change(moved/ended), families[{family_id, student_name, course_name}], from (date), teacher_name, weekday, time, room, building | messages |
+| school.placement_changed | change(moved/ended), families[{family_id, student_name, course_name, end_date? (only when a move changed it)}], from (date), teacher_name, weekday, time, room, building | messages |
 | school.reenrolment_opened | families[{family_id, student_name, course_name}], deadline (date) | messages |
 | billing.invoice_issued | invoice_id, number, family_id, total, due_date, variable_symbol, term_name, account_name, account_number, lines[{kind(course/discount/money_back/rent/deposit), student_name, course_name (empty on discount; the instrument on rent and deposit), lesson_date (money_back only), amount (signed)}], card (bool; absent = true), school_address?, school_company_id? (only when set) | messages |
 | billing.reminder_due | invoice_id, number, family_id, total, outstanding (decimal string), due_date, variable_symbol, account_name, account_number, card (bool; absent = true) | messages |
@@ -115,6 +115,8 @@ identity: accounts, sessions, sign-in links. school: school years, terms, breaks
 **Identity.** `POST /me/password` `{current, password}` -> 204 (office, director, teacher; a parent 403): 422 `password_too_short`, 401 `invalid_credentials`, 429 `too_many_attempts`; failures count against the password sign-in limits of the account's email and the address; on success every session of the account ends and this browser gets a new one. Cookie sessions last 12 h (staff) and 30 days (parent), without extension. Rate limits count failed password attempts and accepted link requests in a sliding 15 minutes (a refused 429 request is not counted). The cleanup job also deletes sent `identity.signin_link_requested` outbox rows once their link has expired. Link `{PUBLIC_URL}/signin/link#token=...`; the page signs in on a button press. A link request for an address shared by several parent accounts sends one link per family. Roles manage: director → office, teacher; office → teacher.
 
 **Messages.** `EmailSender.send(Email)` is idempotent by `Email.id`; the file sender writes `/outbox/email/<time>-<id>.eml`, UTF-8, 8bit. `SmsSender.send(Sms)` likewise, writing `/outbox/sms/<time>-<id>.txt` (`To: <number>`, a blank line, the text).
+
+**Web menu** (`components/Layout`). An area gives flat links, or groups of them (the office): groups open one at a time, close on a link, Escape or a click outside, and below 62rem the whole menu is behind a "Menu" button. A new office page goes into a group. A teacher's `/teacher/year` reads `GET /years`.
 
 **Web.** `web/src/{api,i18n,auth,components,areas/<area>}`. API calls go through `api/client.ts`. `i18n/cs.ts` defines the keys and `en.ts` must satisfy them by type; an error code is the key `error.<code>`. Staff areas are wrapped in `CzechOnly`; guards are `RequireRole`. A new screen is a route inside its area.
 
@@ -170,6 +172,8 @@ identity: accounts, sessions, sign-in links. school: school years, terms, breaks
 | `GET /waiting-lists`; `GET /groups`; `POST /groups` `{course_id,term_id,teacher_id,room_id,weekday,start}`; `DELETE /groups/{id}` | office |
 | `GET /families?q=`, `POST /families`, `GET`/`PUT /families/{id}`, `POST /families/{id}/students`, `PUT /students/{id}`, `POST /families/{id}/applications`, `POST /families/{id}/left`, `.../return` | office |
 
+An application row's `enrolment` is the one of the latest term already started, else of the earliest to come; its `changing` is true while a past weekly time lasts beyond today and the start date (the time shown does not apply yet).
+
 **Codes:** `not_teaching_day`, `date_in_past`, `outside_availability`, `outside_hours`, `room_not_suitable`, `teacher_not_suitable`, `start_date_invalid`, `course_mismatch`, `age_not_allowed` (422); `teacher_busy`, `room_busy`, `student_busy`, `application_state`, `group_full`, `group_in_use`, `offer_closed`, `family_email_taken`, `family_left` (409); `family_not_found`, `student_not_found`, `application_not_found`, `offer_not_found`, `group_not_found`, `term_not_found` (404); `too_many_attempts` (429).
 
 **messages** (migration `0002`): `contacts` (family_id, email, parent's name, language, version), fed by `school.family_changed` (higher version only). A handler that needs a contact not yet there raises, so the event is retried.
@@ -208,6 +212,7 @@ identity: accounts, sessions, sign-in links. school: school years, terms, breaks
 | Endpoint | Roles |
 |---|---|
 | `GET /lessons?from&to&teacher_id&room_id&building_id` (at most 400 days; a teacher from the current school year) | office, teacher |
+| `GET /unmarked?teacher_id&room_id&building_id` -> `{total, weeks:[{week, count}]}` (`week` is the Monday, oldest first): started, scheduled lessons with a student without a mark, in months not locked; no lower date for the office, a teacher their own from the current school year | office, teacher |
 | `PUT /lessons/{id}/marks` `{students:[{student_id,mark,note?}]}` | office, teacher |
 | `POST /lessons/{id}/cancel` `{by: teacher\|school, note?}` (a teacher: started lesson, `by=teacher`) | office, teacher |
 | `POST /cancellations` `{from,to,by,teacher_id?,include_started?}` (`by=teacher` needs `teacher_id`) -> `{cancelled,withdrawn,trials,started_skipped}` | office |
@@ -233,7 +238,7 @@ identity: accounts, sessions, sign-in links. school: school years, terms, breaks
 
 - The enrolment or group row holds the latest weekly time; the time of a date is the first `past_slots` row with `until` after it, else the row. A group member's time and history are the group's.
 - A change keeps the enrolment id, price and counts. Effective date: `from`, if in that week neither the old nor the new day lies before it or has started, else the next Monday. Lessons ahead move within their week by updating their rows; cancelled ones stay. Billing counts and refunds stay on `billing_weekday`.
-- If in the week of an `end_date` the old lesson day is before it and the new weekday on or after it, the change moves `end_date` to the day after the new day, so that week's lesson is still had (only if the week is billed: its billing weekday is before the `end_date`).
+- With an `end_date`, a billing-weekday date of the term (from the start date) is billed if the lesson of its ISO week, under the weekly time in force on it (`lesson_rules.lesson_day`), is before the `end_date`; without one nothing differs. A change keeps the lesson of the end date's week had exactly if it was: old day a teaching date, `effective <= old day < end_date <= new day` and the new day a teaching date of the term -> `end_date` = new day + 1; `effective <= new day < end_date <= old day` -> `end_date` = new day; else unchanged. A moved `end_date` is on the family's entry of `school.placement_changed`.
 - A group change moves the group and its active members, is refused while it has an open offer or a trial ahead, and moves an unused next-term copy if free. Offers into a changed group start no earlier than its latest `until`.
 - Ending sets `end_date` (`sync` removes later lessons nobody on the staff has marked); `status` turns `ended` once the date arrives; make-ups of earlier lessons stay; no money back (A6).
 - Clashes: a regular date that clashes is made as a lesson cancelled by the school (families told) and recorded in `lesson_clashes`. A group member busy elsewhere while the group's lesson can take place is only recorded.

@@ -2,10 +2,10 @@ import { useState } from "react";
 
 import { school, type Break, type DateRange, type Year } from "../../api/school";
 import { ErrorMessage } from "../../components/ErrorMessage";
-import { formatDate } from "../../components/format";
 import { useLoad } from "../../components/useLoad";
 import { useSubmit } from "../../components/useSubmit";
 import { useI18n } from "../../i18n";
+import { formatRange, Terms } from "./Terms";
 
 export function YearPage() {
   const { t } = useI18n();
@@ -28,8 +28,7 @@ function YearCard({ year, onChanged }: { year: Year; onChanged: () => Promise<vo
   const { t, language } = useI18n();
   const [editing, setEditing] = useState(false);
   const removal = useSubmit();
-  const date = (iso: string) => formatDate(iso, language);
-  const range = (r: DateRange) => (r.start === r.end ? date(r.start) : `${date(r.start)} – ${date(r.end)}`);
+  const range = (r: DateRange) => formatRange(r, language);
 
   function remove(item: Break) {
     if (!window.confirm(t("years.breakDeleteConfirm", { name: item.name }))) return;
@@ -42,25 +41,7 @@ function YearCard({ year, onChanged }: { year: Year; onChanged: () => Promise<vo
   return (
     <section className="card" aria-labelledby={`year-${year.id}`}>
       <h2 id={`year-${year.id}`}>{year.name}</h2>
-      {year.terms.map((term) => (
-        <div key={term.id}>
-          <h3>{t("years.term", { number: term.number })}</h3>
-          <p>{range(term)}</p>
-          <details>
-            <summary>{t("years.teachingDates", { count: term.teaching_dates.length })}</summary>
-            <ul className="dates" aria-label={t("years.termDates", { number: term.number })}>
-              {term.teaching_dates.map((day) => (
-                <li key={day}>{date(day)}</li>
-              ))}
-            </ul>
-          </details>
-          {term.holidays.length > 0 && (
-            <p className="muted">
-              {t("years.holidays")}: {term.holidays.map(date).join(", ")}
-            </p>
-          )}
-        </div>
-      ))}
+      <Terms year={year} />
       <h3>{t("years.breaks")}</h3>
       {year.breaks.length === 0 && <p className="muted">{t("years.noBreaks")}</p>}
       <ul className="rows">

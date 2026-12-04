@@ -247,7 +247,7 @@ describe("courses and prices screen", () => {
     fakeApi(me("office"), routes);
     renderAt("/office/courses");
     const table = within(await screen.findByRole("table", { name: "Ceny 2026/27" }));
-    expect(table.getByText("5400 Kč")).toBeTruthy();
+    expect(table.getByText("5 400 Kč")).toBeTruthy();
     expect(table.getByText("nenastaveno")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Uložit ceny" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Převzít ceny z předchozího roku" })).toBeNull();

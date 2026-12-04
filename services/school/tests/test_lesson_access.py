@@ -34,6 +34,7 @@ STAFF = [
     ("GET", "/lessons"),
     ("GET", "/makeup-times"),
     ("GET", "/trials"),
+    ("GET", "/unmarked"),
     ("POST", "/lessons/{lesson_id}/cancel"),
     ("POST", "/makeup-times"),
     ("PUT", "/lessons/{lesson_id}/marks"),

@@ -16,6 +16,14 @@ export function useLessonTitle() {
     lesson.students.map((s) => s.name).join(", ");
 }
 
+/** Begun, on, and someone without a mark, in a month that can still change: as the
+ * month's close counts it (school `/unmarked`). */
+export function isUnmarked(lesson: StaffLesson): boolean {
+  return (
+    lesson.status === "scheduled" && lesson.started && !lesson.locked && lesson.students.some((s) => s.mark === null)
+  );
+}
+
 export function LessonBadges({ lesson }: { lesson: StaffLesson }) {
   const { t } = useI18n();
   return (
@@ -106,6 +114,7 @@ export function LessonCard({
         {title} · {lesson.teacher_name} · {lesson.building}, {lesson.room}
       </p>
       <LessonBadges lesson={lesson} />
+      {isUnmarked(lesson) && <span className="badge warn">{t("lesson.unmarkedBadge")}</span>}
       {role === "office" && lesson.teacher_active === false && !cancelled && !lesson.started && (
         <p className="error">{t("lesson.teacherInactive")}</p>
       )}

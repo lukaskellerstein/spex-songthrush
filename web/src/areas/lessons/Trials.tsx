@@ -14,7 +14,8 @@ export function TrialCard({ trial }: { trial: TrialLesson }) {
     <section className="card" aria-label={title}>
       <h3>
         {trial.start} ({t("common.minutes", { minutes: trial.minutes })})
-        <span className="badge"> {t("trial.lesson")}</span>
+        {/* The space is outside: at the badge's own start it is not drawn. */}{" "}
+        <span className="badge">{t("trial.lesson")}</span>
       </h3>
       <p>
         {trial.course_name}, {trial.student.name} · {trial.teacher_name} · {trial.building}, {trial.room}

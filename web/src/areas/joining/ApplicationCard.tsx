@@ -70,7 +70,8 @@ export function ApplicationCard({
     <section className="card" aria-label={`${student.name}: ${what}`}>
       <h3>
         {student.name}: {what}
-        {first && <span className="badge"> {t("waiting.first")}</span>}
+        {first && " "}
+        {first && <span className="badge">{t("waiting.first")}</span>}
       </h3>
       <p>
         {t(`status.${status}`)} · {t("applications.applied", { date: formatMomentDate(application.created_at, language) })} ·{" "}
@@ -81,12 +82,16 @@ export function ApplicationCard({
         {family.status === "left" && <span className="error"> · {t("families.left")}</span>}
       </p>
       <p className="muted">
-        {application.minutes && <>{t("common.minutes", { minutes: application.minutes })} · </>}
-        {application.days.map((day) => t(`weekday.${day}`)).join(", ")}
-        {application.times && <> · {application.times}</>}
-        {application.experience && <> · {application.experience}</>}
-        {" · "}
-        {t(student.photo_consent ? "child.photoYes" : "child.photoNo")}
+        {/* Only what the application says: no separator without a text on both sides. */}
+        {[
+          application.minutes ? t("common.minutes", { minutes: application.minutes }) : "",
+          application.days.map((day) => t(`weekday.${day}`)).join(", "),
+          application.times,
+          application.experience,
+          t(student.photo_consent ? "child.photoYes" : "child.photoNo"),
+        ]
+          .filter(Boolean)
+          .join(" · ")}
       </p>
       <Details application={application} />
       <div className="actions">

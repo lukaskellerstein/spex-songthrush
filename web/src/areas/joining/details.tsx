@@ -41,13 +41,15 @@ export function Details({ application }: { application: Application }) {
       )}
       {offer?.status === "open" && (
         <p>
-          <strong>{t("place.offer")}:</strong> {weekly(offer)} {t("place.from", { date: date(offer.start_date) })}
+          <strong>{t("place.offer")}:</strong> {weekly(offer)}, {t("place.from", { date: date(offer.start_date) })}
         </p>
       )}
       {offer?.status === "declined" && <p className="muted">{t("place.declined")}</p>}
-      {enrolment && (
+      {/* With a change ahead, the list of places says which time applies when. */}
+      {enrolment?.changing && <p>{t("place.changing")}</p>}
+      {enrolment && !enrolment.changing && (
         <p>
-          <strong>{t(enrolment.status === "active" ? "place.enrolment" : "place.ended")}:</strong> {weekly(enrolment)}{" "}
+          <strong>{t(enrolment.status === "active" ? "place.enrolment" : "place.ended")}:</strong> {weekly(enrolment)},{" "}
           {t("place.from", { date: date(enrolment.start_date) })}
         </p>
       )}

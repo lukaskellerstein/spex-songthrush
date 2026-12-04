@@ -337,8 +337,35 @@ def _latest(session: Session, model, application_ids: list[uuid.UUID], *where) -
     return {row.application_id: row for row in rows}
 
 
+def _enrolments_in_force(session: Session, application_ids: list[uuid.UUID]) -> dict:
+    """Of each application, the enrolment of the latest term already started, else of the
+    earliest to come: a confirmed next-term place does not hide the current one."""
+    rows = session.execute(
+        select(Enrolment, Term.starts_on)
+        .join(Term, Term.id == Enrolment.term_id)
+        .where(Enrolment.application_id.in_(application_ids))
+        .order_by(Term.starts_on, Enrolment.created_at)
+    )
+    today = clock.today()
+    found, terms = {}, {}
+    for enrolment, starts in rows:
+        key = enrolment.application_id
+        if starts <= today or terms.setdefault(key, starts) == starts:
+            found[key], terms[key] = enrolment, starts
+    return found
+
+
+def _enrolment_row(session: Session, enrolment: Enrolment) -> dict:
+    """`changing`: another weekly time applied before the one shown, and still does, so
+    the one shown is not the time since the start date."""
+    past, _ = timetable.history_of(session, enrolment)
+    since = max(clock.today(), enrolment.start_date)
+    return {**weekly_row(session, enrolment), "changing": any(u > since for u, _ in past)}
+
+
 def application_rows(session: Session, applications: Sequence[Application]) -> list[dict]:
-    """With family, student, the current trial and the latest offer and enrolment."""
+    """With family, student, the current trial, the latest offer and the enrolment in
+    force."""
     ids = [a.id for a in applications]
     students = {
         s.id: s
@@ -354,7 +381,7 @@ def application_rows(session: Session, applications: Sequence[Application]) -> l
     }
     trials = _latest(session, Trial, ids, Trial.cancelled.is_(False))
     offers = _latest(session, Offer, ids)
-    enrolments = _latest(session, Enrolment, ids)
+    enrolments = _enrolments_in_force(session, ids)
     rows = []
     for application in applications:
         student = students[application.student_id]
@@ -376,7 +403,7 @@ def application_rows(session: Session, applications: Sequence[Application]) -> l
                 "experience": application.experience,
                 "trial": trial_row(session, trial) if trial else None,
                 "offer": weekly_row(session, offer) if offer else None,
-                "enrolment": weekly_row(session, enrolment) if enrolment else None,
+                "enrolment": _enrolment_row(session, enrolment) if enrolment else None,
             }
         )
     return rows

@@ -44,8 +44,11 @@ export function ChangeForm({
   setup,
   initial,
   onChange,
+  group = false,
 }: {
   name: string;
+  /** A group's time: several families are told. */
+  group?: boolean;
   setup: Setup;
   initial: { teacher_id: string; room_id: string; weekday: Weekday; start: string };
   onChange: (change: PlacementChange) => Promise<{ from: string }>;
@@ -64,7 +67,10 @@ export function ChangeForm({
     <form
       aria-label={t("placement.changeOf", { name })}
       onSubmit={submit.onSubmit(async () => {
-        const question = t("placement.changeConfirm", { name, date: formatDate(form.from, language) });
+        const question = t(group ? "placement.changeConfirm" : "placement.changeOneConfirm", {
+          name,
+          date: formatDate(form.from, language),
+        });
         if (!window.confirm(question)) return;
         setEffective((await onChange(form)).from);
       })}

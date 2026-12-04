@@ -1,7 +1,7 @@
 import { Route, Routes } from "react-router";
 
 import { useSession } from "../../auth/session";
-import { Layout, type NavItem } from "../../components/Layout";
+import { Layout, type NavEntry } from "../../components/Layout";
 import { Welcome } from "../../components/Welcome";
 import { AccountsPage } from "../accounts/AccountsPage";
 import { PasswordPage } from "../accounts/PasswordPage";
@@ -32,32 +32,57 @@ import { YearPage } from "../year/YearPage";
 
 export function OfficeArea() {
   const { user } = useSession();
-  const nav: NavItem[] = [
+  const nav: NavEntry[] = [
     { to: "/office", label: "nav.home" },
+    {
+      label: "navGroup.teaching",
+      items: [
+        { to: "/office/timetable", label: "nav.timetable" },
+        { to: "/office/cancellations", label: "nav.cancellations" },
+        { to: "/office/to-move", label: "nav.toMove" },
+        { to: "/office/reenrolment", label: "nav.reenrolment" },
+        { to: "/office/concerts", label: "nav.concerts" },
+      ],
+    },
+    {
+      label: "navGroup.people",
+      items: [
+        { to: "/office/applications", label: "nav.applications" },
+        { to: "/office/waiting", label: "nav.waiting" },
+        { to: "/office/groups", label: "nav.groups" },
+        { to: "/office/families", label: "nav.families" },
+      ],
+    },
+    {
+      label: "navGroup.messages",
+      items: [
+        { to: "/office/messages", label: "nav.messages" },
+        { to: "/office/sent", label: "nav.sent" },
+      ],
+    },
+    {
+      label: "navGroup.money",
+      items: [
+        { to: "/office/invoices", label: "nav.invoices" },
+        { to: "/office/bank", label: "nav.bank" },
+        { to: "/office/unpaid", label: "nav.unpaid" },
+        { to: "/office/money-back", label: "nav.moneyBack" },
+        { to: "/office/instruments", label: "nav.instruments" },
+        { to: "/office/pay", label: "nav.pay" },
+        { to: "/office/rates", label: "nav.rates" },
+      ],
+    },
+    {
+      label: "navGroup.settings",
+      items: [
+        { to: "/office/year", label: "nav.year" },
+        { to: "/office/buildings", label: "nav.buildings" },
+        { to: "/office/courses", label: "nav.courses" },
+        { to: "/office/teachers", label: "nav.teachers" },
+        { to: "/office/accounts", label: "nav.accounts" },
+      ],
+    },
     { to: "/office/numbers", label: "nav.numbers" },
-    { to: "/office/timetable", label: "nav.timetable" },
-    { to: "/office/concerts", label: "nav.concerts" },
-    { to: "/office/cancellations", label: "nav.cancellations" },
-    { to: "/office/to-move", label: "nav.toMove" },
-    { to: "/office/reenrolment", label: "nav.reenrolment" },
-    { to: "/office/applications", label: "nav.applications" },
-    { to: "/office/waiting", label: "nav.waiting" },
-    { to: "/office/groups", label: "nav.groups" },
-    { to: "/office/families", label: "nav.families" },
-    { to: "/office/messages", label: "nav.messages" },
-    { to: "/office/sent", label: "nav.sent" },
-    { to: "/office/invoices", label: "nav.invoices" },
-    { to: "/office/bank", label: "nav.bank" },
-    { to: "/office/unpaid", label: "nav.unpaid" },
-    { to: "/office/money-back", label: "nav.moneyBack" },
-    { to: "/office/instruments", label: "nav.instruments" },
-    { to: "/office/pay", label: "nav.pay" },
-    { to: "/office/rates", label: "nav.rates" },
-    { to: "/office/year", label: "nav.year" },
-    { to: "/office/buildings", label: "nav.buildings" },
-    { to: "/office/courses", label: "nav.courses" },
-    { to: "/office/teachers", label: "nav.teachers" },
-    { to: "/office/accounts", label: "nav.accounts" },
     { to: "/office/password", label: "nav.password" },
   ];
   // The director may do everything the office may, and needs the way back.

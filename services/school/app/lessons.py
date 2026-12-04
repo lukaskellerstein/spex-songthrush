@@ -808,7 +808,8 @@ def sync(session: Session, enrolment: Enrolment) -> None:
     An erased family's enrolment is left as it is.
 
     Lessons follow the weekly time of their date; the counts in the event are of the
-    weekday the enrolment is billed on, so a change of time changes no money.
+    weekday the enrolment is billed on, so a change of time changes no money. With an
+    end date, such a date counts if the lesson of its week is before the end.
     """
     timetable.lock(session)
     session.flush()
@@ -838,7 +839,14 @@ def sync(session: Session, enrolment: Enrolment) -> None:
         end = enrolment.end_date
         return day >= enrolment.start_date and (end is None or day < end)
 
-    billable = [day for day in whole if attends(day)]
+    def billed(day: date) -> bool:
+        end = enrolment.end_date
+        return day >= enrolment.start_date and (
+            end is None
+            or lesson_rules.lesson_day(lesson_rules.week_of(day), past, current) < end
+        )
+
+    billable = [day for day in whole if billed(day)]
     if enrolment.status == "active":
         if enrolment.end_date:
             _remove_after_end(session, enrolment, locked)

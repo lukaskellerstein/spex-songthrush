@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { INSTRUMENTS, LENGTHS, school, type Course, type Prices, type Year } from "../../api/school";
 import { useSession } from "../../auth/session";
 import { ErrorMessage } from "../../components/ErrorMessage";
+import { formatMoney } from "../../components/format";
 import { useLoad } from "../../components/useLoad";
 import { useSubmit } from "../../components/useSubmit";
 import { useI18n } from "../../i18n";
@@ -143,7 +144,7 @@ function PriceForm({
             {lines.map((line) => (
               <tr key={line.key}>
                 <td>{line.label}</td>
-                <td>{line.value == null ? t("common.notSet") : t("prices.amount", { amount: line.value })}</td>
+                <td>{line.value == null ? t("common.notSet") : formatMoney(line.value, language)}</td>
               </tr>
             ))}
           </tbody>

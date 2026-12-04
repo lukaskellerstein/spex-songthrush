@@ -40,8 +40,9 @@ export function PayPage() {
           <Close closed={closed.data.map((one) => one.month)} onClosed={closed.reload} />
           <h2>{t("pay.closed")}</h2>
           {closed.data.length === 0 && <p className="muted">{t("pay.empty")}</p>}
-          {closed.data.map((month) => (
-            <Month key={month.month} month={month} />
+          {/* The API lists the newest first; the older ones start closed. */}
+          {closed.data.map((month, index) => (
+            <Month key={month.month} month={month} open={index === 0} />
           ))}
         </>
       )}
@@ -132,44 +133,48 @@ function Reasons({ error }: { error: ApiError }) {
   return null;
 }
 
-function Month({ month }: { month: ClosedMonth }) {
+function Month({ month, open }: { month: ClosedMonth; open: boolean }) {
   const { t, language } = useI18n();
   const name = monthName(month.month);
   return (
     <section className="card" aria-label={name}>
-      <h3>{name}</h3>
-      <p className="muted">{t("pay.closedOn", { date: formatDate(month.closed_on, language) })}</p>
-      {month.rows.length === 0 ? (
-        <p>{t("pay.nothing")}</p>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>{t("pay.teacher")}</th>
-              <th>{t("pay.individual")}</th>
-              <th>{t("pay.group")}</th>
-              <th>{t("pay.total")}</th>
-              <th>{t("pay.amount")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {month.rows.map((row) => (
-              <tr key={row.teacher_id}>
-                <td data-label={t("pay.teacher")}>{row.teacher_name}</td>
-                <td data-label={t("pay.individual")}>{hours(row.individual_minutes)}</td>
-                <td data-label={t("pay.group")}>{hours(row.group_minutes)}</td>
-                <td data-label={t("pay.total")}>{hours(row.individual_minutes + row.group_minutes)}</td>
-                <td data-label={t("pay.amount")}>{formatMoney(row.pay, language)}</td>
+      <details open={open}>
+        <summary>
+          <h3>{name}</h3>
+        </summary>
+        <p className="muted">{t("pay.closedOn", { date: formatDate(month.closed_on, language) })}</p>
+        {month.rows.length === 0 ? (
+          <p>{t("pay.nothing")}</p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>{t("pay.teacher")}</th>
+                <th>{t("pay.individual")}</th>
+                <th>{t("pay.group")}</th>
+                <th>{t("pay.total")}</th>
+                <th>{t("pay.amount")}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      <p>
-        <a href={billing.payFile(month.month)} download>
-          {t("pay.download", { month: name })}
-        </a>
-      </p>
+            </thead>
+            <tbody>
+              {month.rows.map((row) => (
+                <tr key={row.teacher_id}>
+                  <td data-label={t("pay.teacher")}>{row.teacher_name}</td>
+                  <td data-label={t("pay.individual")}>{hours(row.individual_minutes)}</td>
+                  <td data-label={t("pay.group")}>{hours(row.group_minutes)}</td>
+                  <td data-label={t("pay.total")}>{hours(row.individual_minutes + row.group_minutes)}</td>
+                  <td data-label={t("pay.amount")}>{formatMoney(row.pay, language)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <p>
+          <a href={billing.payFile(month.month)} download>
+            {t("pay.download", { month: name })}
+          </a>
+        </p>
+      </details>
     </section>
   );
 }

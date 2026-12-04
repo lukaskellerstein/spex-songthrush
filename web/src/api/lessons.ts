@@ -174,13 +174,19 @@ export interface Filters {
   room_id?: string;
 }
 
+/** The started lessons that lack a mark, counted by week (its Monday). */
+export interface Unmarked {
+  total: number;
+  weeks: { week: string; count: number }[];
+}
+
 const get = <T>(path: string) => api<T>(`/school${path}`);
 
-const range = (from: string, to: string, filters: Filters) => {
-  const query = new URLSearchParams({ from, to });
+const filtered = (query: URLSearchParams, filters: Filters) => {
   for (const [key, value] of Object.entries(filters)) if (value) query.set(key, value);
   return query;
 };
+const range = (from: string, to: string, filters: Filters) => filtered(new URLSearchParams({ from, to }), filters);
 const post = <T>(path: string, body?: unknown) => api<T>(`/school${path}`, { method: "POST", body });
 const put = <T>(path: string, body: unknown) => api<T>(`/school${path}`, { method: "PUT", body });
 
@@ -190,6 +196,10 @@ export const lessons = {
     get<StaffLesson[]>(`/lessons?${range(from, to, filters)}`),
   trials: (from: string, to: string, filters: Filters = {}) =>
     get<TrialLesson[]>(`/trials?${range(from, to, filters)}`),
+  unmarked: (filters: Filters = {}) => {
+    const query = filtered(new URLSearchParams(), filters).toString();
+    return get<Unmarked>(query ? `/unmarked?${query}` : "/unmarked");
+  },
   attention: () => get<Attention>("/attention"),
   excuseFor: (lessonId: string, studentId: string) =>
     post<StaffLesson>(`/lessons/${lessonId}/excuse`, { student_id: studentId }),

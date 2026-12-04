@@ -14,7 +14,7 @@ import { Reenrolments } from "./Reenrolments";
 
 /** A parent's own family: applications and offers, contacts, children. */
 export function FamilyPage() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { data, error, reload } = useLoad(joining.myFamily);
   return (
     <>
@@ -29,7 +29,11 @@ export function FamilyPage() {
               <h2>{t("family.places")}</h2>
               {data.enrolments.map((place) => (
                 <section className="card" aria-label={`${place.student_name}, ${t("family.places")}`} key={place.id}>
-                  <h3>{place.student_name}</h3>
+                  {/* One pupil may have several courses, and a confirmed place of the next term. */}
+                  <h3>
+                    {place.student_name}: {language === "cs" ? place.course.name_cs : place.course.name_en},{" "}
+                    {t("years.term", { number: place.term.number })}
+                  </h3>
                   <PlaceSummary place={place} />
                 </section>
               ))}

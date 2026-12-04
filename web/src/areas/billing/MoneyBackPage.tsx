@@ -55,7 +55,7 @@ function NoInvoiceToCome({ waiting }: { waiting: Credit[] }) {
       <h2>{t("moneyBack.noInvoice")}</h2>
       <p>{t("moneyBack.late")}</p>
       {families.size === 0 ? (
-        <p className="muted">{t("moneyBack.noInvoiceNone")}</p>
+        waiting.length > 0 && <p className="muted">{t("moneyBack.noInvoiceNone")}</p>
       ) : (
         <ul>
           {[...families].map(([id, family]) => (

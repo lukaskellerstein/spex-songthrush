@@ -71,6 +71,15 @@ def slot_on(day: date, past: Past, current: Slot) -> Slot:
     return current
 
 
+def lesson_day(week: date, past: Past, current: Slot) -> date:
+    """The day of the lesson of the week starting on `week` (a Monday): under the weekly
+    time in force on it."""
+    for day in (week + timedelta(days=n) for n in range(7)):
+        if slot_on(day, past, current).weekday == day.weekday():
+            return day
+    return week + timedelta(days=slot_on(week, past, current).weekday)
+
+
 def slot_dates(
     first: date,
     last: date,

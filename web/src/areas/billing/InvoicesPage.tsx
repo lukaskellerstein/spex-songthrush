@@ -2,16 +2,16 @@
 import { useCallback, useState } from "react";
 import { Link, useParams } from "react-router";
 
-import { billing, type Preview, type Skipped, type Term } from "../../api/billing";
+import { billing, type Invoice, type Preview, type Skipped, type Term } from "../../api/billing";
 import { ErrorMessage } from "../../components/ErrorMessage";
-import { formatDate, formatMoney } from "../../components/format";
+import { formatDate, formatMoney, today } from "../../components/format";
 import { useLoad } from "../../components/useLoad";
 import { useSubmit } from "../../components/useSubmit";
 import { useI18n } from "../../i18n";
 import { Document, Lines, overpaid, stateKey } from "./Document";
 
 export function InvoicesPage() {
-  const { t, language } = useI18n();
+  const { t } = useI18n();
   const terms = useLoad(billing.terms);
   const invoices = useLoad(billing.invoices);
   const [termId, setTermId] = useState("");
@@ -37,7 +37,55 @@ export function InvoicesPage() {
       <h2>{t("invoices.list")}</h2>
       {invoices.data === null && !invoices.error && <p>{t("app.loading")}</p>}
       {invoices.data?.length === 0 && <p className="muted">{t("invoices.empty")}</p>}
-      {!!invoices.data?.length && (
+      {!!invoices.data?.length && <InvoiceList invoices={invoices.data} />}
+    </>
+  );
+}
+
+const STATUSES = ["all", "unpaid", "overdue", "paid"] as const;
+type Status = (typeof STATUSES)[number];
+
+/** Lower case without diacritics, so that "novak" finds "Nováková". */
+const plain = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+/** Overdue: unpaid and due before today. */
+const hasStatus = (invoice: Invoice, status: Status) =>
+  status === "all" ||
+  (status === "overdue" ? invoice.state === "unpaid" && invoice.due_on < today() : invoice.state === status);
+
+function InvoiceList({ invoices }: { invoices: Invoice[] }) {
+  const { t, language } = useI18n();
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<Status>("all");
+  const wanted = plain(search.trim());
+  const shown = invoices.filter(
+    (invoice) =>
+      hasStatus(invoice, status) &&
+      [invoice.number, invoice.family_name, invoice.variable_symbol].some((text) => plain(text).includes(wanted)),
+  );
+  return (
+    <>
+      <div className="columns">
+        <label>
+          {t("invoices.search")}
+          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </label>
+        <label>
+          {t("invoices.state")}
+          <select value={status} onChange={(e) => setStatus(e.target.value as Status)}>
+            {STATUSES.map((one) => (
+              <option key={one} value={one}>
+                {t(`invoices.status.${one}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="muted" aria-live="polite">
+        {t("invoices.shown", { shown: shown.length, total: invoices.length })}
+      </p>
+      {shown.length === 0 && <p className="muted">{t("invoices.noMatch")}</p>}
+      {shown.length > 0 && (
         <table>
           <thead>
             <tr>
@@ -50,7 +98,7 @@ export function InvoicesPage() {
             </tr>
           </thead>
           <tbody>
-            {invoices.data.map((invoice) => (
+            {shown.map((invoice) => (
               <tr key={invoice.id}>
                 <td data-label={t("invoice.number")}>
                   <Link to={`/office/invoices/${invoice.id}`}>{invoice.number}</Link>

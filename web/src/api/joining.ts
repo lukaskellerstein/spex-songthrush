@@ -103,7 +103,8 @@ export interface Application {
   experience: string;
   trial: Trial | null;
   offer: (WeeklyPlace & { status: "open" | "accepted" | "declined" | "withdrawn" }) | null;
-  enrolment: (WeeklyPlace & { status: "active" | "ended" }) | null;
+  /** Of the term now in force. `changing`: the time shown does not apply yet. */
+  enrolment: (WeeklyPlace & { status: "active" | "ended"; changing?: boolean }) | null;
 }
 
 export interface WeeklySlot extends Place {

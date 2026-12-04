@@ -292,6 +292,11 @@ def subscriptions(
                 room=data["room"],
                 building=data["building"],
                 url=f"{base}/family",
+                ends=[
+                    (ref["student_name"], ref["course_name"], date.fromisoformat(ref["end_date"]))
+                    for ref in data["families"]
+                    if "end_date" in ref and uuid.UUID(ref["family_id"]) == contact.family_id
+                ],
             )
             _email(session, envelope, contact, "placement_change", text)
 

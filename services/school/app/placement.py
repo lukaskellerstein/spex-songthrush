@@ -253,8 +253,10 @@ def _tell(
     enrolments: Sequence[Enrolment],
     since: date,
     slot: Slot,
+    new_ends: Sequence[Enrolment] = (),
 ) -> None:
-    """`school.placement_changed`: one entry per child, in the family's language."""
+    """`school.placement_changed`: one entry per child, in the family's language.
+    `new_ends`: those whose end date this change moved; their entry says the new one."""
     refs = []
     for enrolment in enrolments:
         family = _family_of(session, enrolment)
@@ -266,6 +268,7 @@ def _tell(
                 "family_id": str(family.id),
                 "student_name": session.get(Student, enrolment.student_id).name,
                 "course_name": joining.course_name(course, course.instrument, family.language),
+                **({"end_date": enrolment.end_date} if enrolment in new_ends else {}),
             }
         )
     if not refs:
@@ -289,28 +292,28 @@ def _tell(
 
 def _keep_last_week(
     session: Session, enrolment: Enrolment, new: Slot, effective: date
-) -> None:
-    """If the week of the end date had its lesson before that date and the new weekday
-    falls on or after it, the end moves past the new day: the lesson billed is had.
-    A week whose billing weekday is on or after the end is not billed and stays so.
+) -> bool:
+    """The lesson of the week of the end date is had under the new weekly time if and only
+    if it was under the old one: moves the end date where needed, and says whether it did.
     To be called before the row changes."""
     end = enrolment.end_date
     if end is None:
-        return
-    past, current = timetable.history_of(session, enrolment)
+        return False
     monday = week_of(end)
-    billed = enrolment.billing_weekday
-    if billed is None:
-        billed = enrolment.weekday
-    if monday + timedelta(days=billed) >= end:
-        return
+    old_day = lesson_rules.lesson_day(monday, *timetable.history_of(session, enrolment))
     new_day = monday + timedelta(days=new.weekday)
-    for old_day in (monday + timedelta(days=n) for n in range(7)):
-        if lesson_rules.slot_on(old_day, past, current).weekday != old_day.weekday():
-            continue
-        if effective <= old_day < end <= new_day:
-            enrolment.end_date = new_day + timedelta(days=1)
-            return
+    term = session.get(Term, enrolment.term_id)
+
+    def taught(day: date) -> bool:
+        return day in timetable.weekly_dates(session, term, day.weekday(), term.starts_on)
+
+    if effective <= old_day < end <= new_day and taught(old_day) and taught(new_day):
+        enrolment.end_date = new_day + timedelta(days=1)
+    elif effective <= new_day < end <= old_day:
+        enrolment.end_date = new_day
+    else:
+        return False
+    return True
 
 
 # --- one enrolment -----------------------------------------------------------------------
@@ -348,7 +351,7 @@ def change_enrolment(session: Session, enrolment_id: uuid.UUID, change: Change) 
         session, term, enrolment, change, max(change.since, enrolment.start_date)
     )
     movable, staying = _split(session, Lesson.enrolment_id == enrolment.id, effective)
-    _keep_last_week(session, enrolment, new, effective)
+    new_end = _keep_last_week(session, enrolment, new, effective)
     end = enrolment.end_date
     dates = [
         day
@@ -384,7 +387,7 @@ def change_enrolment(session: Session, enrolment_id: uuid.UUID, change: Change) 
         lessons.cancel_for_concert(session, lesson)
     _drop_stale_clashes(session, enrolment, effective)
     lessons.sync(session, enrolment)
-    _tell(session, "moved", [enrolment], effective, new)
+    _tell(session, "moved", [enrolment], effective, new, [enrolment] if new_end else [])
     return effective
 
 
@@ -531,8 +534,11 @@ def change_group(session: Session, group_id: uuid.UUID, change: Change) -> date:
         for c in _pending(session, [enrolment.id for enrolment in members])
     }
     old = timetable.slot_of(group)
-    for enrolment in members:
-        _keep_last_week(session, enrolment, new, effective)  # before the group's row changes
+    new_ends = [  # before the group's row changes
+        enrolment
+        for enrolment in members
+        if _keep_last_week(session, enrolment, new, effective)
+    ]
     moved = _move_rows(session, movable, dates, new)
     _record(session, effective, in_force, group_id=group.id)
     _set_slot(group, new)
@@ -546,7 +552,7 @@ def change_group(session: Session, group_id: uuid.UUID, change: Change) -> date:
     for enrolment in members:
         _drop_stale_clashes(session, enrolment, effective)
         lessons.sync(session, enrolment)
-    _tell(session, "moved", members, effective, new)
+    _tell(session, "moved", members, effective, new, new_ends)
     return effective
 
 

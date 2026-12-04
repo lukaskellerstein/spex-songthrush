@@ -59,6 +59,24 @@ def test_finding_1_a_changed_or_ended_placement_is_told(world, language, change,
 
 
 @pytest.mark.parametrize(
+    "language,sentence",
+    [
+        ("cs", "Eliška (Housle 45 min): poslední lekce jsou před 12. 11. 2026."),
+        ("en", "Eliška (Housle 45 min): the last lessons are before 12. 11. 2026."),
+    ],
+)
+def test_finding_1_a_change_that_moves_an_end_says_the_new_end(world, language, sentence):
+    [mine] = families(world, language)
+    other = world.family(2, language=language)
+    pupils = [{**mine, "end_date": "2026-11-12"}, *refs((other, "Matěj", "Housle 45 min"))]
+    world.event("school.placement_changed", {**PLACEMENT, "change": "moved", "families": pupils})
+    bodies = [body for _, body in delivered(world)]
+    assert len(bodies) == 2
+    assert [sentence in body for body in bodies].count(True) == 1
+    assert [("12. 11. 2026" in body) for body in bodies].count(True) == 1
+
+
+@pytest.mark.parametrize(
     "language,subject,phrase",
     [
         ("cs", "Zrušení lekce 3. 12. 2026 neplatí", "počítá jako proběhlá"),

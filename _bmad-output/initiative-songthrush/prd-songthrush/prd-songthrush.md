@@ -68,7 +68,7 @@ No deployment, hosting account, domain, real payment / mail / SMS provider, VAT,
 - **A24** Two per year is the norm, not a limit. Planning one books the hall and each teacher in the program for its time; clashing lessons are previewed, then cancelled "by the school".
 
 ### Changes after the audit (2026-12-03; owners should confirm)
-- **A25 Change of a placement** (teacher, room, weekly time) keeps the enrolment, price and lesson counts; course and length cannot change. If one of the two days of the chosen week has passed, it starts on the next Monday. A group changes for all members at once and not while it has an open offer or trial. The family is always told by email.
+- **A25 Change of a placement** (teacher, room, weekly time) keeps the enrolment, price and lesson counts; course and length cannot change. An end date already set moves where needed, so that the lesson of its week is had under the new time exactly if it was under the old one, and the family is told the new date. If one of the two days of the chosen week has passed, it starts on the next Monday. A group changes for all members at once and not while it has an open offer or trial. The family is always told by email.
 - **A26 Ending an enrolment** removes lessons from the date and cannot be taken back. Earlier lessons, their make-ups and money back stay; nothing is returned automatically.
 - **A27 Clashing lesson dates** appear as lessons cancelled by the school. A group member who alone is busy elsewhere is only listed for the office.
 - **A28 Bulk cancellation** leaves started lessons unless the office asks for them; it and a new break cancel trials not yet started.
@@ -80,7 +80,7 @@ No deployment, hosting account, domain, real payment / mail / SMS provider, VAT,
 - **A34 A rental recorded by mistake** can be deleted by the office while it is on no invoice.
 - **A35 Bank rows that pay nothing** (unmatched or set aside), and rows paying an erased family's invoice, lose payer name, message and note: the former 365 days after upload (configurable), the latter by the next daily run, or at once when assigned.
 - **A36 After a restore** reminders and new blocks are on hold until the office loads a statement or lifts the hold.
-- **A37 A place that ended before its invoice** (ended by the office, or the family marked left) is charged for the lessons before its end. A family marked left ends its places that day, or the next day for a place whose lesson that day has started; as in A26, no money back is given for lessons dated from that day.
+- **A37 A place that ended before its invoice** (ended by the office, or the family marked left) is charged for the lessons before its end: a billed week counts if its lesson, on the day then in force, is before the end. A family marked left ends its places that day, or the next day for a place whose lesson that day has started; as in A26, no money back is given for lessons dated from that day.
 - **A38 Money back is computed from the invoice:** the invoiced term price divided by the invoiced number of lessons, whatever changed since. No second-child discount is taken off it (A2).
 - **A39 A same-day cancellation SMS** is not sent once the lesson has started; the email still is.
 - **A40 Bulk email to one instrument** reaches parents of current pupils of individual courses of that instrument, each family once; group courses have no instrument.

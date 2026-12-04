@@ -427,8 +427,10 @@ def placement_email(
     room: str,
     building: str,
     url: str,
+    ends: Iterable[tuple[str, str, date]] = (),
 ) -> tuple[str, str]:
-    """`change` is "moved" (a new weekly time from `since`) or "ended"."""
+    """`change` is "moved" (a new weekly time from `since`) or "ended". `ends`: (student,
+    course, end date) of those whose end date a move changed."""
     language = language_of(language)
     who = "\n".join(_pupils(pupils))
     day, teacher = _WEEKDAYS[language][weekday], _line(teacher_name)
@@ -445,6 +447,11 @@ def placement_email(
             subject = "Your lessons end"
             intro = f"from {day_text(since)} these lessons no longer take place."
         return subject, _letter(language, _line(name), intro, who, link, url)
+    last = "poslední lekce jsou před" if czech else "the last lessons are before"
+    ending = "\n".join(
+        f"{_line(student)} ({_line(course)}): {last} {day_text(end)}."
+        for student, course, end in ends
+    )
     if czech:
         return "Změna rozvrhu", _letter(
             language,
@@ -452,6 +459,7 @@ def placement_email(
             f"od {day_text(since)} se mění pravidelné lekce.",
             f"{who}\nKaždý týden: {day} v {time}\nUčitel: {teacher}\n"
             f"Místo: {building}, učebna {room}",
+            ending,
             link,
             url,
         )
@@ -461,6 +469,7 @@ def placement_email(
         f"the weekly lessons change from {day_text(since)}.",
         f"{who}\nEvery week: {day} at {time}\nTeacher: {teacher}\n"
         f"Where: {building}, room {room}",
+        ending,
         link,
         url,
     )
