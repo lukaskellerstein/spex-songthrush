@@ -11,3 +11,7 @@ st-al3 · now: a new school year is filled with the Czech public holidays by its
 st-al3 · now: office and director both keep rooms, years, courses and teachers; only the director sets prices · was: "the office can" · why: the director sees everything and needs no second account
 st-al3 · now: a price belongs to (school year, price group, minutes); all individual lessons share the group "individual", group courses can share a group (theory levels, ensembles) · was: "price of each course and lesson length" · why: matches the idea's price table
 st-al3 · now: school publishes year.saved, course.saved, price.saved · was: not said · why: billing builds its copy from these
+st-8kr · now: school publishes family.saved {id, name, language, parents[{id,name,email,phone}], students[{id,name}]}; identity makes parent accounts (account id = parent id), billing and messages keep copies · was: "parent accounts through events" · why: later specs use these copies
+st-8kr · now: a parent changes names, phones, language and photo yes or no; only the office changes a parent's email or the children · was: "contacts" · why: a mistyped sign-in email would lock the parent out
+st-8kr · now: one email address is a parent or a staff member, not both · was: not said · why: one account per address
+st-8kr · now: sample data is loaded by ./scripts/sample-data.sh (identity.sample, then school.sample); later specs add steps to school.sample.STEPS or the script · was: "one command" · why: no service writes another's database

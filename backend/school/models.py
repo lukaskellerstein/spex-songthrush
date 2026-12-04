@@ -123,3 +123,34 @@ class Availability(Base):
     weekday: Mapped[int]
     start: Mapped[int]
     end: Mapped[int]
+
+
+class Family(Base):
+    __tablename__ = "families"
+    id: Mapped[str] = pk()
+    name: Mapped[str] = mapped_column(String(200))
+    language: Mapped[str] = mapped_column(String(2), default="cs")
+    left_on: Mapped[date | None]
+    # Set by billing: invoices long unpaid, so no new make-up bookings.
+    blocked: Mapped[bool] = mapped_column(default=False)
+
+
+class Parent(Base):
+    """The id is also the id of the parent's account in identity."""
+
+    __tablename__ = "parents"
+    id: Mapped[str] = pk()
+    family_id: Mapped[str] = ref("families.id")
+    name: Mapped[str] = mapped_column(String(200))
+    email: Mapped[str] = mapped_column(String(254), unique=True)
+    phone: Mapped[str] = mapped_column(String(30), default="")
+
+
+class Student(Base):
+    __tablename__ = "students"
+    id: Mapped[str] = pk()
+    family_id: Mapped[str] = ref("families.id")
+    first_name: Mapped[str] = mapped_column(String(100))
+    last_name: Mapped[str] = mapped_column(String(100))
+    birth_date: Mapped[date]
+    photo_consent: Mapped[bool | None]  # None: not answered yet

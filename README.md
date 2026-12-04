@@ -31,6 +31,18 @@ works once, for 30 minutes. No real email or text message is sent. Each one is w
 file into the `outbox/` folder (`outbox/email/*.eml`, `outbox/sms/*.txt`). On Linux, make the
 folder writable for the container first: `mkdir -p outbox && chmod 777 outbox`.
 
+## Sample data
+
+To try the system with made-up data (two buildings, 11 rooms, 22 teachers, 40 families, the
+price table and the school year 2026/27), run once, after the start:
+
+```sh
+./scripts/sample-data.sh
+```
+
+It prints the password of the sample teachers. It never runs by itself. Do not run it on a
+system that holds real data.
+
 ## Before real use
 
 `compose.yaml` has passwords and a secret that are for your own computer only. Put your own

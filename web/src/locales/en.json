@@ -20,5 +20,8 @@
   "common.yes": "Yes",
   "common.no": "No",
   "common.choose": "— choose —",
-  "parent.signin.enter": "Sign me in"
+  "parent.signin.enter": "Sign me in",
+  "parent.family.name": "Name",
+  "parent.family.phone": "Phone",
+  "parent.family.photo": "I agree to photos at concerts"
 }

@@ -26,7 +26,7 @@
   "staff.accounts.disable": "Zablokovat",
   "staff.accounts.enable": "Povolit",
   "staff.error.wrong_login": "Nesprávný e-mail nebo heslo.",
-  "staff.error.email_taken": "Účet s tímto e-mailem už existuje.",
+  "staff.error.email_taken": "Tento e-mail už někdo používá.",
   "staff.error.invalid_account": "Zadejte platný e-mail a jméno.",
   "staff.error.password_too_short": "Heslo musí mít aspoň 10 znaků.",
   "staff.error.not_allowed": "K tomu nemáte oprávnění.",
@@ -55,5 +55,8 @@
   "staff.error.group_needs_limits": "Skupinový kurz potřebuje délku, nejvyšší počet žáků a věk.",
   "staff.error.unknown_instrument": "Vyberte nástroj.",
   "staff.error.unknown_price": "K této položce a délce cena nepatří.",
-  "staff.error.outside_opening_hours": "Hodiny musí být v otevírací době budovy."
+  "staff.error.outside_opening_hours": "Hodiny musí být v otevírací době budovy.",
+  "parent.family.name": "Jméno",
+  "parent.family.phone": "Telefon",
+  "parent.family.photo": "Souhlasím s focením na koncertech"
 }

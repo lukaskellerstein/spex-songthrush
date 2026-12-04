@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from common import clock
 from common.events import Handler
+from messages.family import family_saved
 from messages.models import Message
 from messages.templates import render
 from messages.transport import Attachment, Email, EmailSender, TextSender
@@ -100,4 +101,8 @@ def handlers(messenger: Messenger) -> dict[str, Handler]:
             session, p["_event_id"], p["phone"], p["template"], body, p.get("family_id")
         )
 
-    return {"email.requested": email_requested, "sms.requested": sms_requested}
+    return {
+        "email.requested": email_requested,
+        "sms.requested": sms_requested,
+        "family.saved": family_saved,
+    }
