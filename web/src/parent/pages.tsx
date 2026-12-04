@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Key } from "../i18n";
 import { MyChoices } from "./Choices";
+import { MyConcerts } from "./Concerts";
 import { MyFamily } from "./Family";
 import { MyInvoices } from "./Invoices";
 import { Apply, MyApplications, Privacy } from "./Joining";
@@ -18,6 +19,7 @@ export const PARENT_PAGES: { path: string; label: Key; element: ReactNode }[] = 
   { path: "next-term", label: "parent.nav.goon", element: <GoOn /> },
   { path: "messages", label: "parent.nav.choices", element: <MyChoices /> },
   { path: "invoices", label: "parent.nav.invoices", element: <MyInvoices /> },
+  { path: "concerts", label: "parent.nav.concerts", element: <MyConcerts /> },
   { path: "data", label: "parent.nav.data", element: <MyData /> },
 ];
 

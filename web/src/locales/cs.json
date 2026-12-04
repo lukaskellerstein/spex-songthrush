@@ -215,5 +215,10 @@
   "parent.data.title": "Data o naší rodině",
   "parent.data.text": "Stáhněte si jeden soubor se vším, co o vaší rodině uchováváme.",
   "parent.data.download": "Stáhnout",
-  "staff.error.has_active_places": "Žáci rodiny mají ještě místo v rozvrhu. Nejdřív ho ukončete."
+  "staff.error.has_active_places": "Žáci rodiny mají ještě místo v rozvrhu. Nejdřív ho ukončete.",
+  "parent.nav.concerts": "Koncerty",
+  "parent.concerts.title": "Koncerty",
+  "parent.concerts.none": "Žádný koncert s vašimi dětmi zatím není naplánovaný.",
+  "parent.concerts.teacher": "učí",
+  "staff.error.concert_then": "V tu dobu je koncert."
 }

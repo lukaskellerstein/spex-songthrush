@@ -130,5 +130,9 @@
   "parent.nav.data": "My data",
   "parent.data.title": "Data about our family",
   "parent.data.text": "Download one file with everything we keep about your family.",
-  "parent.data.download": "Download"
+  "parent.data.download": "Download",
+  "parent.nav.concerts": "Concerts",
+  "parent.concerts.title": "Concerts",
+  "parent.concerts.none": "No concert with your children is planned yet.",
+  "parent.concerts.teacher": "teacher:"
 }

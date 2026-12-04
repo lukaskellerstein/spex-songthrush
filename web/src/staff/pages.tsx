@@ -4,6 +4,7 @@ import type { Account, Role } from "../api";
 import { Accounts } from "../pages/Accounts";
 import { Applications } from "./Applications";
 import { Broadcast } from "./Broadcast";
+import { Concerts } from "./Concerts";
 import { Families } from "./Families";
 import { Instruments } from "./Instruments";
 import { Invoices } from "./Invoices";
@@ -40,6 +41,7 @@ export const STAFF_PAGES: Page[] = [
   { path: "/timetable", label: "Rozvrh", roles: MANAGERS, element: () => <Timetable /> },
   { path: "/lessons", label: "Moje lekce", roles: ["teacher"], element: () => <MyLessons /> },
   { path: "/my-students", label: "Moji žáci", roles: ["teacher"], element: () => <MyStudents /> },
+  { path: "/concerts", label: "Koncerty", roles: MANAGERS, element: () => <Concerts /> },
   { path: "/families", label: "Rodiny", roles: MANAGERS, element: () => <Families /> },
   { path: "/rooms", label: "Učebny", roles: MANAGERS, element: () => <Rooms /> },
   { path: "/years", label: "Školní rok", roles: MANAGERS, element: () => <SchoolYears /> },

@@ -108,6 +108,7 @@ def check_clashes(
     room_id: str | None,
     student_ids: Iterable[str] = (),
     ignore: Iterable[str] = (),
+    one_off: bool = True,
 ) -> None:
     """Nobody and nothing is in two places at once; a teacher needs time to travel."""
     dates = list(dates)
@@ -140,7 +141,8 @@ def check_clashes(
             )
         ):
             raise fail("student_busy")
-    if teacher_id and room_id:
+    # A weekly time is not refused for one concert evening: that lesson gives way (018).
+    if one_off and teacher_id and room_id:
         for booking in EXTRA_BOOKINGS:
             for day in dates:
                 booking(session, day, start, end, teacher_id, room_id)
@@ -179,7 +181,9 @@ def new_slot(
     days = term_dates(session, term, weekday, first_date)
     if not days:
         raise fail("no_lessons_left")
-    check_clashes(session, days, start, minutes, teacher_id, room_id, student_ids)
+    check_clashes(
+        session, days, start, minutes, teacher_id, room_id, student_ids, one_off=False
+    )
     slot = Slot(
         term_id=term.id,
         course_id=course.id,

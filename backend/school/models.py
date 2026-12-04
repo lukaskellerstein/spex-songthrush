@@ -308,3 +308,26 @@ class MoneyBack(Base):
     lesson_id: Mapped[str] = mapped_column(String(36))
     term_id: Mapped[str] = mapped_column(String(36))
     recorded_on: Mapped[date]
+
+
+class Concert(Base):
+    __tablename__ = "concerts"
+    id: Mapped[str] = pk()
+    title: Mapped[str] = mapped_column(String(100))
+    date: Mapped[Day]
+    start: Mapped[int]
+    minutes: Mapped[int]
+    room_id: Mapped[str] = ref("rooms.id")
+    status: Mapped[str] = mapped_column(String(10), default="draft")  # draft | confirmed
+
+
+class ConcertItem(Base):
+    """One piece of the program."""
+
+    __tablename__ = "concert_items"
+    id: Mapped[str] = pk()
+    concert_id: Mapped[str] = ref("concerts.id")
+    position: Mapped[int]
+    student_id: Mapped[str] = ref("students.id")
+    teacher_id: Mapped[str] = ref("teachers.id")
+    piece: Mapped[str] = mapped_column(String(200))

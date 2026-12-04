@@ -61,6 +61,8 @@ The office and teachers sign in on the first page. The screens are in Czech.
 - *Rodiny*, *Rozvrh*: families, students, weekly times, cancelling and moving lessons.
 - *Nástroje*: lend an instrument, take it back, record the deposit paid back.
 - *E-mail rodičům*: one email to a teacher's, a course's or all parents.
+- *Koncerty*: plan a concert and its program (the photo yes or no stands beside each
+  student), then confirm it. Lessons that clash are cancelled by the school.
 - A teacher marks every lesson in *Moje lekce* and offers times in *Náhradní lekce*.
 
 **Before each term**

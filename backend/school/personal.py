@@ -16,6 +16,7 @@ from common.web import fail, found, row
 from school import families
 from school.models import (
     Application,
+    ConcertItem,
     Confirmation,
     Course,
     Family,
@@ -109,6 +110,7 @@ def my_data(
         "makeup_rights": [row(x) for x in of_students(Right)],
         "money_back": [row(x) for x in of_students(MoneyBack)],
         "next_term_answers": [row(x) for x in of_students(Confirmation)],
+        "concert_pieces": [row(x) for x in of_students(ConcertItem)],
     }
 
 
@@ -155,7 +157,7 @@ def delete_family(session: Session, family: Family) -> None:
         "phones": [p.phone for p in parents if p.phone],
     })
     # One by one and in this order, so that the changed lessons are announced.
-    for model in (LessonStudent, Right, MoneyBack, Confirmation, Application, Place):
+    for model in (ConcertItem, LessonStudent, Right, MoneyBack, Confirmation, Application, Place):
         for item in session.scalars(select(model).where(model.student_id.in_(ids))):
             session.delete(item)
         session.flush()
