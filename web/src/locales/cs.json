@@ -206,5 +206,9 @@
   "parent.invoices.testDecline": "Zamítnout (zkouška)",
   "parent.invoices.failed": "Platba neprošla.",
   "parent.error.nothing_to_pay": "Na této faktuře už není co platit.",
-  "staff.error.bad_bank_file": "Soubor nemá správný formát. Nic se nenahrálo."
+  "staff.error.bad_bank_file": "Soubor nemá správný formát. Nic se nenahrálo.",
+  "staff.error.bad_month": "Neplatný měsíc.",
+  "staff.error.month_not_over": "Měsíc ještě neskončil.",
+  "staff.error.month_unmarked": "Některé lekce nejsou označené, jsou vypsané níže.",
+  "staff.error.rate_missing": "Některý učitel nemá nastavenou sazbu."
 }
