@@ -199,5 +199,12 @@
   "parent.invoices.status.cancelled": "Stornováno, neplaťte",
   "staff.error.already_invoiced": "Rodina už má fakturu za toto pololetí. Smažte návrh a připravte ho znovu.",
   "staff.error.pay_back_already_paid": "Zbytek z této faktury už byl poslán, stornovat ji nelze.",
-  "staff.error.reason_needed": "Napište důvod."
+  "staff.error.reason_needed": "Napište důvod.",
+  "parent.invoices.card": "Zaplatit kartou",
+  "parent.invoices.test": "Zkušební platba, žádné peníze neodejdou:",
+  "parent.invoices.testPay": "Zaplatit (zkouška)",
+  "parent.invoices.testDecline": "Zamítnout (zkouška)",
+  "parent.invoices.failed": "Platba neprošla.",
+  "parent.error.nothing_to_pay": "Na této faktuře už není co platit.",
+  "staff.error.bad_bank_file": "Soubor nemá správný formát. Nic se nenahrálo."
 }

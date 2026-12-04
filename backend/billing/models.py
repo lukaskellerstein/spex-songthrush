@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlalchemy import JSON, String, UniqueConstraint
+from sqlalchemy import JSON, String, UniqueConstraint, false
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from common.web import new_id
@@ -33,6 +33,8 @@ class Family(Base):
     language: Mapped[str] = mapped_column(String(2))
     parents: Mapped[list] = mapped_column(JSON)  # [{id, name, email, phone}]
     students: Mapped[list] = mapped_column(JSON)  # [{id, name}]
+    # An invoice is thirty days overdue: no make-up bookings.
+    blocked: Mapped[bool] = mapped_column(default=False, server_default=false())
 
 
 class Term(Base):

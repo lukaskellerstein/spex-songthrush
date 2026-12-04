@@ -120,5 +120,11 @@
   "parent.invoices.correction": "Correction document (PDF)",
   "parent.invoices.status.issued": "To be paid",
   "parent.invoices.status.paid": "Paid",
-  "parent.invoices.status.cancelled": "Cancelled, do not pay"
+  "parent.invoices.status.cancelled": "Cancelled, do not pay",
+  "parent.invoices.card": "Pay by card",
+  "parent.invoices.test": "Test payment, no money leaves your account:",
+  "parent.invoices.testPay": "Pay (test)",
+  "parent.invoices.testDecline": "Decline (test)",
+  "parent.invoices.failed": "The payment did not go through.",
+  "parent.error.nothing_to_pay": "There is nothing left to pay on this invoice."
 }

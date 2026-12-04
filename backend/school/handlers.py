@@ -4,7 +4,14 @@ from sqlalchemy.orm import Session
 
 from common.events import Handler
 from school.attendance import month_closed
-from school.models import Teacher
+from school.models import Family, Teacher
+
+
+def family_blocked(session: Session, p: dict[str, Any]) -> None:
+    """Billing says an invoice is thirty days overdue, or no longer."""
+    family = session.get(Family, p["id"])
+    if family:
+        family.blocked = p["blocked"]
 
 
 def account_changed(session: Session, p: dict[str, Any]) -> None:
@@ -19,4 +26,5 @@ HANDLERS: dict[str, Handler] = {
     "account.created": account_changed,
     "account.changed": account_changed,
     "month.closed": month_closed,
+    "family.blocked": family_blocked,
 }

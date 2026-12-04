@@ -106,6 +106,22 @@ TEMPLATES: dict[str, dict[str, tuple[str, str]]] = {
             "{correction}. Please do not pay it.",
         ),
     },
+    "reminder": {
+        "cs": (
+            "Upomínka: faktura {number}",
+            "Dobrý den,\n\nfaktura {number} na {total} Kč byla splatná {due} a platbu zatím "
+            "nevidíme.\nČíslo účtu: {account}\nVariabilní symbol: {vs}\n\n"
+            "Kartou ji zaplatíte po přihlášení: {url}/parent/invoices\n\n"
+            "Pokud jste už zaplatili, děkujeme a zprávu prosím neřešte.",
+        ),
+        "en": (
+            "Reminder: invoice {number}",
+            "Hello,\n\ninvoice {number} for {total} CZK was due on {due} and we have not seen "
+            "the payment yet.\nBank account: {account}\nVariable symbol: {vs}\n\n"
+            "To pay by card, sign in: {url}/parent/invoices\n\n"
+            "If you have already paid, thank you, and please ignore this message.",
+        ),
+    },
     # The office writes these itself.
     "broadcast": {"cs": ("{subject}", "{body}"), "en": ("{subject}", "{body}")},
 }
