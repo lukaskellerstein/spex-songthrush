@@ -105,6 +105,9 @@ This puts **everything** back to how it was on one night:
 ./scripts/restore.sh 2026-12-03
 ```
 
+It says "Done" when the system answers again; give messages between its parts a minute
+to catch up.
+
 Run it without a date to see which nights you have. It asks you to type `yes`. Before it
 changes anything it saves how things are now into `backups/before-restore-...`, so a wrong
 choice can be undone with the same command.
