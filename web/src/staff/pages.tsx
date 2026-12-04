@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import type { Account, Role } from "../api";
 import { Accounts } from "../pages/Accounts";
+import { Applications } from "./Applications";
 import { Families } from "./Families";
 import { MyLessons } from "./MyLessons";
 import { Timetable } from "./Timetable";
@@ -18,6 +19,7 @@ export interface Page {
 const MANAGERS: Role[] = ["director", "office"];
 
 export const STAFF_PAGES: Page[] = [
+  { path: "/applications", label: "Přihlášky", roles: MANAGERS, element: () => <Applications /> },
   { path: "/timetable", label: "Rozvrh", roles: MANAGERS, element: () => <Timetable /> },
   { path: "/lessons", label: "Moje lekce", roles: ["teacher"], element: () => <MyLessons /> },
   { path: "/families", label: "Rodiny", roles: MANAGERS, element: () => <Families /> },

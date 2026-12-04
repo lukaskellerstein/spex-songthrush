@@ -3,7 +3,7 @@ import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-r
 import { api, type Account } from "../api";
 import { LanguageSwitch, useLanguage } from "../i18n";
 import { Form } from "../ui";
-import { PARENT_PAGES } from "./pages";
+import { PARENT_PAGES, PUBLIC_PAGES } from "./pages";
 
 function SignIn() {
   const { t } = useLanguage();
@@ -11,6 +11,13 @@ function SignIn() {
     <>
       <h1>{t("parent.welcome.title")}</h1>
       <p>{t("parent.welcome.text")}</p>
+      <p>
+        {PUBLIC_PAGES.map((page) => (
+          <Link key={page.path} to={`/parent/${page.path}`}>
+            {t(page.label)}{" "}
+          </Link>
+        ))}
+      </p>
       <h2>{t("parent.signin.title")}</h2>
       <Form
         fields={[{ name: "email", label: t("parent.signin.email"), type: "email" }]}
@@ -84,6 +91,9 @@ export function ParentArea() {
       </header>
       <Routes>
         <Route path="enter" element={<Enter onSignedIn={setAccount} />} />
+        {PUBLIC_PAGES.map((page) => (
+          <Route key={page.path} path={page.path} element={page.element} />
+        ))}
         {account ? (
           PARENT_PAGES.map((page) => <Route key={page.path} path={page.path} element={page.element} />)
         ) : (

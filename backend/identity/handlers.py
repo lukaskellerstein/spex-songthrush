@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from common.events import Handler
-from identity.accounts import announce, normal_email, set_active
+from identity.accounts import announce, normal_email, send_link, set_active
 from identity.models import Account
 
 
@@ -34,4 +34,8 @@ def family_saved(session: Session, p: dict[str, Any]) -> None:
         announce(session, account, "account.changed")
 
 
-HANDLERS: dict[str, Handler] = {"family.saved": family_saved}
+def handlers(public_url: str) -> dict[str, Handler]:
+    def parent_invite(session: Session, p: dict[str, Any]) -> None:
+        send_link(session, p["email"], public_url)
+
+    return {"family.saved": family_saved, "parent.invite": parent_invite}

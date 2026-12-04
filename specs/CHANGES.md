@@ -20,3 +20,7 @@ st-ctv · now: a group's lessons run the whole term and a student joins from a d
 st-ctv · now: school publishes place.saved with family, term, year, course names, price group, minutes, total_lessons (all the term has), lessons (the ones this place pays), dates and status; held places publish nothing · was: "publishes an event" · why: billing prices from this alone
 st-ctv · now: a group holds at most min(size limit, room capacity) students; the teacher is not counted; age is taken on the start date · was: "holds the whole group" · why: simplest reading
 st-ctv · now: removing or adding a holiday or break changes only lessons from today on that are not marked · was: "updates future unmarked lessons" · why: follows st-ctv
+st-huw · now: an application with a known parent email is added to that family (the family's contacts are not changed); a teacher's email is refused · was: "creates the family and applicant" · why: one email is one family
+st-huw · now: school publishes notify {family_id, kind, params} when a family should be told something; kind "offer" has student, course_cs, course_en, teacher, weekday, time, start_date · was: "publishing an event" · why: messages knows addresses and choices
+st-huw · now: declining an offer closes the application (it leaves the waiting list); the office sees a "freed" entry when others wait · was: not said · why: simplest
+st-huw · now: a trial for a group course can also be a guest visit to one of its lessons · was: "a one-off lesson" · why: a group is tried by joining it

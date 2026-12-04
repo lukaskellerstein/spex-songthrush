@@ -215,3 +215,33 @@ class LessonStudent(Base):
     mark: Mapped[str | None] = mapped_column(String(12))  # attended|excused|not_excused
     note: Mapped[str] = mapped_column(Text, default="")
     excused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Application(Base):
+    """A wish for a place. While it is "waiting" it is on the waiting list of its course."""
+
+    __tablename__ = "applications"
+    id: Mapped[str] = pk()
+    family_id: Mapped[str] = ref("families.id")
+    student_id: Mapped[str] = ref("students.id")
+    course_id: Mapped[str] = ref("courses.id")
+    minutes: Mapped[int | None]
+    preferred: Mapped[str] = mapped_column(Text, default="")
+    plays: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(10), default="waiting")
+    # waiting | offered | accepted | declined | withdrawn
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    privacy_ack_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    trial_lesson_id: Mapped[str | None] = mapped_column(String(36))
+    place_id: Mapped[str | None] = mapped_column(String(36))
+
+
+class FreedPlace(Base):
+    """A place that became free while someone waits: the office should look."""
+
+    __tablename__ = "freed_places"
+    id: Mapped[str] = pk()
+    course_id: Mapped[str] = ref("courses.id")
+    slot_id: Mapped[str | None] = mapped_column(String(36))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    done: Mapped[bool] = mapped_column(default=False)

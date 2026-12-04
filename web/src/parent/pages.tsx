@@ -1,10 +1,18 @@
 import type { ReactNode } from "react";
 import type { Key } from "../i18n";
 import { MyFamily } from "./Family";
+import { Apply, MyApplications, Privacy } from "./Joining";
 import { MyLessons } from "./Lessons";
 
 // Every page a signed-in parent has. The first is the start page.
 export const PARENT_PAGES: { path: string; label: Key; element: ReactNode }[] = [
   { path: "", label: "parent.nav.home", element: <MyFamily /> },
   { path: "lessons", label: "parent.nav.lessons", element: <MyLessons /> },
+  { path: "applications", label: "parent.nav.applications", element: <MyApplications /> },
+];
+
+// Pages that need no sign-in.
+export const PUBLIC_PAGES: { path: string; label: Key; element: ReactNode }[] = [
+  { path: "apply", label: "parent.apply.title", element: <Apply /> },
+  { path: "privacy", label: "parent.privacy.title", element: <Privacy /> },
 ];
