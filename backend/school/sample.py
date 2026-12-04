@@ -3,6 +3,8 @@
 import os
 from datetime import date, time
 
+from fastapi import HTTPException
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from common.db import make_engine, make_sessions
@@ -13,16 +15,21 @@ from common.sample_data import (
     sample_id,
     teacher_email,
 )
-from school import families, setup_api
+from school import families, setup_api, timetable
 from school.models import (
     Availability,
     Building,
+    Course,
     Family,
     OpeningHours,
     Room,
+    Slot,
+    Student,
     Teacher,
     TeacherCourse,
+    Term,
 )
+from school.timetable_api import PlaceIn, SlotIn, make_place
 
 
 def minutes(hour: int, minute: int = 0) -> int:
@@ -165,7 +172,84 @@ def load_families(session: Session) -> None:
         families.save_family(session, Family(id=sample_id(f"family-{index}")), body)
 
 
-STEPS = [load_school, load_teachers, load_families]
+def load_timetable(session: Session) -> None:
+    """Places for the sample students in term 1, wherever every rule allows."""
+    term = session.scalars(
+        select(Term).where(Term.year_id == sample_id("2026/27"), Term.number == 1)
+    ).one()
+    students = session.scalars(select(Student).order_by(Student.last_name, Student.id)).all()
+    instruments = ["piano", "violin", "guitar", "piano", "flute", "cello", "drums", "singing"]
+    for index, student in enumerate(students):
+        age = timetable.age_on(student.birth_date, term.start)
+        if age <= 6:
+            place_in_group(session, term, sample_id("songbirds"), student.id)
+            continue
+        wanted = instruments[index % len(instruments)]
+        place_individual(session, term, sample_id(wanted), student.id, (30, 45, 60)[index % 3])
+        if index % 4 == 0 and age < 18:
+            level = min(4, max(1, (age - 6) // 2))
+            place_in_group(session, term, sample_id(f"theory{level}"), student.id)
+
+
+def choices(session: Session, course_id: str):
+    """Every teacher, room, day and time that could hold a course, in a stable order."""
+    teaching = session.scalars(
+        select(TeacherCourse).where(TeacherCourse.course_id == course_id)
+        .order_by(TeacherCourse.teacher_id, TeacherCourse.building_id)
+    ).all()
+    for entry in teaching:
+        hours = session.scalars(
+            select(Availability).where(
+                Availability.teacher_id == entry.teacher_id,
+                Availability.building_id == entry.building_id,
+            ).order_by(Availability.weekday)
+        ).all()
+        rooms = session.scalars(
+            select(Room).where(Room.building_id == entry.building_id).order_by(Room.name)
+        ).all()
+        for free in hours:
+            for start in range(max(free.start, minutes(14)), free.end - 29, 30):
+                for room in rooms:
+                    yield entry.teacher_id, room.id, free.weekday, start
+
+
+def place_individual(session: Session, term: Term, course_id: str, student_id: str,
+                     length: int) -> None:
+    for teacher_id, room_id, weekday, start in choices(session, course_id):
+        body = PlaceIn(student_id=student_id, start_date=term.start, slot=SlotIn(
+            term_id=term.id, course_id=course_id, teacher_id=teacher_id, room_id=room_id,
+            weekday=weekday, start=start, minutes=length))
+        try:
+            make_place(session, body)
+            return
+        except HTTPException:
+            continue
+
+
+def place_in_group(session: Session, term: Term, course_id: str, student_id: str) -> None:
+    groups = session.scalars(
+        select(Slot).where(Slot.course_id == course_id, Slot.term_id == term.id)
+    ).all()
+    for slot in groups:
+        try:
+            timetable.join_slot(session, slot, student_id, term.start)
+            return
+        except HTTPException:
+            continue
+    course = session.get_one(Course, course_id)
+    for teacher_id, room_id, weekday, start in choices(session, course_id):
+        if session.get_one(Room, room_id).capacity < 6:
+            continue
+        try:
+            slot = timetable.new_slot(session, term, course, teacher_id, room_id, weekday,
+                                      start, None, term.start, [student_id])
+        except HTTPException:
+            continue
+        timetable.join_slot(session, slot, student_id, term.start)
+        return
+
+
+STEPS = [load_school, load_teachers, load_families, load_timetable]
 
 
 def load(sessions) -> bool:

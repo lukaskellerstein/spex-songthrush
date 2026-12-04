@@ -23,5 +23,18 @@
   "parent.signin.enter": "Sign me in",
   "parent.family.name": "Name",
   "parent.family.phone": "Phone",
-  "parent.family.photo": "I agree to photos at concerts"
+  "parent.family.photo": "I agree to photos at concerts",
+  "parent.nav.lessons": "Timetable",
+  "parent.lessons.title": "Lessons",
+  "parent.lessons.date": "Date",
+  "parent.lessons.time": "Time",
+  "parent.lessons.course": "Course",
+  "parent.lessons.child": "Student",
+  "parent.lessons.teacher": "Teacher",
+  "parent.lessons.room": "Room",
+  "parent.lessons.state": "State",
+  "parent.kind.makeup": "make-up",
+  "parent.kind.trial": "trial",
+  "parent.status.cancelled_teacher": "cancelled by the teacher",
+  "parent.status.cancelled_school": "cancelled by the school"
 }

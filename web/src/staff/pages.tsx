@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import type { Account, Role } from "../api";
 import { Accounts } from "../pages/Accounts";
 import { Families } from "./Families";
+import { MyLessons } from "./MyLessons";
+import { Timetable } from "./Timetable";
 import { Courses, Rooms, SchoolYears } from "./Setup";
 import { MyHours, Teachers } from "./Teachers";
 
@@ -16,6 +18,8 @@ export interface Page {
 const MANAGERS: Role[] = ["director", "office"];
 
 export const STAFF_PAGES: Page[] = [
+  { path: "/timetable", label: "Rozvrh", roles: MANAGERS, element: () => <Timetable /> },
+  { path: "/lessons", label: "Moje lekce", roles: ["teacher"], element: () => <MyLessons /> },
   { path: "/families", label: "Rodiny", roles: MANAGERS, element: () => <Families /> },
   { path: "/rooms", label: "Učebny", roles: MANAGERS, element: () => <Rooms /> },
   { path: "/years", label: "Školní rok", roles: MANAGERS, element: () => <SchoolYears /> },

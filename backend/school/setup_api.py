@@ -12,7 +12,7 @@ from common.auth import Principal, require
 from common.events import publish
 from common.service import get_session
 from common.web import fail, found, row
-from school import times
+from school import times, timetable
 from school.models import (
     Availability,
     Building,
@@ -218,13 +218,18 @@ def add_closure(
         raise fail("end_before_start")
     closure = Closure(year_id=year_id, **body.model_dump())
     session.add(closure)
+    session.flush()
+    timetable.calendar_changed(session, year_id)
     session.commit()
     return row(closure)
 
 
 @router.delete("/setup/closures/{closure_id}", status_code=204, dependencies=[Depends(office)])
 def remove_closure(closure_id: str, session: Session = Depends(get_session)) -> None:
-    session.delete(found(session, Closure, closure_id))
+    closure = found(session, Closure, closure_id)
+    session.delete(closure)
+    session.flush()
+    timetable.calendar_changed(session, closure.year_id)
     session.commit()
 
 

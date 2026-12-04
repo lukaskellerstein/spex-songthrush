@@ -34,7 +34,7 @@ folder writable for the container first: `mkdir -p outbox && chmod 777 outbox`.
 ## Sample data
 
 To try the system with made-up data (two buildings, 11 rooms, 22 teachers, 40 families, the
-price table and the school year 2026/27), run once, after the start:
+price table and the school year 2026/27, and a timetable for term 1), run once, after the start:
 
 ```sh
 ./scripts/sample-data.sh

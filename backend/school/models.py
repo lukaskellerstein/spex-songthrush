@@ -1,9 +1,11 @@
-from datetime import date
+from datetime import date, datetime
 
-from sqlalchemy import ForeignKey, String, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from common.web import new_id
+
+Day = date  # for a column that is itself called date
 
 
 class Base(DeclarativeBase):
@@ -154,3 +156,62 @@ class Student(Base):
     last_name: Mapped[str] = mapped_column(String(100))
     birth_date: Mapped[date]
     photo_consent: Mapped[bool | None]  # None: not answered yet
+
+
+class Slot(Base):
+    """A weekly lesson time in one term. A group has several places on one slot."""
+
+    __tablename__ = "slots"
+    id: Mapped[str] = pk()
+    term_id: Mapped[str] = ref("terms.id")
+    course_id: Mapped[str] = ref("courses.id")
+    teacher_id: Mapped[str] = ref("teachers.id")
+    room_id: Mapped[str] = ref("rooms.id")
+    weekday: Mapped[int]
+    start: Mapped[int]
+    minutes: Mapped[int]
+    first_date: Mapped[date]  # no lessons before this day
+
+
+class Place(Base):
+    """A student on a slot. held: reserved, not yet accepted or confirmed."""
+
+    __tablename__ = "places"
+    id: Mapped[str] = pk()
+    slot_id: Mapped[str] = ref("slots.id")
+    student_id: Mapped[str] = ref("students.id")
+    start_date: Mapped[date]
+    end_date: Mapped[date | None]  # the first day without lessons
+    status: Mapped[str] = mapped_column(String(10), default="active")  # held | active | ended
+
+
+class Lesson(Base):
+    __tablename__ = "lessons"
+    id: Mapped[str] = pk()
+    slot_id: Mapped[str | None] = mapped_column(
+        ForeignKey("slots.id", ondelete="SET NULL"), index=True
+    )
+    term_id: Mapped[str] = ref("terms.id")
+    course_id: Mapped[str] = ref("courses.id")
+    teacher_id: Mapped[str] = ref("teachers.id")
+    room_id: Mapped[str] = ref("rooms.id")
+    date: Mapped[Day] = mapped_column(index=True)
+    start: Mapped[int]
+    minutes: Mapped[int]
+    kind: Mapped[str] = mapped_column(String(10), default="regular")  # regular|makeup|trial
+    # planned | cancelled_teacher | cancelled_school
+    status: Mapped[str] = mapped_column(String(20), default="planned")
+    moved_from_id: Mapped[str | None] = mapped_column(String(36))
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class LessonStudent(Base):
+    __tablename__ = "lesson_students"
+    __table_args__ = (UniqueConstraint("lesson_id", "student_id"),)
+    id: Mapped[str] = pk()
+    lesson_id: Mapped[str] = ref("lessons.id")
+    student_id: Mapped[str] = ref("students.id")
+    place_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    mark: Mapped[str | None] = mapped_column(String(12))  # attended|excused|not_excused
+    note: Mapped[str] = mapped_column(Text, default="")
+    excused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
