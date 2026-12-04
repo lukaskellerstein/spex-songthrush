@@ -1,6 +1,16 @@
 """The texts parents get, in Czech and English."""
 
+from datetime import date
 from typing import Any
+
+WEEKDAYS = {
+    "cs": ["v pondělí", "v úterý", "ve středu", "ve čtvrtek", "v pátek", "v sobotu", "v neděli"],
+    "en": ["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"],
+}
+MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August",
+          "September", "October", "November", "December"]
+BY = {"cs": {"teacher": "učitel", "school": "škola"},
+      "en": {"teacher": "the teacher", "school": "the school"}}
 
 TEMPLATES: dict[str, dict[str, tuple[str, str]]] = {
     "sign_in": {
@@ -15,9 +25,85 @@ TEMPLATES: dict[str, dict[str, tuple[str, str]]] = {
             "The link works once, for 30 minutes.",
         ),
     },
+    "offer": {
+        "cs": (
+            "Nabízíme místo: {student}",
+            "Dobrý den,\n\npro žáka {student} máme místo: {course}, {weekday} v {time}, "
+            "učí {teacher}, od {start_date}.\n\nPřijměte nebo odmítněte ho po přihlášení:\n"
+            "{url}/parent/applications",
+        ),
+        "en": (
+            "A place for {student}",
+            "Hello,\n\nwe have a place for {student}: {course}, {weekday} at {time}, "
+            "with {teacher}, from {start_date}.\n\nSign in to accept or decline it:\n"
+            "{url}/parent/applications",
+        ),
+    },
+    "cancellation": {
+        "cs": (
+            "Zrušená lekce: {student}, {date}",
+            "Dobrý den,\n\nlekce ({course}) žáka {student} dne {date} v {time} se nekoná. "
+            "Zrušil ji: {by}. Učitel: {teacher}.\n\n{url}/parent/makeups",
+        ),
+        "en": (
+            "Lesson cancelled: {student}, {date}",
+            "Hello,\n\n{student}'s lesson ({course}) on {date} at {time} will not take place. "
+            "Cancelled by {by}. Teacher: {teacher}.\n\n{url}/parent/makeups",
+        ),
+    },
+    "cancellation_sms": {
+        "cs": ("", "Songthrush: dnes {date} v {time} odpadá lekce, {student} ({course})."),
+        "en": ("", "Songthrush: today {date} at {time} the lesson is cancelled, "
+                   "{student} ({course})."),
+    },
+    "makeup": {
+        "cs": (
+            "Náhradní lekce: {student}, {date}",
+            "Dobrý den,\n\nnáhradní lekce pro žáka {student} je rezervovaná na {date} v {time}, "
+            "učí {teacher}.",
+        ),
+        "en": (
+            "Make-up lesson booked: {student}, {date}",
+            "Hello,\n\na make-up lesson for {student} is booked on {date} at {time}, "
+            "with {teacher}.",
+        ),
+    },
+    "reenrolment": {
+        "cs": (
+            "Pokračuje {student} v dalším pololetí?",
+            "Dobrý den,\n\npotvrďte prosím do {deadline}, jestli {student} pokračuje:\n"
+            "{url}/parent/next-term",
+        ),
+        "en": (
+            "Does {student} go on next term?",
+            "Hello,\n\nplease tell us by {deadline} whether {student} goes on:\n"
+            "{url}/parent/next-term",
+        ),
+    },
+    # The office writes these itself.
+    "broadcast": {"cs": ("{subject}", "{body}"), "en": ("{subject}", "{body}")},
 }
 
 
+def long_date(iso: str, language: str) -> str:
+    day = date.fromisoformat(iso)
+    if language == "en":
+        return f"{day.day} {MONTHS[day.month - 1]} {day.year}"
+    return f"{day.day}. {day.month}. {day.year}"
+
+
 def render(template: str, language: str, params: dict[str, Any]) -> tuple[str, str]:
-    subject, body = TEMPLATES[template]["en" if language == "en" else "cs"]
-    return subject.format(**params), body.format(**params)
+    language = "en" if language == "en" else "cs"
+    values = dict(params)
+    for key in ("date", "start_date", "deadline"):
+        if key in values:
+            values[key] = long_date(values[key], language)
+    if "weekday" in values:
+        values["weekday"] = WEEKDAYS[language][values["weekday"]]
+    if "by" in values:
+        values["by"] = BY[language][values["by"]]
+    if f"course_{language}" in values:
+        values["course"] = values[f"course_{language}"]
+    subject, body = TEMPLATES[template][language]
+    # str.format puts the values in as they are; braces inside them stay braces.
+    return subject.format(**values), body.format(**values)

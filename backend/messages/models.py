@@ -32,3 +32,12 @@ class Family(Base):
     name: Mapped[str] = mapped_column(String(200))
     language: Mapped[str] = mapped_column(String(2))
     parents: Mapped[list] = mapped_column(JSON)  # [{id, name, email, phone}]
+
+
+class Choice(Base):
+    """A message kind that a family switched off. Everything else is on."""
+
+    __tablename__ = "choices_off"
+
+    family_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(30), primary_key=True)

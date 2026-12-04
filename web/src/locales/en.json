@@ -103,5 +103,14 @@
   "parent.makeups.book": "Book",
   "parent.error.blocked_unpaid": "You cannot book make-up lessons until the overdue invoice is paid.",
   "parent.error.time_not_available": "This time is no longer free.",
-  "parent.error.student_busy": "Your child has another lesson then."
+  "parent.error.student_busy": "Your child has another lesson then.",
+  "parent.nav.choices": "Messages",
+  "parent.choices.title": "Which messages you want",
+  "parent.choices.always": "Invoices, reminders and sign-in links are always sent.",
+  "parent.choices.offer": "A place is offered (email)",
+  "parent.choices.cancellation": "A lesson is cancelled (email)",
+  "parent.choices.cancellation_sms": "Cancelled on the day (text message)",
+  "parent.choices.makeup": "A make-up lesson is booked (email)",
+  "parent.choices.reenrolment": "Going on next term (email)",
+  "parent.choices.broadcast": "News from the office (email)"
 }

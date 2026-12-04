@@ -8,6 +8,7 @@ from common.settings import Settings
 from school import (
     announce,  # noqa: F401
     attendance,
+    broadcast,
     families,
     joining,
     makeups,
@@ -19,7 +20,7 @@ from school.handlers import HANDLERS
 
 ROUTERS = [setup_api.router, families.router, timetable_api.router, joining.router,
            reenrolment.router, attendance.router,
-           makeups.router]
+           makeups.router, broadcast.router]
 JOBS = [reenrolment.release_unanswered, makeups.money_back_at_term_end]
 
 

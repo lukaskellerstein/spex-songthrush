@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { Account, Role } from "../api";
 import { Accounts } from "../pages/Accounts";
 import { Applications } from "./Applications";
+import { Broadcast } from "./Broadcast";
 import { Families } from "./Families";
 import { MakeupTimes } from "./Makeups";
 import { MyLessons } from "./MyLessons";
@@ -21,6 +22,7 @@ export interface Page {
 const MANAGERS: Role[] = ["director", "office"];
 
 export const STAFF_PAGES: Page[] = [
+  { path: "/email", label: "E-mail rodičům", roles: MANAGERS, element: () => <Broadcast /> },
   { path: "/makeups", label: "Náhradní lekce", roles: ["director", "office", "teacher"], element: (me) => <MakeupTimes office={me.role !== "teacher"} /> },
   { path: "/next-term", label: "Další pololetí", roles: MANAGERS, element: () => <Reenrolment /> },
   { path: "/applications", label: "Přihlášky", roles: MANAGERS, element: () => <Applications /> },

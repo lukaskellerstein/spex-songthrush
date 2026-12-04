@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Key } from "../i18n";
+import { MyChoices } from "./Choices";
 import { MyFamily } from "./Family";
 import { Apply, MyApplications, Privacy } from "./Joining";
 import { MyLessons } from "./Lessons";
@@ -13,6 +14,7 @@ export const PARENT_PAGES: { path: string; label: Key; element: ReactNode }[] = 
   { path: "makeups", label: "parent.nav.makeups", element: <MyMakeups /> },
   { path: "applications", label: "parent.nav.applications", element: <MyApplications /> },
   { path: "next-term", label: "parent.nav.goon", element: <GoOn /> },
+  { path: "messages", label: "parent.nav.choices", element: <MyChoices /> },
 ];
 
 // Pages that need no sign-in.

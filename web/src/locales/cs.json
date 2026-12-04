@@ -172,5 +172,16 @@
   "staff.error.no_group_makeups": "Skupinové kurzy náhradní lekce nemají.",
   "staff.error.in_the_past": "Čas musí být v budoucnosti.",
   "staff.error.makeup_exists": "K lekci už existuje náhradní lekce.",
-  "staff.error.money_back_recorded": "Za tuto lekci už se vrací peníze."
+  "staff.error.money_back_recorded": "Za tuto lekci už se vrací peníze.",
+  "parent.nav.choices": "Zprávy",
+  "parent.choices.title": "Které zprávy chcete",
+  "parent.choices.always": "Faktury, upomínky a přihlašovací odkazy posíláme vždy.",
+  "parent.choices.offer": "Nabídka místa (e-mail)",
+  "parent.choices.cancellation": "Zrušená lekce (e-mail)",
+  "parent.choices.cancellation_sms": "Zrušení v den lekce (SMS)",
+  "parent.choices.makeup": "Rezervace náhradní lekce (e-mail)",
+  "parent.choices.reenrolment": "Potvrzení dalšího pololetí (e-mail)",
+  "parent.choices.broadcast": "Sdělení od kanceláře (e-mail)",
+  "staff.error.missing_target": "Vyberte, komu e-mail patří.",
+  "staff.error.no_recipients": "Nikdo takový tu není."
 }

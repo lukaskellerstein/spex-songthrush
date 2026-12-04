@@ -7,6 +7,7 @@ from common import clock
 from common.events import Handler
 from messages.family import family_saved
 from messages.models import Message
+from messages.notify import notify
 from messages.templates import render
 from messages.transport import Attachment, Email, EmailSender, TextSender
 
@@ -79,7 +80,10 @@ def attachments_of(payload: dict[str, Any]) -> list[Attachment]:
     ]
 
 
-def handlers(messenger: Messenger) -> dict[str, Handler]:
+def handlers(messenger: Messenger, public_url: str) -> dict[str, Handler]:
+    def notify_family(session: Session, p: dict[str, Any]) -> None:
+        notify(messenger, public_url, session, p)
+
     def email_requested(session: Session, p: dict[str, Any]) -> None:
         """One email to one address: {to, language, template, params}."""
         subject, body = render(p["template"], p["language"], p["params"])
@@ -105,4 +109,5 @@ def handlers(messenger: Messenger) -> dict[str, Handler]:
         "email.requested": email_requested,
         "sms.requested": sms_requested,
         "family.saved": family_saved,
+        "notify": notify_family,
     }
