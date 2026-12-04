@@ -215,6 +215,17 @@ def lesson_for(slot: Slot, day: date) -> Lesson:
     )
 
 
+def moved_lessons(session: Session, originals: list[Lesson]) -> list[Lesson]:
+    """The lessons that stand in for these, however often they were moved."""
+    result: list[Lesson] = []
+    ids = [x.id for x in originals]
+    while ids:
+        moved = session.scalars(select(Lesson).where(Lesson.moved_from_id.in_(ids))).all()
+        result += moved
+        ids = [x.id for x in moved]
+    return result
+
+
 def join_slot(
     session: Session, slot: Slot, student_id: str, start_date: date, status: str = "active"
 ) -> Place:
@@ -241,6 +252,8 @@ def join_slot(
         if not course.min_age <= age <= course.max_age:  # type: ignore[operator]
             raise fail("age_out_of_range")
     lessons = [x for x in slot_lessons(session, slot.id) if x.date >= start_date]
+    # A moved lesson belongs to whoever pays for the day it was moved from.
+    lessons += moved_lessons(session, lessons)
     for lesson in lessons:
         if lesson.status == "planned":
             check_clashes(

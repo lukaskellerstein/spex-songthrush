@@ -98,3 +98,22 @@ def test_008_a6_a_cancelled_group_lesson_moves(school):
     dates = [x["date"] for x in parent(school, "Ben").get(
         "/my/lessons?since=2026-09-15&until=2026-09-20")]
     assert dates == ["2026-09-16", "2026-09-18"]
+
+
+def test_008_a_student_who_joins_later_is_on_the_moved_lesson(world):
+    from timetabled import Timetabled
+
+    world.at("2026-08-20T09:00")
+    school = Timetabled(world).build()
+    group = school.office.post("/slots", school.slot(course="theory", room="hall", weekday=2))
+
+    def join(name):
+        return school.office.post("/places", {"student_id": school.students[name],
+                                              "slot_id": group["id"], "start_date": "2026-09-01"})
+
+    first = join("Ben")
+    lost = school.lessons(first)[2]
+    school.office.post(f"/lessons/{lost['id']}/cancel", {"by": "school"})
+    new = school.office.post(f"/lessons/{lost['id']}/move", {
+        "date": "2026-11-06", "start": "16:00", "room_id": school.rooms["hall"]})
+    assert new["id"] in {x["id"] for x in school.lessons(join("Cyril"))}
