@@ -274,3 +274,37 @@ class ClosedMonth(Base):
 
     __tablename__ = "closed_months"
     month: Mapped[str] = mapped_column(String(7), primary_key=True)  # YYYY-MM
+
+
+class Right(Base):
+    """A right to one make-up lesson, born from one missed individual lesson."""
+
+    __tablename__ = "makeup_rights"
+    __table_args__ = (UniqueConstraint("origin_lesson_id", "student_id"),)
+    id: Mapped[str] = pk()
+    student_id: Mapped[str] = ref("students.id")
+    teacher_id: Mapped[str] = mapped_column(String(36))
+    course_id: Mapped[str] = ref("courses.id")
+    term_id: Mapped[str] = ref("terms.id")
+    minutes: Mapped[int]
+    origin_lesson_id: Mapped[str] = mapped_column(String(36))
+    place_id: Mapped[str] = mapped_column(String(36))
+    reason: Mapped[str] = mapped_column(String(10))  # teacher | school | excused
+    # open | booked | used | ended | paid (money back recorded)
+    status: Mapped[str] = mapped_column(String(10), default="open")
+    # One make-up time holds one booking.
+    makeup_lesson_id: Mapped[str | None] = mapped_column(String(36), unique=True)
+
+
+class MoneyBack(Base):
+    """A lesson the family gets money back for. Billing works out the amount."""
+
+    __tablename__ = "money_back"
+    __table_args__ = (UniqueConstraint("lesson_id", "student_id"),)
+    id: Mapped[str] = pk()
+    family_id: Mapped[str] = ref("families.id")
+    student_id: Mapped[str] = ref("students.id")
+    place_id: Mapped[str] = mapped_column(String(36))
+    lesson_id: Mapped[str] = mapped_column(String(36))
+    term_id: Mapped[str] = mapped_column(String(36))
+    recorded_on: Mapped[date]

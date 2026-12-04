@@ -10,6 +10,7 @@ from school import (
     attendance,
     families,
     joining,
+    makeups,
     reenrolment,
     setup_api,
     timetable_api,
@@ -17,8 +18,9 @@ from school import (
 from school.handlers import HANDLERS
 
 ROUTERS = [setup_api.router, families.router, timetable_api.router, joining.router,
-           reenrolment.router, attendance.router]
-JOBS = [reenrolment.release_unanswered]
+           reenrolment.router, attendance.router,
+           makeups.router]
+JOBS = [reenrolment.release_unanswered, makeups.money_back_at_term_end]
 
 
 def create_app(settings: Settings, bus: Bus | None = None) -> FastAPI:

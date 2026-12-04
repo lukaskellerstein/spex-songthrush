@@ -94,5 +94,14 @@
   "parent.mark.excused": "Excused",
   "parent.mark.not_excused": "Not excused",
   "parent.error.too_late_to_excuse": "This lesson can no longer be excused.",
-  "parent.error.already_excused": "Already excused."
+  "parent.error.already_excused": "Already excused.",
+  "parent.nav.makeups": "Make-up lessons",
+  "parent.makeups.title": "Make-up lessons",
+  "parent.makeups.none": "You have no make-up lesson to book now.",
+  "parent.makeups.missed": "For the missed lesson on",
+  "parent.makeups.noTimes": "The teacher has not offered a suitable time yet.",
+  "parent.makeups.book": "Book",
+  "parent.error.blocked_unpaid": "You cannot book make-up lessons until the overdue invoice is paid.",
+  "parent.error.time_not_available": "This time is no longer free.",
+  "parent.error.student_busy": "Your child has another lesson then."
 }

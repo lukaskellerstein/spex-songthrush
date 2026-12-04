@@ -159,5 +159,18 @@
   "staff.error.lesson_already_held": "Lekce už proběhla.",
   "staff.error.lesson_moved": "Lekce už byla přesunuta.",
   "staff.error.month_closed": "Měsíc je uzavřený, lekce už nejde měnit.",
-  "staff.error.only_cancelled_group_lessons_move": "Přesunout lze jen zrušenou skupinovou lekci."
+  "staff.error.only_cancelled_group_lessons_move": "Přesunout lze jen zrušenou skupinovou lekci.",
+  "parent.nav.makeups": "Náhradní lekce",
+  "parent.makeups.title": "Náhradní lekce",
+  "parent.makeups.none": "Teď nemáte nárok na žádnou náhradní lekci.",
+  "parent.makeups.missed": "Za zameškanou lekci",
+  "parent.makeups.noTimes": "Učitel zatím nenabídl vhodný čas.",
+  "parent.makeups.book": "Zarezervovat",
+  "parent.error.blocked_unpaid": "Náhradní lekce nelze rezervovat, dokud není uhrazena faktura po splatnosti.",
+  "parent.error.time_not_available": "Tento čas už není volný.",
+  "parent.error.student_busy": "Dítě má v tu dobu jinou lekci.",
+  "staff.error.no_group_makeups": "Skupinové kurzy náhradní lekce nemají.",
+  "staff.error.in_the_past": "Čas musí být v budoucnosti.",
+  "staff.error.makeup_exists": "K lekci už existuje náhradní lekce.",
+  "staff.error.money_back_recorded": "Za tuto lekci už se vrací peníze."
 }
