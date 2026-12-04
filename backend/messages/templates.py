@@ -80,6 +80,32 @@ TEMPLATES: dict[str, dict[str, tuple[str, str]]] = {
             "{url}/parent/next-term",
         ),
     },
+    "invoice": {
+        "cs": (
+            "Faktura {number}",
+            "Dobrý den,\n\nposíláme fakturu {number} na {total} Kč, splatnou {due}.\n"
+            "Číslo účtu: {account}\nVariabilní symbol: {vs}\n\n"
+            "Kartou ji zaplatíte po přihlášení: {url}/parent/invoices",
+        ),
+        "en": (
+            "Invoice {number}",
+            "Hello,\n\nhere is invoice {number} for {total} CZK, due {due}.\n"
+            "Bank account: {account}\nVariable symbol: {vs}\n\n"
+            "To pay by card, sign in: {url}/parent/invoices",
+        ),
+    },
+    "correction": {
+        "cs": (
+            "Storno faktury {number}",
+            "Dobrý den,\n\nfakturu {number} jsme stornovali opravným dokladem {correction}. "
+            "Neplaťte ji.",
+        ),
+        "en": (
+            "Invoice {number} cancelled",
+            "Hello,\n\nwe have cancelled invoice {number} with correction document "
+            "{correction}. Please do not pay it.",
+        ),
+    },
     # The office writes these itself.
     "broadcast": {"cs": ("{subject}", "{body}"), "en": ("{subject}", "{body}")},
 }
@@ -95,7 +121,7 @@ def long_date(iso: str, language: str) -> str:
 def render(template: str, language: str, params: dict[str, Any]) -> tuple[str, str]:
     language = "en" if language == "en" else "cs"
     values = dict(params)
-    for key in ("date", "start_date", "deadline"):
+    for key in ("date", "start_date", "deadline", "due"):
         if key in values:
             values[key] = long_date(values[key], language)
     if "weekday" in values:

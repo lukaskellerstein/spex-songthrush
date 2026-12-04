@@ -188,5 +188,16 @@
   "staff.error.in_repair": "Nástroj je v opravě.",
   "staff.error.already_rented": "Nástroj je už půjčený.",
   "staff.error.not_returned_in_good_condition": "Kauci lze vrátit až po vrácení v pořádku.",
-  "staff.error.deposit_already_returned": "Kauce už byla vrácena."
+  "staff.error.deposit_already_returned": "Kauce už byla vrácena.",
+  "parent.nav.invoices": "Faktury",
+  "parent.invoices.title": "Faktury",
+  "parent.invoices.due": "Splatnost",
+  "parent.invoices.pdf": "Stáhnout PDF",
+  "parent.invoices.correction": "Opravný doklad (PDF)",
+  "parent.invoices.status.issued": "K zaplacení",
+  "parent.invoices.status.paid": "Zaplaceno",
+  "parent.invoices.status.cancelled": "Stornováno, neplaťte",
+  "staff.error.already_invoiced": "Rodina už má fakturu za toto pololetí. Smažte návrh a připravte ho znovu.",
+  "staff.error.pay_back_already_paid": "Zbytek z této faktury už byl poslán, stornovat ji nelze.",
+  "staff.error.reason_needed": "Napište důvod."
 }

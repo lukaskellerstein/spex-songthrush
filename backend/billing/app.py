@@ -1,13 +1,16 @@
 from fastapi import FastAPI
 
-from billing import instruments
+from billing import instruments, invoice_api, invoicing
 from billing.handlers import HANDLERS
 from common.events import Bus
 from common.service import create_service
 from common.settings import Settings
 
-ROUTERS = [instruments.router]
+ROUTERS = [instruments.router, invoice_api.router]
+JOBS = [invoicing.drafts_two_weeks_before]
 
 
 def create_app(settings: Settings, bus: Bus | None = None) -> FastAPI:
-    return create_service(settings, bus, routers=ROUTERS, handlers=dict(HANDLERS))
+    return create_service(
+        settings, bus, routers=ROUTERS, handlers=dict(HANDLERS), jobs=list(JOBS)
+    )

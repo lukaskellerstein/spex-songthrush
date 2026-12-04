@@ -106,6 +106,11 @@ services:
     environment:
       <<: *env
       SERVICE: billing
+      # Printed on invoices. Made-up values: set your own in .env before real use.
+      SCHOOL_NAME: "${SCHOOL_NAME:-Songthrush (vzorová škola)}"
+      SCHOOL_ID_NUMBER: "${SCHOOL_ID_NUMBER:-00000000}"
+      SCHOOL_ADDRESS: "${SCHOOL_ADDRESS:-Vzorová 1, 602 00 Brno}"
+      SCHOOL_BANK_ACCOUNT: "${SCHOOL_BANK_ACCOUNT:-000000-0000000000/0000}"
       DATABASE_URL: postgresql+psycopg://billing:${BILLING_DB_PASSWORD:-billing-local}@billing-db:5432/billing
     networks: [front, bus, billing-data]
     depends_on:

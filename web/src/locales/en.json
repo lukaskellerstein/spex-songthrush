@@ -112,5 +112,13 @@
   "parent.choices.cancellation_sms": "Cancelled on the day (text message)",
   "parent.choices.makeup": "A make-up lesson is booked (email)",
   "parent.choices.reenrolment": "Going on next term (email)",
-  "parent.choices.broadcast": "News from the office (email)"
+  "parent.choices.broadcast": "News from the office (email)",
+  "parent.nav.invoices": "Invoices",
+  "parent.invoices.title": "Invoices",
+  "parent.invoices.due": "Due",
+  "parent.invoices.pdf": "Download PDF",
+  "parent.invoices.correction": "Correction document (PDF)",
+  "parent.invoices.status.issued": "To be paid",
+  "parent.invoices.status.paid": "Paid",
+  "parent.invoices.status.cancelled": "Cancelled, do not pay"
 }

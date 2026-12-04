@@ -2,6 +2,11 @@ import os
 from dataclasses import dataclass
 
 
+def public_url() -> str:
+    """The address parents open, for links in messages."""
+    return os.environ.get("PUBLIC_URL", "http://localhost:8080").rstrip("/")
+
+
 @dataclass(frozen=True)
 class Settings:
     service: str
@@ -23,6 +28,6 @@ class Settings:
             internal_secret=secret,
             nats_url=os.environ.get("NATS_URL", "nats://nats:4222"),
             cookie_secure=os.environ.get("COOKIE_SECURE", "false").lower() == "true",
-            public_url=os.environ.get("PUBLIC_URL", "http://localhost:8080").rstrip("/"),
+            public_url=public_url(),
             outbox_dir=os.environ.get("OUTBOX_DIR", "/outbox"),
         )
