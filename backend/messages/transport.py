@@ -28,10 +28,14 @@ class Email:
 
 class EmailSender(Protocol):
     def send(self, email: Email) -> None: ...
+    def delete(self, message_id: str) -> None:
+        """Remove any copy kept of a sent message."""
+        ...
 
 
 class TextSender(Protocol):
     def send(self, message_id: str, phone: str, text: str) -> None: ...
+    def delete(self, message_id: str) -> None: ...
 
 
 def _write(folder: Path, name: str, content: bytes) -> None:
@@ -59,6 +63,9 @@ class FileEmailSender:
             )
         _write(self.folder, f"{email.id}.eml", message.as_bytes())
 
+    def delete(self, message_id: str) -> None:
+        (self.folder / f"{message_id}.eml").unlink(missing_ok=True)
+
 
 class FileTextSender:
     def __init__(self, outbox: str) -> None:
@@ -66,3 +73,6 @@ class FileTextSender:
 
     def send(self, message_id: str, phone: str, text: str) -> None:
         _write(self.folder, f"{message_id}.txt", f"To: {phone}\n\n{text}\n".encode())
+
+    def delete(self, message_id: str) -> None:
+        (self.folder / f"{message_id}.txt").unlink(missing_ok=True)

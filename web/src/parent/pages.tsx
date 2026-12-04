@@ -6,6 +6,7 @@ import { MyInvoices } from "./Invoices";
 import { Apply, MyApplications, Privacy } from "./Joining";
 import { MyLessons } from "./Lessons";
 import { MyMakeups } from "./Makeups";
+import { MyData } from "./MyData";
 import { GoOn } from "./Reenrolment";
 
 // Every page a signed-in parent has. The first is the start page.
@@ -17,6 +18,7 @@ export const PARENT_PAGES: { path: string; label: Key; element: ReactNode }[] = 
   { path: "next-term", label: "parent.nav.goon", element: <GoOn /> },
   { path: "messages", label: "parent.nav.choices", element: <MyChoices /> },
   { path: "invoices", label: "parent.nav.invoices", element: <MyInvoices /> },
+  { path: "data", label: "parent.nav.data", element: <MyData /> },
 ];
 
 // Pages that need no sign-in.

@@ -210,5 +210,10 @@
   "staff.error.bad_month": "Neplatný měsíc.",
   "staff.error.month_not_over": "Měsíc ještě neskončil.",
   "staff.error.month_unmarked": "Některé lekce nejsou označené, jsou vypsané níže.",
-  "staff.error.rate_missing": "Některý učitel nemá nastavenou sazbu."
+  "staff.error.rate_missing": "Některý učitel nemá nastavenou sazbu.",
+  "parent.nav.data": "Moje data",
+  "parent.data.title": "Data o naší rodině",
+  "parent.data.text": "Stáhněte si jeden soubor se vším, co o vaší rodině uchováváme.",
+  "parent.data.download": "Stáhnout",
+  "staff.error.has_active_places": "Žáci rodiny mají ještě místo v rozvrhu. Nejdřív ho ukončete."
 }

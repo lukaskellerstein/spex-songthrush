@@ -1,7 +1,7 @@
 // The office's list of families.
 import { useState } from "react";
 import { api } from "../api";
-import { Form, Table, useData, type Field, type Values } from "../ui";
+import { Act, Form, Table, useData, type Field, type Values } from "../ui";
 import { day } from "./common";
 
 export interface Student {
@@ -17,6 +17,7 @@ export interface Family {
   language: "cs" | "en";
   parents: { id: string; name: string; email: string; phone: string }[];
   students: Student[];
+  left_on: string | null;
 }
 
 const familyFields = (f?: Family): Field[] => [
@@ -56,6 +57,19 @@ function Detail({ family, reload }: { family: Family; reload: () => void }) {
       <h3>Přidat žáka (dospělý žák je rodina o jednom)</h3>
       <Form fields={studentFields} submit="Přidat žáka" done={reload}
         onSubmit={(v) => api("PUT", `school/families/${family.id}`, { ...family, students: [...family.students, v] })} />
+      <h3>Odchod ze školy</h3>
+      {family.left_on ? (
+        <p>
+          Rodina odešla {day(family.left_on)}. Rok po odchodu se její údaje smažou, faktury zůstanou.{" "}
+          <Act label="Vzít zpět" done={reload} run={() => api("POST", `school/families/${family.id}/left`, { date: null })} />
+        </p>
+      ) : (
+        <Form
+          fields={[{ name: "date", label: "Datum odchodu (údaje se smažou za rok)", type: "date" }]}
+          submit="Označit, že rodina odešla" done={reload}
+          onSubmit={(v) => api("POST", `school/families/${family.id}/left`, v)}
+        />
+      )}
       <h3>Upravit rodinu</h3>
       <Form fields={familyFields(family)} submit="Uložit rodinu" reset={false} done={reload}
         onSubmit={(v) => api("PUT", `school/families/${family.id}`, body(v, family))} />

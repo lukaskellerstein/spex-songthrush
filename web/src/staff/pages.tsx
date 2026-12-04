@@ -9,6 +9,7 @@ import { Instruments } from "./Instruments";
 import { Invoices } from "./Invoices";
 import { MakeupTimes } from "./Makeups";
 import { MyLessons } from "./MyLessons";
+import { MyStudents } from "./MyStudents";
 import { Numbers } from "./Numbers";
 import { Pay } from "./Pay";
 import { Payments } from "./Payments";
@@ -38,6 +39,7 @@ export const STAFF_PAGES: Page[] = [
   { path: "/applications", label: "Přihlášky", roles: MANAGERS, element: () => <Applications /> },
   { path: "/timetable", label: "Rozvrh", roles: MANAGERS, element: () => <Timetable /> },
   { path: "/lessons", label: "Moje lekce", roles: ["teacher"], element: () => <MyLessons /> },
+  { path: "/my-students", label: "Moji žáci", roles: ["teacher"], element: () => <MyStudents /> },
   { path: "/families", label: "Rodiny", roles: MANAGERS, element: () => <Families /> },
   { path: "/rooms", label: "Učebny", roles: MANAGERS, element: () => <Rooms /> },
   { path: "/years", label: "Školní rok", roles: MANAGERS, element: () => <SchoolYears /> },

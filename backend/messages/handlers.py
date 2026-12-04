@@ -8,6 +8,7 @@ from common.events import Handler
 from messages.family import family_saved
 from messages.models import Message
 from messages.notify import notify
+from messages.personal import family_deleted
 from messages.templates import render
 from messages.transport import Attachment, Email, EmailSender, TextSender
 
@@ -84,6 +85,9 @@ def handlers(messenger: Messenger, public_url: str) -> dict[str, Handler]:
     def notify_family(session: Session, p: dict[str, Any]) -> None:
         notify(messenger, public_url, session, p)
 
+    def deleted(session: Session, p: dict[str, Any]) -> None:
+        family_deleted(messenger, session, p)
+
     def email_requested(session: Session, p: dict[str, Any]) -> None:
         """One email to one address: {to, language, template, params}."""
         subject, body = render(p["template"], p["language"], p["params"])
@@ -110,4 +114,5 @@ def handlers(messenger: Messenger, public_url: str) -> dict[str, Handler]:
         "sms.requested": sms_requested,
         "family.saved": family_saved,
         "notify": notify_family,
+        "family.deleted": deleted,
     }

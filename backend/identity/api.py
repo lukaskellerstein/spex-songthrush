@@ -1,3 +1,5 @@
+from typing import Any
+
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -7,6 +9,7 @@ from common.auth import HEADER, Principal, make_token, require
 from common.service import get_session
 from identity import accounts
 from identity.models import Account
+from identity.personal import account_data
 
 COOKIE = "st_session"
 router = APIRouter()
@@ -15,6 +18,7 @@ router = APIRouter()
 MAKES = {"director": "office", "office": "teacher"}
 staff_manager = require("director", "office")
 signed_in = require()
+parent_only = require("parent")
 
 
 class Login(BaseModel):
@@ -136,6 +140,13 @@ def me(
     if account is None:
         raise HTTPException(401, "not_signed_in")
     return out(account)
+
+
+@router.get("/my/data")
+def my_data(
+    principal: Principal = Depends(parent_only), session: Session = Depends(get_session)
+) -> dict[str, Any]:
+    return account_data(session, principal.id)
 
 
 @router.get("/accounts")

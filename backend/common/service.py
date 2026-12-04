@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from common.auth import Principal, require
 from common.db import Sessions, make_engine, make_sessions
-from common.events import Bus, Handler, run_consumer, run_relay
+from common.events import Bus, Handler, forget_sent, run_consumer, run_relay
 from common.settings import Settings
 
 
@@ -48,6 +48,7 @@ def create_service(
     jobs: list[Job] | None = None,
 ) -> FastAPI:
     """Build a service. Without a bus (tests), no background tasks run."""
+    jobs = [*(jobs or []), forget_sent]
     engine = make_engine(settings.database_url)
     sessions = make_sessions(engine)
 
@@ -60,8 +61,7 @@ def create_service(
                 tasks.append(
                     asyncio.create_task(run_consumer(sessions, bus, settings.service, handlers))
                 )
-            if jobs:
-                tasks.append(asyncio.create_task(run_jobs_forever(sessions, jobs)))
+            tasks.append(asyncio.create_task(run_jobs_forever(sessions, jobs)))
         yield
         for task in tasks:
             task.cancel()
@@ -74,7 +74,7 @@ def create_service(
     app.state.settings = settings
     app.state.sessions = sessions
     app.state.handlers = handlers or {}
-    app.state.jobs = jobs or []
+    app.state.jobs = jobs
 
     @app.get("/health")
     def health() -> dict[str, str]:

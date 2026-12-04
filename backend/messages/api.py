@@ -1,11 +1,13 @@
+from typing import Any
+
 from fastapi import APIRouter, Depends
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from common.auth import Principal, require
 from common.service import get_session
-from common.web import fail
-from messages.models import Choice, Family
+from common.web import fail, row
+from messages.models import Choice, Family, Message
 from messages.notify import OPTIONAL
 
 router = APIRouter()
@@ -21,6 +23,18 @@ def family_of(session: Session, parent_id: str) -> Family:
 
 def choices_of(session: Session, family_id: str) -> dict[str, bool]:
     return {kind: session.get(Choice, (family_id, kind)) is None for kind in OPTIONAL}
+
+
+@router.get("/my/data")
+def my_data(
+    principal: Principal = Depends(parent_only), session: Session = Depends(get_session)
+) -> dict[str, Any]:
+    family = family_of(session, principal.id)
+    query = select(Message).where(Message.family_id == family.id).order_by(Message.created_at)
+    return {
+        "messages": [row(m) for m in session.scalars(query)],
+        "choices": choices_of(session, family.id),
+    }
 
 
 @router.get("/my/choices")

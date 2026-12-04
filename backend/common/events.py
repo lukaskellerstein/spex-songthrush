@@ -9,6 +9,7 @@ import json
 import logging
 import uuid
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 from sqlalchemy import (
@@ -19,6 +20,7 @@ from sqlalchemy import (
     MetaData,
     String,
     Table,
+    delete,
     func,
     insert,
     select,
@@ -63,6 +65,15 @@ class Bus(Protocol):
     async def publish(self, type_: str, event_id: str, data: bytes) -> None: ...
     async def consume(self, durable: str, receiver: Receiver) -> None: ...
     async def close(self) -> None: ...
+
+
+KEEP_SENT = timedelta(days=30)
+
+
+def forget_sent(session: Session) -> None:
+    """Event payloads hold personal data: sent ones are dropped after 30 days."""
+    limit = datetime.now(UTC) - KEEP_SENT
+    session.execute(delete(outbox).where(outbox.c.sent_at < limit))
 
 
 async def relay_once(sessions: Sessions, bus: Bus) -> int:
@@ -152,7 +163,10 @@ class NatsBus:
                 try:
                     await js.stream_info(self.STREAM)
                 except NotFoundError:
-                    await js.add_stream(name=self.STREAM, subjects=["events.>"])
+                    await js.add_stream(
+                        name=self.STREAM, subjects=["events.>"],
+                        max_age=KEEP_SENT.total_seconds(),
+                    )
                 self._js = js
         return self._js
 

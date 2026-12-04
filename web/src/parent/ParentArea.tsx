@@ -87,6 +87,7 @@ export function ParentArea() {
             <button onClick={signOut}>{t("parent.logout")}</button>
           </nav>
         )}
+        <Link to="/parent/privacy">{t("parent.privacy.title")}</Link>
         <LanguageSwitch />
       </header>
       <Routes>

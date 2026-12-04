@@ -293,6 +293,8 @@ def email_family(
         attachments.append({"name": f"{name}.pdf",
                             "content": base64.b64encode(content).decode()})
     for parent in invoice.customer["parents"]:
+        if not parent["email"]:
+            continue  # the family's data was deleted
         publish(session, "email.requested", {
             "to": parent["email"], "language": invoice.customer["language"],
             "template": template, "params": params, "family_id": invoice.family_id,
