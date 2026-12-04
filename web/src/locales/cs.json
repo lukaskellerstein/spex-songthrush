@@ -183,5 +183,10 @@
   "parent.choices.reenrolment": "Potvrzení dalšího pololetí (e-mail)",
   "parent.choices.broadcast": "Sdělení od kanceláře (e-mail)",
   "staff.error.missing_target": "Vyberte, komu e-mail patří.",
-  "staff.error.no_recipients": "Nikdo takový tu není."
+  "staff.error.no_recipients": "Nikdo takový tu není.",
+  "staff.error.number_taken": "Nástroj s tímto číslem už existuje.",
+  "staff.error.in_repair": "Nástroj je v opravě.",
+  "staff.error.already_rented": "Nástroj je už půjčený.",
+  "staff.error.not_returned_in_good_condition": "Kauci lze vrátit až po vrácení v pořádku.",
+  "staff.error.deposit_already_returned": "Kauce už byla vrácena."
 }

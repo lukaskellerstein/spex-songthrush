@@ -5,3 +5,4 @@ set -e
 cd "$(dirname "$0")/.."
 docker compose exec -T identity python -m identity.sample
 docker compose exec -T school python -m school.sample
+docker compose exec -T billing python -m billing.sample

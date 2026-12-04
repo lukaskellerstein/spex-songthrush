@@ -40,7 +40,7 @@ price table and the school year 2026/27, and a timetable for term 1), run once, 
 ./scripts/sample-data.sh
 ```
 
-It prints the password of the sample teachers. It never runs by itself. Do not run it on a
+It also makes 40 instruments. It prints the password of the sample teachers. It never runs by itself. Do not run it on a
 system that holds real data.
 
 ## Before real use

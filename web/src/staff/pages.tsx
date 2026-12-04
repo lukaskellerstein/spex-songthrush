@@ -5,6 +5,7 @@ import { Accounts } from "../pages/Accounts";
 import { Applications } from "./Applications";
 import { Broadcast } from "./Broadcast";
 import { Families } from "./Families";
+import { Instruments } from "./Instruments";
 import { MakeupTimes } from "./Makeups";
 import { MyLessons } from "./MyLessons";
 import { Reenrolment } from "./Reenrolment";
@@ -22,6 +23,7 @@ export interface Page {
 const MANAGERS: Role[] = ["director", "office"];
 
 export const STAFF_PAGES: Page[] = [
+  { path: "/instruments", label: "Nástroje", roles: MANAGERS, element: () => <Instruments /> },
   { path: "/email", label: "E-mail rodičům", roles: MANAGERS, element: () => <Broadcast /> },
   { path: "/makeups", label: "Náhradní lekce", roles: ["director", "office", "teacher"], element: (me) => <MakeupTimes office={me.role !== "teacher"} /> },
   { path: "/next-term", label: "Další pololetí", roles: MANAGERS, element: () => <Reenrolment /> },

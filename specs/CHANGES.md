@@ -37,3 +37,5 @@ st-gi6 · now: a missed or excused booked make-up ends the right and no money ba
 st-gi6 · now: money back is not recorded for a make-up right still booked at term end; a restore is refused once money back is recorded or a make-up is booked · was: not said · why: simplest
 st-p8h · now: parents can switch off offer, cancellation email, same-day text, make-up, next-term and office emails; invoices, reminders and sign-in links always go · was: "optional messages" · why: simplest list
 st-p8h · now: "students of a teacher or course" means an active place in a term that has not ended · was: not said · why: past students are not written to
+st-v05 · now: billing keeps its own copies of families, terms, prices, places, teachers and lessons from events; rent and deposit are rows in billing's charges table waiting for an invoice · was: "passed to billing" · why: instruments live in billing
+st-v05 · now: a kept-on rental is a new rental row for the next term; a return records good or damaged, and the deposit pay-back is recorded only after a good return · was: not said · why: simplest
