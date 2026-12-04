@@ -1,16 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, Route, Routes } from "react-router-dom";
-import { api, type Account, type Role } from "./api";
+import { api, type Account } from "./api";
 import { useLanguage, type Key } from "./i18n";
-import { Accounts } from "./pages/Accounts";
+import { STAFF_PAGES } from "./staff/pages";
 import { Login } from "./pages/Login";
 import { ParentArea } from "./parent/ParentArea";
-
-// What each role sees in the menu.
-const MENU: { path: string; label: Key; roles: Role[] }[] = [
-  { path: "/", label: "staff.nav.home", roles: ["director", "office", "teacher"] },
-  { path: "/accounts", label: "staff.nav.accounts", roles: ["director", "office"] },
-];
 
 function Staff() {
   const { t } = useLanguage();
@@ -23,16 +17,17 @@ function Staff() {
   if (account === undefined) return null;
   if (account === null || account.role === "parent") return <Login onSignedIn={setAccount} />;
 
-  const menu = MENU.filter((item) => item.roles.includes(account.role));
+  const menu = STAFF_PAGES.filter((page) => page.roles.includes(account.role));
   const signOut = () => api("POST", "identity/logout").then(() => setAccount(null));
 
   return (
     <div lang="cs">
       <header>
         <nav>
+          <Link to="/">{t("staff.nav.home")}</Link>
           {menu.map((item) => (
             <Link key={item.path} to={item.path}>
-              {t(item.label)}
+              {item.label}
             </Link>
           ))}
         </nav>
@@ -44,9 +39,9 @@ function Staff() {
       <main>
         <Routes>
           <Route path="/" element={<h1>{t("staff.home.title")}</h1>} />
-          {menu.some((item) => item.path === "/accounts") && (
-            <Route path="/accounts" element={<Accounts me={account} />} />
-          )}
+          {menu.map((page) => (
+            <Route key={page.path} path={page.path} element={page.element(account)} />
+          ))}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

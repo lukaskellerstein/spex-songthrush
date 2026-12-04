@@ -7,3 +7,7 @@ st-6zm · now: a message is asked for with the event email.requested {to, langua
 st-6zm · now: outbox files are outbox/email/<event id>.eml and outbox/sms/<event id>.txt in the repo folder · was: "a local outbox folder" · why: simplest
 st-6zm · now: a parent's session lasts 12 hours, like staff; staff addresses get no sign-in link · was: not said · why: simplest
 st-6zm · now: services have scheduled jobs (common.service, every 60 s, idempotent); alembic migrations are generated with common.makemigration · was: not said · why: later date rules need them
+st-al3 · now: a new school year is filled with the Czech public holidays by itself; the office adds the breaks and can delete a holiday · was: "the office can enter holidays and breaks" · why: no one has to type them each year
+st-al3 · now: office and director both keep rooms, years, courses and teachers; only the director sets prices · was: "the office can" · why: the director sees everything and needs no second account
+st-al3 · now: a price belongs to (school year, price group, minutes); all individual lessons share the group "individual", group courses can share a group (theory levels, ensembles) · was: "price of each course and lesson length" · why: matches the idea's price table
+st-al3 · now: school publishes year.saved, course.saved, price.saved · was: not said · why: billing builds its copy from these

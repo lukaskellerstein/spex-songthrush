@@ -12,7 +12,6 @@
   "staff.logout": "Odhlásit se",
   "staff.home.title": "Vítejte",
   "staff.nav.home": "Úvod",
-  "staff.nav.accounts": "Účty",
   "staff.role.director": "ředitel",
   "staff.role.office": "kancelář",
   "staff.role.teacher": "učitel",
@@ -48,5 +47,13 @@
   "common.yes": "Ano",
   "common.no": "Ne",
   "common.choose": "— vyberte —",
-  "parent.signin.enter": "Přihlásit se"
+  "parent.signin.enter": "Přihlásit se",
+  "staff.error.not_found": "Záznam nenalezen.",
+  "staff.error.end_before_start": "Konec musí být po začátku.",
+  "staff.error.terms_out_of_order": "Pololetí musí jít po sobě.",
+  "staff.error.name_taken": "Tento název už existuje.",
+  "staff.error.group_needs_limits": "Skupinový kurz potřebuje délku, nejvyšší počet žáků a věk.",
+  "staff.error.unknown_instrument": "Vyberte nástroj.",
+  "staff.error.unknown_price": "K této položce a délce cena nepatří.",
+  "staff.error.outside_opening_hours": "Hodiny musí být v otevírací době budovy."
 }
