@@ -1,7 +1,13 @@
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 from billed import Billed
 
 from billing import pay
+
+BACKEND = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture
@@ -130,3 +136,9 @@ def test_014_a4_a5_the_file_and_a_closed_month_never_changes(school):
     assert school.money.get("/months/2026-09")["rows"] == closed["rows"]
     assert school.money.get("/months/2026-09/csv").content.decode("utf-8-sig") == text
     school.money.post("/months/2026-09/close", expect=422)
+
+
+def test_014_a2_the_sample_command_announces_its_lessons():
+    """Run on its own, as the command does: without this, billing never hears of them."""
+    code = "import sys, school.sample; sys.exit('school.announce' not in sys.modules)"
+    assert subprocess.run([sys.executable, "-c", code], cwd=BACKEND, timeout=30).returncode == 0

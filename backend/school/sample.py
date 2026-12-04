@@ -15,7 +15,12 @@ from common.sample_data import (
     sample_id,
     teacher_email,
 )
-from school import families, setup_api, timetable
+from school import (
+    announce,  # noqa: F401  (tells others about new lessons)
+    families,
+    setup_api,
+    timetable,
+)
 from school.models import (
     Availability,
     Building,
