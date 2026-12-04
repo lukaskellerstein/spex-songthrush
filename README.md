@@ -1,22 +1,23 @@
 # Songthrush
 
-The system for the Songthrush music school. So far it holds the foundation: staff sign-in and
-staff accounts.
+The system for the Songthrush music school: parents, teachers, the office and the director.
 
-## Start it
+It runs on one computer, in Docker. No real email, text message or card payment is made.
 
-You need Docker.
+## Set it up
+
+You need Docker (Docker Desktop on a Mac or Windows).
 
 ```sh
 docker compose up --build -d
 ```
 
-Then open <http://localhost:8080>. To use another port, set `WEB_PORT`.
-To stop it: `docker compose down` (the data stays).
+Open <http://localhost:8080>. For another port, set `WEB_PORT`. To stop it:
+`docker compose down` (the data stays). **Never** add `-v`: that deletes all data.
 
-## The first director account
+### The first director account
 
-Make it once, after the first start. The command asks for the password (10 characters or more).
+Make it once, after the first start. The command asks for a password (10 characters or more).
 
 ```sh
 docker compose exec identity python -m identity.cli create-director --email you@example.org --name "Your Name"
@@ -24,32 +25,116 @@ docker compose exec identity python -m identity.cli create-director --email you@
 
 The director signs in and makes the office accounts. The office makes the teacher accounts.
 
-## Parents
+### Sample data, to try it out
 
-Parents sign in at <http://localhost:8080/parent> with a link sent to their email; the link
-works once, for 30 minutes. No real email or text message is sent. Each one is written as a
-file into the `outbox/` folder (`outbox/email/*.eml`, `outbox/sms/*.txt`). On Linux, make the
-folder writable for the container first: `mkdir -p outbox && chmod 777 outbox`.
-
-## Sample data
-
-To try the system with made-up data (two buildings, 11 rooms, 22 teachers, 40 families, the
-price table and the school year 2026/27, and a timetable for term 1), run once, after the start:
+Two buildings with 11 rooms, 22 teachers, 40 families, the price table, the school year
+2026/27 with a timetable for term 1, and 40 instruments:
 
 ```sh
 ./scripts/sample-data.sh
 ```
 
-It also makes 40 instruments. It prints the password of the sample teachers. It never runs by itself. Do not run it on a
+It prints the password of the sample teachers. It never runs by itself. Do not run it on a
 system that holds real data.
 
-## Before real use
+### Where messages go
 
-`compose.yaml` has passwords and a secret that are for your own computer only. Put your own
-values in a `.env` file: `INTERNAL_SECRET` (32 characters or more), `IDENTITY_DB_PASSWORD`,
-`SCHOOL_DB_PASSWORD`, `BILLING_DB_PASSWORD`, `MESSAGES_DB_PASSWORD`. Set the database
-passwords before the first start. Behind HTTPS, the session cookie must also be marked
-secure (`COOKIE_SECURE=true` for the identity service).
+Every email and text message is written as a file into the `outbox/` folder
+(`outbox/email/*.eml`, `outbox/sms/*.txt`). On Linux, make the folder writable for the
+container before the first start: `mkdir -p outbox && chmod 777 outbox`.
+
+Parents sign in at <http://localhost:8080/parent> with a link sent to their email. The link
+works once, for 30 minutes.
+
+## The office's work
+
+The office and teachers sign in on the first page. The screens are in Czech.
+
+**Once before each school year**
+1. *Školní rok*: the two terms, holidays and breaks.
+2. *Kurzy a ceník*: courses; the director sets the prices.
+3. *Učebny*, *Učitelé*: rooms and opening hours; teacher accounts, what and when they teach.
+4. *Odměny učitelů*: the director sets each teacher's hourly rates.
+
+**All the time**
+- *Přihlášky*: new applications, trial lessons, offers and the waiting list.
+- *Rodiny*, *Rozvrh*: families, students, weekly times, cancelling and moving lessons.
+- *Nástroje*: lend an instrument, take it back, record the deposit paid back.
+- *E-mail rodičům*: one email to a teacher's, a course's or all parents.
+- A teacher marks every lesson in *Moje lekce* and offers times in *Náhradní lekce*.
+
+**Before each term**
+1. *Další pololetí*: ask families whether they go on.
+2. *Faktury*: two weeks before the term the drafts are ready. Check them, then
+   *Odeslat všechny návrhy*. Money back for lessons not made up is recorded after a term ends,
+   so send the February invoices after 31 January if it should be on them.
+
+**Each week**
+- *Platby*: load the bank statement; sort the rows that did not match; look at who has not
+  paid; send back by bank what is on the to-return list and mark it.
+
+**After each month**
+- *Odměny učitelů*: close the month (every lesson must be marked) and download the file for
+  the accountant. A closed month cannot be changed.
+
+**When a family leaves**
+- End the students' places in *Rozvrh*, then mark the date in *Rodiny*. One year later the
+  family's data is deleted. Invoices stay ten years.
+
+*Přehledy* shows students, rooms, teaching hours, unpaid invoices and lesson counts.
+
+## Backups
+
+Every night after 2:00 the four databases are copied into `backups/<date>/`. Copies older
+than 30 days are removed. If the computer was off at night, the copy is made after it starts.
+
+Look into the folder now and then: there should be a folder for last night.
+One copy right now:
+
+```sh
+docker compose exec backup sh /backup/backup.sh once manual-copy
+```
+
+### Restore
+
+This puts **everything** back to how it was on one night:
+
+```sh
+./scripts/restore.sh 2026-12-03
+```
+
+Run it without a date to see which nights you have. It asks you to type `yes`. Before it
+changes anything it saves how things are now into `backups/before-restore-...`, so a wrong
+choice can be undone with the same command.
+
+**Know the limits.** The copies are on the same computer. A broken disk or a stolen computer
+takes the data and the copies. Copy the `backups/` folder to another place regularly. Up to one
+day of work can be lost. The `outbox/` folder is not part of the copies. The copies hold
+personal data: keep them as safe as the system itself.
+
+## Replace before real use
+
+- **Secrets.** `compose.yaml` has passwords for your own computer only. Put your own in a
+  `.env` file: `INTERNAL_SECRET` (32 characters or more), `IDENTITY_DB_PASSWORD`,
+  `SCHOOL_DB_PASSWORD`, `BILLING_DB_PASSWORD`, `MESSAGES_DB_PASSWORD`. Set the database
+  passwords before the first start.
+- **The school's details on invoices:** `SCHOOL_NAME`, `SCHOOL_ID_NUMBER`, `SCHOOL_ADDRESS`,
+  `SCHOOL_BANK_ACCOUNT`. Invoices show no VAT.
+- **The privacy notice** is a placeholder (`web/src/locales/cs.json` and `en.json`,
+  `parent.privacy.*`).
+- **Email, text messages and cards** are stand-ins. A real provider replaces
+  `backend/messages/transport.py` and `backend/billing/cards.py`.
+- **HTTPS and the address:** set `PUBLIC_URL`, and `COOKIE_SECURE=true`.
+- Ask your accountant about the correction documents for cancelled invoices, and check the
+  rule that a student who stops gets no automatic money back against your contract.
+
+## Kubernetes
+
+`kubectl kustomize .` builds the files (see `kustomization.yaml` and `k8s/`). They have not
+been run on a cluster. Before you deploy: build and publish the two images (`./backend`,
+`./web`) and name them under `images`, replace every secret and the address, and add your
+own ingress with HTTPS in front of the `gateway` service. `./scripts/check-k8s.sh` checks the
+files against the Kubernetes schemas.
 
 ## For developers
 

@@ -145,6 +145,25 @@ services:
       <<: *db-health
       test: ["CMD", "pg_isready", "-U", "messages", "-d", "messages"]
 
+  # Every night a copy of the four databases goes into ./backups; 30 days are kept.
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    entrypoint: ["sh", "/backup/backup.sh", "loop"]
+    environment:
+      TZ: Europe/Prague
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:-identity-local}
+      SCHOOL_DB_PASSWORD: ${SCHOOL_DB_PASSWORD:-school-local}
+      BILLING_DB_PASSWORD: ${BILLING_DB_PASSWORD:-billing-local}
+      MESSAGES_DB_PASSWORD: ${MESSAGES_DB_PASSWORD:-messages-local}
+    volumes: ["./backup:/backup:ro", "./backups:/backups"]
+    networks: [identity-data, school-data, billing-data, messages-data]
+    depends_on:
+      identity-db: {condition: service_healthy}
+      school-db: {condition: service_healthy}
+      billing-db: {condition: service_healthy}
+      messages-db: {condition: service_healthy}
+
 networks:
   front: {}
   bus: {}

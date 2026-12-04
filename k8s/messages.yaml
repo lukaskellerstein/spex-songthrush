@@ -1,0 +1,50 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: messages
+spec:
+  selector: {app: messages}
+  ports: [{port: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: messages
+spec:
+  # One copy: the service runs its daily jobs and event delivery itself.
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: messages}
+  template:
+    metadata:
+      labels: {app: messages}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001}
+      containers:
+        - name: messages
+          image: songthrush-backend
+          env:
+            - {name: SERVICE, value: messages}
+            - {name: NATS_URL, value: "nats://nats:4222"}
+            - name: PUBLIC_URL
+              valueFrom: {configMapKeyRef: {name: songthrush-config, key: PUBLIC_URL}}
+            - name: INTERNAL_SECRET
+              valueFrom: {secretKeyRef: {name: songthrush-secrets, key: INTERNAL_SECRET}}
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: songthrush-secrets, key: MESSAGES_DB_PASSWORD}}
+            - {name: DATABASE_URL, value: "postgresql+psycopg://messages:$(DB_PASSWORD)@messages-db:5432/messages"}
+            - {name: OUTBOX_DIR, value: /outbox}
+          ports: [{containerPort: 8000}]
+          readinessProbe:
+            httpGet: {path: /health, port: 8000}
+          volumeMounts: [{name: outbox, mountPath: /outbox}]
+      volumes: [{name: outbox, persistentVolumeClaim: {claimName: outbox}}]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: outbox
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 1Gi}}

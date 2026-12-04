@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity
+spec:
+  selector: {app: identity}
+  ports: [{port: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity
+spec:
+  # One copy: the service runs its daily jobs and event delivery itself.
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: identity}
+  template:
+    metadata:
+      labels: {app: identity}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001}
+      containers:
+        - name: identity
+          image: songthrush-backend
+          env:
+            - {name: SERVICE, value: identity}
+            - {name: NATS_URL, value: "nats://nats:4222"}
+            - name: PUBLIC_URL
+              valueFrom: {configMapKeyRef: {name: songthrush-config, key: PUBLIC_URL}}
+            - name: INTERNAL_SECRET
+              valueFrom: {secretKeyRef: {name: songthrush-secrets, key: INTERNAL_SECRET}}
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: songthrush-secrets, key: IDENTITY_DB_PASSWORD}}
+            - {name: DATABASE_URL, value: "postgresql+psycopg://identity:$(DB_PASSWORD)@identity-db:5432/identity"}
+            - {name: COOKIE_SECURE, value: "true"}
+          ports: [{containerPort: 8000}]
+          readinessProbe:
+            httpGet: {path: /health, port: 8000}

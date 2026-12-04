@@ -51,7 +51,8 @@ def test_001_a2_each_service_reaches_only_its_own_database():
         assert f"@{name}-db:5432/{name}" in env["DATABASE_URL"]
         db_net = f"{name}-data"
         members = {n for n, s in services.items() if db_net in s.get("networks", [])}
-        assert members == {name, f"{name}-db"}
+        # "backup" is not a service: it only copies the databases (017).
+        assert members == {name, f"{name}-db", "backup"}
         assert services[f"{name}-db"]["networks"] == [db_net]
     for name in SERVICES:
         for source in (ROOT / "backend" / name).rglob("*.py"):

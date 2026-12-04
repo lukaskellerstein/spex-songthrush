@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: billing
+spec:
+  selector: {app: billing}
+  ports: [{port: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: billing
+spec:
+  # One copy: the service runs its daily jobs and event delivery itself.
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: billing}
+  template:
+    metadata:
+      labels: {app: billing}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001}
+      containers:
+        - name: billing
+          image: songthrush-backend
+          env:
+            - {name: SERVICE, value: billing}
+            - {name: NATS_URL, value: "nats://nats:4222"}
+            - name: PUBLIC_URL
+              valueFrom: {configMapKeyRef: {name: songthrush-config, key: PUBLIC_URL}}
+            - name: INTERNAL_SECRET
+              valueFrom: {secretKeyRef: {name: songthrush-secrets, key: INTERNAL_SECRET}}
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: songthrush-secrets, key: BILLING_DB_PASSWORD}}
+            - {name: DATABASE_URL, value: "postgresql+psycopg://billing:$(DB_PASSWORD)@billing-db:5432/billing"}
+            - name: SCHOOL_NAME
+              valueFrom: {configMapKeyRef: {name: songthrush-config, key: SCHOOL_NAME}}
+            - name: SCHOOL_ID_NUMBER
+              valueFrom: {configMapKeyRef: {name: songthrush-config, key: SCHOOL_ID_NUMBER}}
+            - name: SCHOOL_ADDRESS
+              valueFrom: {configMapKeyRef: {name: songthrush-config, key: SCHOOL_ADDRESS}}
+            - name: SCHOOL_BANK_ACCOUNT
+              valueFrom: {configMapKeyRef: {name: songthrush-config, key: SCHOOL_BANK_ACCOUNT}}
+          ports: [{containerPort: 8000}]
+          readinessProbe:
+            httpGet: {path: /health, port: 8000}

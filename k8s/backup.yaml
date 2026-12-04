@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: backups
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 10Gi}}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup
+spec:
+  schedule: "0 2 * * *"
+  timeZone: Europe/Prague
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels: {app: backup}
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: backup
+              image: postgres:17-alpine
+              command: ["sh", "/backup/backup.sh", "once"]
+              env:
+                - name: IDENTITY_DB_PASSWORD
+                  valueFrom: {secretKeyRef: {name: songthrush-secrets, key: IDENTITY_DB_PASSWORD}}
+                - name: SCHOOL_DB_PASSWORD
+                  valueFrom: {secretKeyRef: {name: songthrush-secrets, key: SCHOOL_DB_PASSWORD}}
+                - name: BILLING_DB_PASSWORD
+                  valueFrom: {secretKeyRef: {name: songthrush-secrets, key: BILLING_DB_PASSWORD}}
+                - name: MESSAGES_DB_PASSWORD
+                  valueFrom: {secretKeyRef: {name: songthrush-secrets, key: MESSAGES_DB_PASSWORD}}
+              volumeMounts:
+                - {name: script, mountPath: /backup}
+                - {name: backups, mountPath: /backups}
+          volumes:
+            - {name: script, configMap: {name: backup-script}}
+            - {name: backups, persistentVolumeClaim: {claimName: backups}}

@@ -1,0 +1,39 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: school
+spec:
+  selector: {app: school}
+  ports: [{port: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: school
+spec:
+  # One copy: the service runs its daily jobs and event delivery itself.
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: school}
+  template:
+    metadata:
+      labels: {app: school}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001}
+      containers:
+        - name: school
+          image: songthrush-backend
+          env:
+            - {name: SERVICE, value: school}
+            - {name: NATS_URL, value: "nats://nats:4222"}
+            - name: PUBLIC_URL
+              valueFrom: {configMapKeyRef: {name: songthrush-config, key: PUBLIC_URL}}
+            - name: INTERNAL_SECRET
+              valueFrom: {secretKeyRef: {name: songthrush-secrets, key: INTERNAL_SECRET}}
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: songthrush-secrets, key: SCHOOL_DB_PASSWORD}}
+            - {name: DATABASE_URL, value: "postgresql+psycopg://school:$(DB_PASSWORD)@school-db:5432/school"}
+          ports: [{containerPort: 8000}]
+          readinessProbe:
+            httpGet: {path: /health, port: 8000}

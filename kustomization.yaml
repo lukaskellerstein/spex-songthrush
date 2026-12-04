@@ -1,0 +1,48 @@
+# Kubernetes files for the whole system:  kubectl kustomize .
+# It sits at the top so that it can use the same gateway config and backup script as Docker.
+# Before deploying: set your own secrets and address below, and where the two images come from.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: songthrush
+
+resources:
+  - k8s/namespace.yaml
+  - k8s/nats.yaml
+  - k8s/identity-db.yaml
+  - k8s/school-db.yaml
+  - k8s/billing-db.yaml
+  - k8s/messages-db.yaml
+  - k8s/identity.yaml
+  - k8s/school.yaml
+  - k8s/billing.yaml
+  - k8s/messages.yaml
+  - k8s/web.yaml
+  - k8s/gateway.yaml
+  - k8s/backup.yaml
+
+images:
+  - {name: songthrush-backend, newName: songthrush-backend, newTag: latest}
+  - {name: songthrush-web, newName: songthrush-web, newTag: latest}
+
+configMapGenerator:
+  - name: songthrush-config
+    literals:
+      - PUBLIC_URL=https://songthrush.example
+      - SCHOOL_NAME=Songthrush (vzorova skola)
+      - SCHOOL_ID_NUMBER=00000000
+      - SCHOOL_ADDRESS=Vzorova 1, 602 00 Brno
+      - SCHOOL_BANK_ACCOUNT=000000-0000000000/0000
+  - name: gateway-conf
+    files: [default.conf=gateway/nginx.conf]
+  - name: backup-script
+    files: [backup/backup.sh]
+
+secretGenerator:
+  # PLACEHOLDERS. Replace every value before deploying.
+  - name: songthrush-secrets
+    literals:
+      - INTERNAL_SECRET=replace-me-with-32-or-more-random-characters
+      - IDENTITY_DB_PASSWORD=replace-me
+      - SCHOOL_DB_PASSWORD=replace-me
+      - BILLING_DB_PASSWORD=replace-me
+      - MESSAGES_DB_PASSWORD=replace-me

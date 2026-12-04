@@ -1,0 +1,39 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: school-db
+spec:
+  selector: {app: school-db}
+  ports: [{port: 5432}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: school-db
+spec:
+  serviceName: school-db
+  replicas: 1
+  selector:
+    matchLabels: {app: school-db}
+  template:
+    metadata:
+      labels: {app: school-db}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          env:
+            - {name: POSTGRES_USER, value: school}
+            - {name: POSTGRES_DB, value: school}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: songthrush-secrets, key: SCHOOL_DB_PASSWORD}}
+          ports: [{containerPort: 5432}]
+          readinessProbe:
+            exec: {command: [pg_isready, -U, school, -d, school]}
+          volumeMounts: [{name: data, mountPath: /var/lib/postgresql/data}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 5Gi}}

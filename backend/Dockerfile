@@ -9,6 +9,6 @@ COPY identity identity
 COPY school school
 COPY billing billing
 COPY messages messages
-RUN useradd --system app && mkdir /outbox && chown app /outbox
+RUN useradd --system --uid 10001 --user-group app && mkdir /outbox && chown app /outbox
 USER app
 CMD ["sh", "-c", "python -m common.migrate \"$SERVICE\" && exec uvicorn \"$SERVICE.main:app\" --host 0.0.0.0 --port 8000"]
