@@ -5,6 +5,7 @@ import { Accounts } from "../pages/Accounts";
 import { Applications } from "./Applications";
 import { Families } from "./Families";
 import { MyLessons } from "./MyLessons";
+import { Reenrolment } from "./Reenrolment";
 import { Timetable } from "./Timetable";
 import { Courses, Rooms, SchoolYears } from "./Setup";
 import { MyHours, Teachers } from "./Teachers";
@@ -19,6 +20,7 @@ export interface Page {
 const MANAGERS: Role[] = ["director", "office"];
 
 export const STAFF_PAGES: Page[] = [
+  { path: "/next-term", label: "Další pololetí", roles: MANAGERS, element: () => <Reenrolment /> },
   { path: "/applications", label: "Přihlášky", roles: MANAGERS, element: () => <Applications /> },
   { path: "/timetable", label: "Rozvrh", roles: MANAGERS, element: () => <Timetable /> },
   { path: "/lessons", label: "Moje lekce", roles: ["teacher"], element: () => <MyLessons /> },

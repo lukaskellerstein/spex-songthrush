@@ -133,5 +133,17 @@
   "staff.error.outside_terms": "Datum nespadá do žádného pololetí.",
   "staff.error.school_closed": "V tento den se neučí.",
   "staff.error.wrong_lesson": "Tato lekce k přihlášce nepatří.",
-  "staff.error.wrong_course": "Nabídka je pro jiný kurz než přihláška."
+  "staff.error.wrong_course": "Nabídka je pro jiný kurz než přihláška.",
+  "parent.nav.goon": "Další pololetí",
+  "parent.goon.title": "Pokračování v dalším pololetí",
+  "parent.goon.until": "Odpovězte nejpozději",
+  "parent.goon.yes": "Pokračujeme",
+  "parent.goon.no": "Nepokračujeme",
+  "parent.error.deadline_passed": "Termín pro odpověď uplynul.",
+  "staff.error.bad_deadline": "Termín musí být ode dneška do začátku pololetí.",
+  "staff.error.round_exists": "Pro toto pololetí už potvrzování běží.",
+  "parent.goon.answer.waiting": "Čekáme na vaši odpověď. Do té doby vám čas držíme.",
+  "parent.goon.answer.yes": "Pokračujete.",
+  "parent.goon.answer.no": "Nepokračujete.",
+  "parent.goon.answer.expired": "Termín uplynul a místo bylo uvolněno."
 }

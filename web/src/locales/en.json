@@ -76,5 +76,15 @@
   "parent.day.3": "Thursday",
   "parent.day.4": "Friday",
   "parent.day.5": "Saturday",
-  "parent.day.6": "Sunday"
+  "parent.day.6": "Sunday",
+  "parent.nav.goon": "Next term",
+  "parent.goon.title": "Going on next term",
+  "parent.goon.until": "Please answer by",
+  "parent.goon.yes": "We go on",
+  "parent.goon.no": "We stop",
+  "parent.error.deadline_passed": "The date for answering has passed.",
+  "parent.goon.answer.waiting": "We are waiting for your answer. We keep the time for you until then.",
+  "parent.goon.answer.yes": "You go on.",
+  "parent.goon.answer.no": "You stop.",
+  "parent.goon.answer.expired": "The date has passed and the place was released."
 }

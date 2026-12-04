@@ -245,3 +245,25 @@ class FreedPlace(Base):
     slot_id: Mapped[str | None] = mapped_column(String(36))
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     done: Mapped[bool] = mapped_column(default=False)
+
+
+class Round(Base):
+    """Confirmation that students go on in the next term, until the deadline."""
+
+    __tablename__ = "rounds"
+    id: Mapped[str] = pk()
+    from_term_id: Mapped[str] = ref("terms.id")
+    term_id: Mapped[str] = ref("terms.id")
+    deadline: Mapped[date]  # the last day to answer
+
+
+class Confirmation(Base):
+    __tablename__ = "confirmations"
+    id: Mapped[str] = pk()
+    round_id: Mapped[str] = ref("rounds.id")
+    old_place_id: Mapped[str] = mapped_column(String(36))
+    new_place_id: Mapped[str | None] = mapped_column(String(36))
+    student_id: Mapped[str] = ref("students.id")
+    course_id: Mapped[str] = ref("courses.id")
+    # waiting | yes | no | expired | conflict (the old time cannot be kept)
+    answer: Mapped[str] = mapped_column(String(10), default="waiting")

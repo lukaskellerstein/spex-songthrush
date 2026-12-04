@@ -24,3 +24,5 @@ st-huw · now: an application with a known parent email is added to that family 
 st-huw · now: school publishes notify {family_id, kind, params} when a family should be told something; kind "offer" has student, course_cs, course_en, teacher, weekday, time, start_date · was: "publishing an event" · why: messages knows addresses and choices
 st-huw · now: declining an offer closes the application (it leaves the waiting list); the office sees a "freed" entry when others wait · was: not said · why: simplest
 st-huw · now: a trial for a group course can also be a guest visit to one of its lessons · was: "a one-off lesson" · why: a group is tried by joining it
+st-cn6 · now: opening the round holds each current time in the next term (held places); a time that can no longer be kept (teacher hours, age, a clash) is listed as "conflict" for the office; one round per term · was: not said · why: nobody else may get the time before the date
+st-cn6 · now: parents are told with notify kind "reenrolment" {student, deadline}; the last day to answer is before the term starts · was: not said · why: simplest
