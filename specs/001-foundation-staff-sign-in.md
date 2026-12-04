@@ -43,5 +43,10 @@ The school wants one system for parents, teachers and the office. This is the sm
 - D4 2026-12-04 Tests with pytest, Vitest and Playwright; types with mypy and tsc; lint with Ruff and ESLint. (my pick, ok)
 - D5 2026-12-04 Each service writes an event in the same transaction as its data and sends it later (outbox); receivers ignore a repeat. (my pick, added while writing; not on the screen you approved)
 - D6 2026-12-04 Times are Europe/Prague. Tests can set the current time, because many rules depend on dates. (my pick, added while writing; not on the screen you approved)
+- D7 2026-12-04 (build, st-b6v) now: the gateway asks identity about the session cookie and gives each service a signed X-Auth-Token header (HS256, INTERNAL_SECRET, 60 s); services check it with common.auth.require(role) · was: not said · why: a disabled account loses access at once and no service reads identity's database
+- D8 2026-12-04 (build, st-15l) now: an event is {id, type, payload} on NATS subject events.<type>, stream EVENTS; each service has one durable consumer that takes one event at a time, so a failing event holds back the later ones until it works · was: not said · why: keeps the order of changes
+- D9 2026-12-04 (build, st-diy) now: identity publishes account.created and account.changed with id, email, name, role, active, language; never a password · was: "published as events" · why: later specs build their copies from these
+- D10 2026-12-04 (build, st-b6v) now: a staff password has at least 10 characters and a session ends after 12 hours · was: not said · why: simplest safe values
+- D11 2026-12-04 (build, st-diy) now: the person who makes an account types its first password; each of director and office lists, disables and enables only the role they make · was: not said · why: simplest choice that fits the spec
 
 ## Changes

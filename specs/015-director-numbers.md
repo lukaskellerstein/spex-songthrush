@@ -28,5 +28,6 @@ The director wants to see how the school is doing.
 ## Decisions
 - D1 2026-12-04 How full a room is: booked hours as a share of the building's open hours that week. (my pick, added while writing; not on the screen you approved)
 - D2 2026-12-04 The screens are for the director and the office, in Czech. (my pick, added while writing; not on the screen you approved)
+- D3 2026-12-04 (build, st-b21) now: student numbers count active and ended places of the term, room fill is for one chosen week, lesson outcomes count each student's mark and each cancelled lesson once; unpaid means every issued invoice · was: not said · why: simplest
 
 ## Changes

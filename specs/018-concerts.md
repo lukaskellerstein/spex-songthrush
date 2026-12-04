@@ -26,5 +26,8 @@ Two student concerts a year in the hall, planned once everything else works.
 ## Decisions
 - D1 2026-12-04 The office sees each performer's photo yes or no beside the program. (my pick, added while writing; not on the screen you approved)
 - D2 2026-12-04 Clashing lessons are those in the hall or of a program teacher or performing student at that time. (my pick, added while writing; not on the screen you approved)
+- D3 2026-12-04 (build, st-prs) now: a concert is a draft until the office confirms it; confirming cancels clashing lessons as the school, also a teacher's lessons in another building within 30 minutes; free make-up times that clash are removed · was: not said · why: the office sees what will be cancelled first
+- D4 2026-12-04 (build, st-prs) now: a weekly time made after a confirmed concert is allowed and its lesson on that evening is cancelled by the school within a minute (a reservation once it is accepted); single bookings at that time are refused (concert_then) · was: "cannot be booked for anything else" · why: refusing the whole weekly time for one evening would block placing and going on next term
+- D5 2026-12-04 (build, st-prs) now: calling a concert off or moving it does not bring cancelled lessons back; the office restores them · was: not said · why: parents were already told
 
 ## Changes

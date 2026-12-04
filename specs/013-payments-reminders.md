@@ -33,5 +33,9 @@ The office checks payments each week and must see who has not paid.
 - D2 2026-12-04 Loading the same bank row twice does not count it twice. (my pick, ok)
 - D3 2026-12-04 A row not in CZK goes to the hand-sorting list; card pays the full amount only. (my pick, added while writing; not on the screen you approved)
 - D4 2026-12-04 If a paid invoice is cancelled, the paid money goes to the to-pay-back list. (my pick, added while writing; not on the screen you approved)
+- D5 2026-12-04 (build, st-eeg) now: billing publishes family.blocked {id, blocked} when a family gets or loses an invoice 30 days overdue, at once after a payment and daily; school sets its Family.blocked from it · was: not said · why: school books make-ups
+- D6 2026-12-04 (build, st-eeg) now: the office assigns bank rows to an invoice; the invoice is paid when the rows add up to its total, or at once with "settle"; more than the total goes to the to-pay-back list; rows are closed with a note · was: "assigns or closes them" · why: part payments come in several rows
+- D7 2026-12-04 (build, st-eeg) now: a bank file with any bad line is refused whole; equal lines are told apart by their order in the file; outgoing and non-CZK rows go to the hand list · was: not said · why: simplest and safe to load twice
+- D8 2026-12-04 (build, st-eeg) now: the web page reads the statement as UTF-8 text · was: not said · why: the example file is plain ASCII
 
 ## Changes

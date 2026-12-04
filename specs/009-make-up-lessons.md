@@ -32,5 +32,10 @@ A missed individual lesson is made up or paid back, by clear rules.
 ## Decisions
 - D1 2026-12-04 A cancelled make-up keeps the right; a missed or excused booked make-up gives no second one. (my pick, ok)
 - D2 2026-12-04 A group lesson cancelled and never moved is paid back at term end. (my pick, ok)
+- D3 2026-12-04 (build, st-gi6) now: a free make-up time needs opening hours, a fitting room and no clash, but not the teacher's usual teaching hours; a booking needs the same course, length, teacher and term as the missed lesson · was: not said · why: the teacher offers the time
+- D4 2026-12-04 (build, st-gi6) now: school publishes moneyback.owed {id, family_id, student_id, place_id, lesson_id, term_id, lesson_date} once per lesson and student, the day after the term ends · was: "money back items" · why: billing works out the amount
+- D5 2026-12-04 (build, st-gi6) now: term 1 money back is recorded after 31 January, so it cannot be on term 2 invoices sent two weeks before 1 February; it goes on the next invoice issued after it is recorded. The office can send the term 2 invoices after 31 January to have it on them. · was: "on the next invoice" · why: the dates leave no other way
+- D6 2026-12-04 (build, st-gi6) now: a missed or excused booked make-up ends the right and no money back follows; a make-up booked but never marked is not paid back · was: not said · why: a make-up took place or was lost by the parent
+- D7 2026-12-04 (build, st-gi6) now: money back is not recorded for a make-up right still booked at term end; a restore is refused once money back is recorded or a make-up is booked · was: not said · why: simplest
 
 ## Changes

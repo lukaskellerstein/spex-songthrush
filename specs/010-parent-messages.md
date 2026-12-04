@@ -26,5 +26,7 @@ Parents should hear from the school without phoning the office.
 ## Decisions
 - D1 2026-12-04 Cancellations by the school also send the email and the same-day text, not only those by the teacher. (my pick, added while writing; not on the screen you approved)
 - D2 2026-12-04 The one-time sign-in link always goes. (my pick, added while writing; not on the screen you approved)
+- D3 2026-12-04 (build, st-p8h) now: parents can switch off offer, cancellation email, same-day text, make-up, next-term and office emails; invoices, reminders and sign-in links always go · was: "optional messages" · why: simplest list
+- D4 2026-12-04 (build, st-p8h) now: "students of a teacher or course" means an active place in a term that has not ended · was: not said · why: past students are not written to
 
 ## Changes

@@ -30,5 +30,9 @@ This replaces the paper attendance book, and handles a lesson that does not take
 ## Decisions
 - D1 2026-12-04 Marks can be corrected until the month is closed (014). (my pick, ok)
 - D2 2026-12-04 In a group lesson each student is marked separately. (my pick, added while writing; not on the screen you approved)
+- D3 2026-12-04 (build, st-3i0) now: school publishes lesson.saved (teacher, date, minutes, course kind, kind, status, marks = one per real student) or lesson.removed {id} after every change to a lesson; a lesson with nobody on it counts as removed · was: not said · why: pay and the director's numbers are built from these
+- D4 2026-12-04 (build, st-3i0) now: a cancellation (also by the school) sends notify kind "cancellation" {student, course_cs, course_en, date, time, teacher, by} per student · was: not said · why: 010 turns these into messages
+- D5 2026-12-04 (build, st-3i0) now: a cancellation made by mistake can be undone; a closed month (event month.closed {month}) refuses marks, cancels and moves; the office can mark too · was: not said · why: marks can be corrected
+- D6 2026-12-04 (build, st-3i0) now: a lesson can be marked only from its start time; a parent excuses once, before the start · was: not said · why: simplest
 
 ## Changes

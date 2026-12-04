@@ -31,5 +31,9 @@ Parents forget passwords, so signing in must be easy for them.
 ## Decisions
 - D1 2026-12-04 Fake outbox behind one interface for email and one for text messages. (the owners' words)
 - D2 2026-12-04 A link works once and expires after 30 minutes. (my pick, added while writing; not on the screen you approved)
+- D3 2026-12-04 (build, st-6zm) now: a message is asked for with the event email.requested {to, language, template, params, family_id?, attachments? [{name, content base64}]} or sms.requested {phone, language, template, params}; messages keeps every sent one in its own table with family_id and kind · was: "taking requests as events" · why: later specs send through this
+- D4 2026-12-04 (build, st-6zm) now: outbox files are outbox/email/<event id>.eml and outbox/sms/<event id>.txt in the repo folder · was: "a local outbox folder" · why: simplest
+- D5 2026-12-04 (build, st-6zm) now: a parent's session lasts 12 hours, like staff; staff addresses get no sign-in link · was: not said · why: simplest
+- D6 2026-12-04 (build, st-6zm) now: services have scheduled jobs (common.service, every 60 s, idempotent); alembic migrations are generated with common.makemigration · was: not said · why: later date rules need them
 
 ## Changes

@@ -24,5 +24,7 @@ Before each term, current students confirm that they go on, so that free places 
 ## Decisions
 - D1 2026-12-04 The office sets the confirmation date. (my pick, added while writing; not on the screen you approved)
 - D2 2026-12-04 The next term can be in the next school year, which must be entered first. (my pick, added while writing; not on the screen you approved)
+- D3 2026-12-04 (build, st-cn6) now: opening the round holds each current time in the next term (held places); a time that can no longer be kept (teacher hours, age, a clash) is listed as "conflict" for the office; one round per term · was: not said · why: nobody else may get the time before the date
+- D4 2026-12-04 (build, st-cn6) now: parents are told with notify kind "reenrolment" {student, deadline}; the last day to answer is before the term starts · was: not said · why: simplest
 
 ## Changes

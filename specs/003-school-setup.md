@@ -31,5 +31,9 @@ Timetables and invoices need to know the rooms, the school year, the courses wit
 - D1 2026-12-04 Prices are in CZK, whole crowns, set per school year by the director. (my pick, ok)
 - D2 2026-12-04 Teachers enter their own hours and the office can change them. (my pick, ok)
 - D3 2026-12-04 Courses and prices are owned by the school service and sent to billing as events. (my pick, added while writing; not on the screen you approved)
+- D4 2026-12-04 (build, st-al3) now: a new school year is filled with the Czech public holidays by itself; the office adds the breaks and can delete a holiday · was: "the office can enter holidays and breaks" · why: no one has to type them each year
+- D5 2026-12-04 (build, st-al3) now: office and director both keep rooms, years, courses and teachers; only the director sets prices · was: "the office can" · why: the director sees everything and needs no second account
+- D6 2026-12-04 (build, st-al3) now: a price belongs to (school year, price group, minutes); all individual lessons share the group "individual", group courses can share a group (theory levels, ensembles) · was: "price of each course and lesson length" · why: matches the idea's price table
+- D7 2026-12-04 (build, st-al3) now: school publishes year.saved, course.saved, price.saved · was: not said · why: billing builds its copy from these
 
 ## Changes

@@ -33,5 +33,9 @@ New students apply, try a lesson and get a place; when there is none they wait, 
 - D1 2026-12-04 A placeholder privacy notice in Czech and English with an acknowledgement box; the owners replace the text before real use. (my pick, ok)
 - D2 2026-12-04 A teacher is paid for a free trial lesson (counted in 014). (my pick, ok)
 - D3 2026-12-04 An applicant's parent confirms their email with a one-time link and sees the application and offer after signing in. (my pick, added while writing; not on the screen you approved)
+- D4 2026-12-04 (build, st-huw) now: an application with a known parent email is added to that family (the family's contacts are not changed); a teacher's email is refused · was: "creates the family and applicant" · why: one email is one family
+- D5 2026-12-04 (build, st-huw) now: school publishes notify {family_id, kind, params} when a family should be told something; kind "offer" has student, course_cs, course_en, teacher, weekday, time, start_date · was: "publishing an event" · why: messages knows addresses and choices
+- D6 2026-12-04 (build, st-huw) now: declining an offer closes the application (it leaves the waiting list); the office sees a "freed" entry when others wait · was: not said · why: simplest
+- D7 2026-12-04 (build, st-huw) now: a trial for a group course can also be a guest visit to one of its lessons · was: "a one-off lesson" · why: a group is tried by joining it
 
 ## Changes

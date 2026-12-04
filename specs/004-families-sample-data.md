@@ -33,5 +33,9 @@ Every student belongs to one family account, and the owners want to try the syst
 - D1 2026-12-04 A family can have two parent email addresses. (my pick, ok)
 - D2 2026-12-04 The office can add families by hand. (my pick, ok)
 - D3 2026-12-04 Sample data also gets places, a timetable and instruments, added by the specs that make them. (my pick, ok)
+- D4 2026-12-04 (build, st-8kr) now: school publishes family.saved {id, name, language, parents[{id,name,email,phone}], students[{id,name}]}; identity makes parent accounts (account id = parent id), billing and messages keep copies · was: "parent accounts through events" · why: later specs use these copies
+- D5 2026-12-04 (build, st-8kr) now: a parent changes names, phones, language and photo yes or no; only the office changes a parent's email or the children · was: "contacts" · why: a mistyped sign-in email would lock the parent out
+- D6 2026-12-04 (build, st-8kr) now: one email address is a parent or a staff member, not both · was: not said · why: one account per address
+- D7 2026-12-04 (build, st-8kr) now: sample data is loaded by ./scripts/sample-data.sh (identity.sample, then school.sample); later specs add steps to school.sample.STEPS or the script · was: "one command" · why: no service writes another's database
 
 ## Changes

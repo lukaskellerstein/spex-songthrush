@@ -31,5 +31,8 @@ Two office people who are not technical must run it, and data must not be lost.
 ## Decisions
 - D1 2026-12-04 Plain Kubernetes files with Kustomize. (my pick, ok)
 - D2 2026-12-04 One restore command puts all four databases back to the same night, so they agree. (my pick, added while writing; not on the screen you approved)
+- D3 2026-12-04 (build, st-b4g) now: the copy is made after 02:00 Prague time, or after the next start if the computer was off; restore first saves the present state, then empties the message stream and sends the last day's events again · was: "every night", "one restore command" · why: no work lost by a wrong choice, and the four databases stay in step
+- D4 2026-12-04 (build, st-b4g) now: the Kubernetes kustomization is at the top of the repo (kustomization.yaml, k8s/); the backend image runs as user 10001 · was: not said · why: it shares the gateway config and backup script with Docker
+- D5 2026-12-04 (build, st-b4g) now: the backup container is on all four database networks and holds their passwords; it only copies and restores, and no service gained access to another database · was: each database reached by its own service only · why: nightly copies of all four
 
 ## Changes

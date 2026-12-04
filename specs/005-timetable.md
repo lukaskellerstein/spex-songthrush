@@ -30,5 +30,10 @@ Each lesson has a fixed time, a teacher and a room, and nobody can be in two pla
 
 ## Decisions
 - D1 2026-12-04 Sample data also gets places and a timetable. (my pick, ok)
+- D2 2026-12-04 (build, st-ctv) now: school tables are slots (weekly time in one term), places (held|active|ended, end_date is the first day without lessons), lessons (regular|makeup|trial; planned|cancelled_teacher|cancelled_school) and lesson_students (mark, note, excused_at) · was: not said · why: every later lesson rule works on these
+- D3 2026-12-04 (build, st-ctv) now: a group's lessons run the whole term and a student joins from a date; an individual time has lessons from its student's start date · was: not said · why: a group exists before it is full
+- D4 2026-12-04 (build, st-ctv) now: school publishes place.saved with family, term, year, course names, price group, minutes, total_lessons (all the term has), lessons (the ones this place pays), dates and status; held places publish nothing · was: "publishes an event" · why: billing prices from this alone
+- D5 2026-12-04 (build, st-ctv) now: a group holds at most min(size limit, room capacity) students; the teacher is not counted; age is taken on the start date · was: "holds the whole group" · why: simplest reading
+- D6 2026-12-04 (build, st-ctv) now: removing or adding a holiday or break changes only lessons from today on that are not marked · was: "updates future unmarked lessons" · why: follows st-ctv
 
 ## Changes

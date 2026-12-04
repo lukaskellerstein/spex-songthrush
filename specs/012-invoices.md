@@ -50,5 +50,9 @@ Invoices are written by hand today, and the accountant needs numbers with no gap
 - D7 2026-12-04 The deposit is a separate invoice line. (my pick, ok)
 - D8 2026-12-04 Correction documents have their own gapless series per year (S2026-0001), so invoice numbers and variable symbols stay unique. (my pick, added while writing; not on the screen you approved)
 - D9 2026-12-04 On an extra invoice the discount is worked out from the family's term totals at that moment. (my pick, added while writing; not on the screen you approved)
+- D10 2026-12-04 (build, st-tyg) now: a daily job prepares the drafts once, on a day from two weeks before the term to the day before it starts; the office can prepare them again at any time and sends them; the invoice date is the day it is sent · was: "made two weeks before the term" · why: the office checks drafts before sending
+- D11 2026-12-04 (build, st-tyg) now: after a family's term invoice is issued, a new place or rental makes an extra invoice and sends it without a draft; after a cancellation the office prepares the new one itself · was: not said · why: "right away"
+- D12 2026-12-04 (build, st-tyg) now: money back that is bigger than the invoice shows as a remainder line, the invoice total is 0 and it counts as paid; families with no place in the term get their money back moved to the to-pay-back list when the office sends all drafts of that term · was: not said · why: a total below zero cannot be invoiced
+- D13 2026-12-04 (build, st-tyg) now: school details on invoices come from SCHOOL_NAME, SCHOOL_ID_NUMBER, SCHOOL_ADDRESS and SCHOOL_BANK_ACCOUNT of the billing service; PDFs use the DejaVu fonts kept in backend/billing/fonts · was: "made-up settings" · why: the owners replace them
 
 ## Changes
