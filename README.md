@@ -93,7 +93,9 @@ headings. The page names below are found under them.
   back is given for lessons from that day on.
   The office also changes a place's weekly time, or ends the place, from a chosen date there.
   A change of weekday can move an end date already set by a few days, so that the last
-  week's lesson is neither lost nor added; the e-mail to the family says the new date.
+  week's lesson is neither lost nor added; the e-mail to the family says the new date. That
+  lesson can still fall away when the new day is a holiday or after the end of the term. A
+  cancelled lesson of that week stays where it was, and so does the end date.
 
 **Lessons**
 

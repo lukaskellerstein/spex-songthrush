@@ -559,3 +559,66 @@ def test_finding_1_the_application_shows_the_place_of_the_term_now_in_force(town
     assert shown() == (who["enrolment"], "2026-09-07")
     at("2027-02-01")
     assert shown()[0] != who["enrolment"] and shown()[1] == "2027-02-01"
+
+
+def entitled(town, who) -> int:
+    return len(town.family_lessons(who["family"])["entitlements"])
+
+
+def test_finding_1_a_cancelled_lesson_after_the_end_is_not_billed(town):
+    """The cancelled Friday stays after a move to Mondays: it, not the Monday that week
+    never gets, says whether the week is billed."""
+    town.prices()
+    who = town.enrol(weekday=FRIDAY)
+    at("2026-09-15")
+    created(town.cancel(by_date(town)["2026-11-13"], "teacher"), 200)
+    created(change(town, who, "2026-10-05", weekday=MONDAY), 200)
+    created(end(town, who, "2026-11-16"), 200)
+    count = billable(town, who)
+    assert entitled(town, who) == 1
+    created(end(town, who, "2026-11-12"), 200)  # before the cancelled Friday
+    assert entitled(town, who) == 0
+    assert billable(town, who) == count - 1
+
+
+def test_finding_1_a_cancelled_lesson_before_the_end_stays_billed(town):
+    town.prices()
+    who = town.enrol()
+    at("2026-09-15")
+    created(town.cancel(by_date(town)["2026-11-09"], "teacher"), 200)
+    created(change(town, who, "2026-10-05", weekday=FRIDAY), 200)
+    created(end(town, who, "2026-11-11"), 200)  # after the cancelled Monday
+    count = billable(town, who)
+    assert entitled(town, who) == 1
+    created(end(town, who, "2026-11-09"), 200)
+    assert entitled(town, who) == 0
+    assert billable(town, who) == count - 1
+
+
+def test_finding_1_a_week_with_a_cancelled_lesson_does_not_move_the_end(town):
+    town.prices()
+    who = town.enrol()
+    at("2026-09-15")
+    created(town.cancel(by_date(town)["2026-11-09"], "teacher"), 200)
+    created(end(town, who, "2026-11-10"), 200)
+    count = billable(town, who)
+    created(change(town, who, "2026-10-05"), 200)  # to Wednesdays
+    [shown] = places(town, who["family"])
+    assert shown["end_date"] == "2026-11-10"
+    assert billable(town, who) == count
+    [told] = [e for e in town.events("school.placement_changed") if e["change"] == "moved"]
+    assert "end_date" not in told["families"][0]
+
+
+def test_finding_1_a_restored_lesson_on_the_old_day_is_billed(town):
+    town.prices()
+    who = town.enrol()
+    at("2026-09-15")
+    created(town.cancel(by_date(town)["2026-11-09"], "teacher"), 200)
+    created(end(town, who, "2026-11-10"), 200)
+    count = billable(town, who)
+    created(change(town, who, "2026-10-05"), 200)  # the Monday stays, no Wednesday
+    at("2026-11-09", "18:00")
+    created(town.mark(by_date(town)["2026-11-09"]), 200)  # it did take place
+    job(town, "sync-lessons")
+    assert billable(town, who) == count

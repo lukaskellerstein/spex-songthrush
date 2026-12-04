@@ -803,13 +803,23 @@ def _publish_if_changed(
     )
 
 
+def week_lessons(session: Session, enrolment: Enrolment) -> dict[date, Lesson]:
+    """The regular lesson of each week (by Monday) that has one. It may stand off the
+    weekly time of its week: a change leaves a cancelled lesson where it is."""
+    group = enrolment.group_id
+    owner = Lesson.group_id == group if group else Lesson.enrolment_id == enrolment.id
+    rows = session.scalars(select(Lesson).where(owner, Lesson.origin == "regular"))
+    return {lesson_rules.week_of(lesson.date): lesson for lesson in rows}
+
+
 def sync(session: Session, enrolment: Enrolment) -> None:
     """Make the lessons and the event of one enrolment match it. Safe to repeat.
     An erased family's enrolment is left as it is.
 
     Lessons follow the weekly time of their date; the counts in the event are of the
     weekday the enrolment is billed on, so a change of time changes no money. With an
-    end date, such a date counts if the lesson of its week is before the end.
+    end date, such a date counts if the lesson of its week is before the end: the one
+    there is, where it stands, else by the weekly time.
     """
     timetable.lock(session)
     session.flush()
@@ -839,11 +849,14 @@ def sync(session: Session, enrolment: Enrolment) -> None:
         end = enrolment.end_date
         return day >= enrolment.start_date and (end is None or day < end)
 
+    had = {week: lesson.date for week, lesson in week_lessons(session, enrolment).items()}
+
     def billed(day: date) -> bool:
         end = enrolment.end_date
+        week = lesson_rules.week_of(day)
         return day >= enrolment.start_date and (
             end is None
-            or lesson_rules.lesson_day(lesson_rules.week_of(day), past, current) < end
+            or (had.get(week) or lesson_rules.lesson_day(week, past, current)) < end
         )
 
     billable = [day for day in whole if billed(day)]

@@ -295,11 +295,15 @@ def _keep_last_week(
 ) -> bool:
     """The lesson of the week of the end date is had under the new weekly time if and only
     if it was under the old one: moves the end date where needed, and says whether it did.
-    To be called before the row changes."""
+    A cancelled lesson of that week stays where it is, and so does the end. To be called
+    before the row changes."""
     end = enrolment.end_date
     if end is None:
         return False
     monday = week_of(end)
+    standing = lessons.week_lessons(session, enrolment).get(monday)
+    if standing is not None and standing.status == "cancelled":
+        return False
     old_day = lesson_rules.lesson_day(monday, *timetable.history_of(session, enrolment))
     new_day = monday + timedelta(days=new.weekday)
     term = session.get(Term, enrolment.term_id)
