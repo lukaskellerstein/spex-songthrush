@@ -30,5 +30,6 @@ docker compose exec -T backup sh /backup/backup.sh restore "$copy"
 # Messages still waiting between the services belong to the data that was replaced.
 docker compose stop nats
 docker compose run --rm --no-deps --entrypoint sh nats -c 'rm -rf /data/*'
-docker compose start nats identity school billing messages gateway
+# Returns only when every part answers again.
+docker compose up -d --wait --no-recreate --no-build nats identity school billing messages gateway
 echo "Done. The system holds the data of $copy."
