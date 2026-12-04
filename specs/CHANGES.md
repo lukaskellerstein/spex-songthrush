@@ -1,0 +1,5 @@
+st-b6v · now: the gateway asks identity about the session cookie and gives each service a signed X-Auth-Token header (HS256, INTERNAL_SECRET, 60 s); services check it with common.auth.require(role) · was: not said · why: a disabled account loses access at once and no service reads identity's database
+st-15l · now: an event is {id, type, payload} on NATS subject events.<type>, stream EVENTS; each service has one durable consumer that takes one event at a time, so a failing event holds back the later ones until it works · was: not said · why: keeps the order of changes
+st-diy · now: identity publishes account.created and account.changed with id, email, name, role, active, language; never a password · was: "published as events" · why: later specs build their copies from these
+st-b6v · now: a staff password has at least 10 characters and a session ends after 12 hours · was: not said · why: simplest safe values
+st-diy · now: the person who makes an account types its first password; each of director and office lists, disables and enables only the role they make · was: not said · why: simplest choice that fits the spec
