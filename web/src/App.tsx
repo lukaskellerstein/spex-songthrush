@@ -4,7 +4,7 @@ import { api, type Account, type Role } from "./api";
 import { useLanguage, type Key } from "./i18n";
 import { Accounts } from "./pages/Accounts";
 import { Login } from "./pages/Login";
-import { ParentWelcome } from "./pages/ParentWelcome";
+import { ParentArea } from "./parent/ParentArea";
 
 // What each role sees in the menu.
 const MENU: { path: string; label: Key; roles: Role[] }[] = [
@@ -57,7 +57,7 @@ function Staff() {
 export function App() {
   return (
     <Routes>
-      <Route path="/parent" element={<ParentWelcome />} />
+      <Route path="/parent/*" element={<ParentArea />} />
       <Route path="*" element={<Staff />} />
     </Routes>
   );

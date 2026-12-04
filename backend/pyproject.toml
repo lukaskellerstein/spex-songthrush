@@ -24,6 +24,7 @@ timeout = 30
 
 [tool.ruff]
 line-length = 100
+extend-exclude = ["*/migrations"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

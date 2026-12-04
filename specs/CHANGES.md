@@ -3,3 +3,7 @@ st-15l · now: an event is {id, type, payload} on NATS subject events.<type>, st
 st-diy · now: identity publishes account.created and account.changed with id, email, name, role, active, language; never a password · was: "published as events" · why: later specs build their copies from these
 st-b6v · now: a staff password has at least 10 characters and a session ends after 12 hours · was: not said · why: simplest safe values
 st-diy · now: the person who makes an account types its first password; each of director and office lists, disables and enables only the role they make · was: not said · why: simplest choice that fits the spec
+st-6zm · now: a message is asked for with the event email.requested {to, language, template, params, family_id?, attachments? [{name, content base64}]} or sms.requested {phone, language, template, params}; messages keeps every sent one in its own table with family_id and kind · was: "taking requests as events" · why: later specs send through this
+st-6zm · now: outbox files are outbox/email/<event id>.eml and outbox/sms/<event id>.txt in the repo folder · was: "a local outbox folder" · why: simplest
+st-6zm · now: a parent's session lasts 12 hours, like staff; staff addresses get no sign-in link · was: not said · why: simplest
+st-6zm · now: services have scheduled jobs (common.service, every 60 s, idempotent); alembic migrations are generated with common.makemigration · was: not said · why: later date rules need them

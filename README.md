@@ -24,6 +24,13 @@ docker compose exec identity python -m identity.cli create-director --email you@
 
 The director signs in and makes the office accounts. The office makes the teacher accounts.
 
+## Parents
+
+Parents sign in at <http://localhost:8080/parent> with a link sent to their email; the link
+works once, for 30 minutes. No real email or text message is sent. Each one is written as a
+file into the `outbox/` folder (`outbox/email/*.eml`, `outbox/sms/*.txt`). On Linux, make the
+folder writable for the container first: `mkdir -p outbox && chmod 777 outbox`.
+
 ## Before real use
 
 `compose.yaml` has passwords and a secret that are for your own computer only. Put your own

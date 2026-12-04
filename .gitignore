@@ -48,3 +48,7 @@ playwright-report/
 
 # Local settings
 .env
+
+# Written by the running system
+outbox/
+backups/

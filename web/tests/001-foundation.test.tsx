@@ -29,9 +29,9 @@ afterEach(() => {
 
 test("001 A7: staff screens are Czech, also after English was chosen for parents", async () => {
   open("/parent", null);
-  expect(screen.getByRole("heading").textContent).toBe("Pro rodiče");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Pro rodiče");
   await userEvent.selectOptions(screen.getByRole("combobox"), "en");
-  expect(screen.getByRole("heading").textContent).toBe("For parents");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("For parents");
   cleanup();
   open("/", null);
   expect((await screen.findByRole("heading")).textContent).toBe("Přihlášení");

@@ -5,6 +5,7 @@ export interface Account {
   name: string;
   role: Role;
   active: boolean;
+  language?: "cs" | "en";
 }
 
 export class ApiError extends Error {

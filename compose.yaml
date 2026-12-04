@@ -13,6 +13,7 @@ x-backend: &backend
     retries: 20
 
 x-env: &env
+  PUBLIC_URL: ${PUBLIC_URL:-http://localhost:${WEB_PORT:-8080}}
   INTERNAL_SECRET: ${INTERNAL_SECRET:-local-development-secret-change-me-0001}
   NATS_URL: nats://nats:4222
 
@@ -123,8 +124,11 @@ services:
     environment:
       <<: *env
       SERVICE: messages
+      OUTBOX_DIR: /outbox
       DATABASE_URL: postgresql+psycopg://messages:${MESSAGES_DB_PASSWORD:-messages-local}@messages-db:5432/messages
     networks: [front, bus, messages-data]
+    # Every email and text message lands here as a file.
+    volumes: ["./outbox:/outbox"]
     depends_on:
       messages-db: {condition: service_healthy}
   messages-db:

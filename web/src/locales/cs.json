@@ -31,5 +31,22 @@
   "staff.error.invalid_account": "Zadejte platný e-mail a jméno.",
   "staff.error.password_too_short": "Heslo musí mít aspoň 10 znaků.",
   "staff.error.not_allowed": "K tomu nemáte oprávnění.",
-  "staff.error.unknown": "Něco se nepovedlo. Zkuste to znovu."
+  "staff.error.unknown": "Něco se nepovedlo. Zkuste to znovu.",
+  "parent.signin.title": "Přihlášení rodičů",
+  "parent.signin.email": "Váš e-mail",
+  "parent.signin.send": "Poslat odkaz",
+  "parent.signin.sent": "Pokud adresu známe, poslali jsme na ni odkaz.",
+  "parent.signin.bad": "Odkaz už neplatí. Nechte si poslat nový.",
+  "parent.signin.wait": "Přihlašuji…",
+  "parent.logout": "Odhlásit se",
+  "parent.home.title": "Naše rodina",
+  "parent.nav.home": "Přehled",
+  "common.save": "Uložit",
+  "common.saved": "Uloženo.",
+  "common.error": "Něco se nepovedlo. Zkuste to znovu.",
+  "common.empty": "Nic tu není.",
+  "common.yes": "Ano",
+  "common.no": "Ne",
+  "common.choose": "— vyberte —",
+  "parent.signin.enter": "Přihlásit se"
 }

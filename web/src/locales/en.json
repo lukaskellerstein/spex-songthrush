@@ -3,5 +3,22 @@
   "common.language": "Language",
   "parent.welcome.title": "For parents",
   "parent.welcome.text": "Songthrush music school in Brno.",
-  "parent.welcome.staffLink": "Staff sign-in"
+  "parent.welcome.staffLink": "Staff sign-in",
+  "parent.signin.title": "Parents’ sign-in",
+  "parent.signin.email": "Your email",
+  "parent.signin.send": "Send me a link",
+  "parent.signin.sent": "If we know the address, we have sent a link to it.",
+  "parent.signin.bad": "The link no longer works. Ask for a new one.",
+  "parent.signin.wait": "Signing in…",
+  "parent.logout": "Sign out",
+  "parent.home.title": "Our family",
+  "parent.nav.home": "Overview",
+  "common.save": "Save",
+  "common.saved": "Saved.",
+  "common.error": "Something went wrong. Please try again.",
+  "common.empty": "Nothing here.",
+  "common.yes": "Yes",
+  "common.no": "No",
+  "common.choose": "— choose —",
+  "parent.signin.enter": "Sign me in"
 }

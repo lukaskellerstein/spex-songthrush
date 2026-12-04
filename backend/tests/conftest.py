@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from world import World
 
 from common import clock
 from common.migrate import migrate
@@ -60,3 +61,8 @@ def signed_in(identity_app):
         return gateway
 
     return factory
+
+
+@pytest.fixture
+def world(tmp_path):
+    return World(tmp_path)

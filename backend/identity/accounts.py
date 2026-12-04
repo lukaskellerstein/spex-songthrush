@@ -6,15 +6,16 @@ from datetime import UTC, timedelta
 
 from argon2 import PasswordHasher
 from argon2.exceptions import Argon2Error
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from common import clock
 from common.events import publish
-from identity.models import Account, LoginSession
+from identity.models import Account, LoginLink, LoginSession
 
 MIN_PASSWORD = 10
 SESSION_LIFETIME = timedelta(hours=12)
+LINK_LIFETIME = timedelta(minutes=30)
 _hasher = PasswordHasher()
 # Checked when there is no account, so both cases take about the same time.
 _dummy_hash = _hasher.hash("no such account")
@@ -118,3 +119,44 @@ def set_active(session: Session, account: Account, active: bool) -> None:
     if not active:
         session.execute(delete(LoginSession).where(LoginSession.account_id == account.id))
     announce(session, account, "account.changed")
+
+
+def send_link(session: Session, email: str, public_url: str) -> None:
+    """Email a sign-in link, if the address belongs to an active parent."""
+    account = session.scalar(select(Account).where(Account.email == normal_email(email)))
+    if account is None or account.role != "parent" or not account.active:
+        return
+    token = secrets.token_urlsafe(32)
+    expires = (clock.now() + LINK_LIFETIME).astimezone(UTC)
+    session.add(LoginLink(token_hash=_digest(token), account_id=account.id, expires_at=expires))
+    publish(
+        session,
+        "email.requested",
+        {
+            "to": account.email,
+            "language": account.language,
+            "template": "sign_in",
+            "family_id": account.family_id,
+            # After "#", so the token never reaches a server log.
+            "params": {"link": f"{public_url}/parent/enter#{token}"},
+        },
+    )
+
+
+def use_link(session: Session, token: str) -> tuple[Account, str] | None:
+    now = clock.now().astimezone(UTC)
+    # One statement, so two uses at the same moment cannot both win.
+    claimed = session.execute(
+        update(LoginLink)
+        .where(
+            LoginLink.token_hash == _digest(token),
+            LoginLink.used_at.is_(None),
+            LoginLink.expires_at > now,
+        )
+        .values(used_at=now)
+        .returning(LoginLink.account_id)
+    ).scalar()
+    account = session.get(Account, claimed) if claimed else None
+    if account is None or not account.active:
+        return None
+    return account, start_session(session, account)

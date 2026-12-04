@@ -9,6 +9,8 @@ class Settings:
     internal_secret: str
     nats_url: str = "nats://nats:4222"
     cookie_secure: bool = False
+    public_url: str = "http://localhost:8080"
+    outbox_dir: str = "/outbox"
 
     @classmethod
     def from_env(cls, service: str) -> "Settings":
@@ -21,4 +23,6 @@ class Settings:
             internal_secret=secret,
             nats_url=os.environ.get("NATS_URL", "nats://nats:4222"),
             cookie_secure=os.environ.get("COOKIE_SECURE", "false").lower() == "true",
+            public_url=os.environ.get("PUBLIC_URL", "http://localhost:8080").rstrip("/"),
+            outbox_dir=os.environ.get("OUTBOX_DIR", "/outbox"),
         )

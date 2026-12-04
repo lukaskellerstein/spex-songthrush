@@ -94,7 +94,7 @@ def apply_event(sessions: Sessions, data: bytes, handlers: dict[str, Handler]) -
         ).first()
         if seen:
             return False
-        handler(session, event["payload"])
+        handler(session, {**event["payload"], "_event_id": event["id"]})
         session.execute(insert(processed).values(event_id=event["id"]))
     return True
 

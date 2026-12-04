@@ -39,6 +39,7 @@ class AccountOut(BaseModel):
     name: str
     role: str
     active: bool
+    language: str = "cs"
 
 
 def out(account: Account) -> AccountOut:
@@ -54,6 +55,11 @@ def login(
         raise HTTPException(401, "wrong_login")
     account, token = result
     session.commit()
+    set_cookie(request, response, token)
+    return out(account)
+
+
+def set_cookie(request: Request, response: Response, token: str) -> None:
     response.set_cookie(
         COOKIE,
         token,
@@ -63,6 +69,36 @@ def login(
         max_age=int(accounts.SESSION_LIFETIME.total_seconds()),
         path="/",
     )
+
+
+class LinkRequest(BaseModel):
+    email: str
+
+
+class LinkUse(BaseModel):
+    token: str
+
+
+@router.post("/parent/link", status_code=202)
+def ask_link(
+    body: LinkRequest, request: Request, session: Session = Depends(get_session)
+) -> dict[str, str]:
+    """The answer is the same for a known and an unknown address."""
+    accounts.send_link(session, body.email, request.app.state.settings.public_url)
+    session.commit()
+    return {"status": "sent_if_known"}
+
+
+@router.post("/parent/enter")
+def enter(
+    body: LinkUse, request: Request, response: Response, session: Session = Depends(get_session)
+) -> AccountOut:
+    result = accounts.use_link(session, body.token)
+    if result is None:
+        raise HTTPException(401, "link_not_valid")
+    account, token = result
+    session.commit()
+    set_cookie(request, response, token)
     return out(account)
 
 

@@ -1,7 +1,8 @@
 """What every service has: its database, the event relay, health and the caller check."""
 
 import asyncio
-from collections.abc import AsyncIterator, Iterator
+import logging
+from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, Depends, FastAPI, Request
@@ -9,7 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from common.auth import Principal, require
-from common.db import make_engine, make_sessions
+from common.db import Sessions, make_engine, make_sessions
 from common.events import Bus, Handler, run_consumer, run_relay
 from common.settings import Settings
 
@@ -20,6 +21,23 @@ def get_session(request: Request) -> Iterator[Session]:
 
 
 signed_in = require()
+Job = Callable[[Session], None]
+
+
+def run_jobs(sessions: Sessions, jobs: list[Job]) -> None:
+    """Run the date-based work. Every job may run many times and does its work once."""
+    for job in jobs:
+        try:
+            with sessions.begin() as session:
+                job(session)
+        except Exception:
+            logging.getLogger("jobs").exception("job %s failed", job.__name__)
+
+
+async def run_jobs_forever(sessions: Sessions, jobs: list[Job]) -> None:
+    while True:
+        await asyncio.to_thread(run_jobs, sessions, jobs)
+        await asyncio.sleep(60)
 
 
 def create_service(
@@ -27,6 +45,7 @@ def create_service(
     bus: Bus | None = None,
     routers: list[APIRouter] | None = None,
     handlers: dict[str, Handler] | None = None,
+    jobs: list[Job] | None = None,
 ) -> FastAPI:
     """Build a service. Without a bus (tests), no background tasks run."""
     engine = make_engine(settings.database_url)
@@ -41,6 +60,8 @@ def create_service(
                 tasks.append(
                     asyncio.create_task(run_consumer(sessions, bus, settings.service, handlers))
                 )
+            if jobs:
+                tasks.append(asyncio.create_task(run_jobs_forever(sessions, jobs)))
         yield
         for task in tasks:
             task.cancel()
@@ -52,6 +73,8 @@ def create_service(
     app = FastAPI(title=f"Songthrush {settings.service}", lifespan=lifespan)
     app.state.settings = settings
     app.state.sessions = sessions
+    app.state.handlers = handlers or {}
+    app.state.jobs = jobs or []
 
     @app.get("/health")
     def health() -> dict[str, str]:
