@@ -1,0 +1,6 @@
+.claude/settings.local.json
+_bmad/custom/bmad-state.user.toml
+_bmad/custom/config.user.toml
+_bmad/render/bmad-agent-po/
+_bmad/render/bmad-build-auto/
+data/

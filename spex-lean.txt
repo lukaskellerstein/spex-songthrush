@@ -1,0 +1,9 @@
+CLAUDE.md
+.beads.gate.lock
+.beads/.local_version
+.beads/backup.lock
+.beads/backup/
+.beads/embeddeddolt.gate.lock
+.beads/embeddeddolt/
+.beads/last-touched
+.claude/settings.local.json
