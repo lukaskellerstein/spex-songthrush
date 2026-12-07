@@ -82,6 +82,8 @@
   "parent.goon.until": "Please answer by",
   "parent.goon.yes": "We go on",
   "parent.goon.no": "We stop",
+  "parent.goon.unpaid": "An invoice of yours is more than 30 days overdue. You can confirm only after paying it.",
+  "parent.error.unpaid_no_place": "You can get a place for the next term only after paying the overdue invoice.",
   "parent.error.deadline_passed": "The date for answering has passed.",
   "parent.goon.answer.waiting": "We are waiting for your answer. We keep the time for you until then.",
   "parent.goon.answer.yes": "You go on.",

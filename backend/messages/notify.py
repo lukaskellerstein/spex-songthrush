@@ -25,7 +25,10 @@ def notify(messenger: Any, public_url: str, session: Session, p: dict[str, Any])
     for parent in family.parents:
         message_id = f"{p['_event_id']}-{parent['id']}"
         if wants(session, family.id, kind):
-            subject, body = render(kind, family.language, params)
+            # The same message and choice, with other words for a family that must pay first.
+            unpaid = kind == "reenrolment" and params.get("unpaid")
+            template = "reenrolment_unpaid" if unpaid else kind
+            subject, body = render(template, family.language, params)
             messenger.send_email(
                 session, message_id, parent["email"], kind, subject, body, family.id
             )

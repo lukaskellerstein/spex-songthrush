@@ -6,7 +6,7 @@ import { day, termOptions, type Year } from "./common";
 interface Round {
   id: string;
   deadline: string;
-  answers: { id: string; student: string; course_cs: string; answer: string }[];
+  answers: { id: string; student: string; course_cs: string; answer: string; unpaid: boolean }[];
 }
 
 const ANSWERS: Record<string, string> = {
@@ -32,7 +32,9 @@ export function Reenrolment() {
       {rounds?.map((r) => (
         <div key={r.id}>
           <h2>Potvrdit do {day(r.deadline)}</h2>
-          <Table head={["Žák", "Kurz", "Odpověď"]} rows={r.answers.map((a) => [a.student, a.course_cs, ANSWERS[a.answer]])} />
+          <Table head={["Žák", "Kurz", "Odpověď", "Platby"]}
+            rows={r.answers.map((a) => [a.student, a.course_cs, ANSWERS[a.answer],
+              a.unpaid ? <strong key="u">faktura přes 30 dní po splatnosti</strong> : ""])} />
         </div>
       ))}
     </section>

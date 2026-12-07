@@ -1,0 +1,2 @@
+st-cn6.3 · now: an offer that an unpaid family cannot accept stays held until the family pays or declines, or the office withdraws it · was: not said · why: paying must put everything back at once
+st-cn6.3 · now: whether a term has started is judged on the day of the action, so on and after its first day an offer or a place in it is allowed also for an unpaid family · was: not said · why: it is then the current term

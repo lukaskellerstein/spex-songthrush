@@ -31,7 +31,7 @@ from school.models import (
     Term,
 )
 from school.times import TimeOfDay
-from school.timetable_api import AFTER_PLACE_ENDS, PlaceIn, make_place, slot_out
+from school.timetable_api import AFTER_PLACE_ENDS, PlaceIn, make_place, slot_out, unpaid_for
 from school.views import student_name
 
 router = APIRouter()
@@ -387,7 +387,11 @@ def answer(
     if item.status != "offered" or item.place_id is None:
         raise fail("wrong_state")
     if body.accept:
-        timetable.activate(session, found(session, Place, item.place_id))
+        place = found(session, Place, item.place_id)
+        term = found(session, Term, found(session, Slot, place.slot_id).term_id)
+        if unpaid_for(session, found(session, Student, item.student_id), term):
+            raise fail("unpaid_no_place")
+        timetable.activate(session, place)
         item.status = "accepted"
     else:
         end_offer(session, item, "declined")

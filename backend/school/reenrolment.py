@@ -16,6 +16,7 @@ from school import families, joining, notify, timetable
 from school.models import (
     Confirmation,
     Course,
+    Family,
     Place,
     Round,
     Slot,
@@ -97,16 +98,19 @@ def open_round(session: Session, body: RoundIn) -> Round:
         student = found(session, Student, place.student_id)
         notify.family(
             session, student.family_id, "reenrolment",
-            {"student": student_name(student), "deadline": str(body.deadline)},
+            {"student": student_name(student), "deadline": str(body.deadline),
+             "unpaid": found(session, Family, student.family_id).blocked},
         )
     return item
 
 
 def confirmation_out(session: Session, item: Confirmation) -> dict[str, Any]:
     course = found(session, Course, item.course_id)
+    student = found(session, Student, item.student_id)
     out = {
         **row(item),
-        "student": student_name(found(session, Student, item.student_id)),
+        "student": student_name(student),
+        "unpaid": found(session, Family, student.family_id).blocked,
         "course_cs": course.name_cs,
         "course_en": course.name_en,
         "time": None,
@@ -197,6 +201,8 @@ def answer(
         raise fail("deadline_passed")
     if item.answer != "waiting":
         raise fail("wrong_state")
+    if body.go_on and family.blocked:
+        raise fail("unpaid_no_place")
     finish(session, item, "yes" if body.go_on else "no")
     session.commit()
     return confirmation_out(session, item)

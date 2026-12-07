@@ -1,4 +1,5 @@
 // Does the child go on next term?
+import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useLanguage, type Key } from "../i18n";
 import { Act, useData } from "../ui";
@@ -10,6 +11,7 @@ interface Confirmation {
   course_cs: string;
   course_en: string;
   answer: string;
+  unpaid: boolean;
   deadline: string;
   time: { weekday: number; start: string; teacher: string } | null;
 }
@@ -31,7 +33,11 @@ export function GoOn() {
           {c.answer === "waiting" && (
             <>
               <p>{t("parent.goon.until")} {date(c.deadline)}</p>
-              <Act label={t("parent.goon.yes")} done={reload} run={() => answer(c.id, true)} />
+              {c.unpaid ? (
+                <p role="alert">{t("parent.goon.unpaid")} <Link to="/parent/invoices">{t("parent.nav.invoices")}</Link></p>
+              ) : (
+                <Act label={t("parent.goon.yes")} done={reload} run={() => answer(c.id, true)} />
+              )}
               <Act label={t("parent.goon.no")} done={reload} run={() => answer(c.id, false)} />
             </>
           )}

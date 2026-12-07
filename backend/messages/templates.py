@@ -80,6 +80,22 @@ TEMPLATES: dict[str, dict[str, tuple[str, str]]] = {
             "{url}/parent/next-term",
         ),
     },
+    "reenrolment_unpaid": {
+        "cs": (
+            "Pokračuje {student} v dalším pololetí?",
+            "Dobrý den,\n\nmáte fakturu více než 30 dní po splatnosti. Pokračování lze potvrdit "
+            "až po jejím zaplacení:\n{url}/parent/invoices\n\n"
+            "Nejdříve je tedy potřeba zaplatit a potom do {deadline} potvrdit, že {student} "
+            "pokračuje:\n{url}/parent/next-term",
+        ),
+        "en": (
+            "Does {student} go on next term?",
+            "Hello,\n\nan invoice of yours is more than 30 days overdue. You can confirm only "
+            "after paying it:\n{url}/parent/invoices\n\n"
+            "So please pay first, and then confirm by {deadline} that {student} goes on:\n"
+            "{url}/parent/next-term",
+        ),
+    },
     "invoice": {
         "cs": (
             "Faktura {number}",

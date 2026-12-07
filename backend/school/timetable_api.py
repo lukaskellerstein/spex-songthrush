@@ -12,7 +12,7 @@ from common.service import get_session
 from common.web import fail, found
 from school import times, timetable
 from school.families import own_family, students_of
-from school.models import Course, Lesson, LessonStudent, Place, Slot, Student, Teacher, Term
+from school.models import Course, Family, Lesson, LessonStudent, Place, Slot, Student, Teacher, Term
 from school.times import TimeOfDay
 from school.views import lessons_out, student_name
 
@@ -40,7 +40,7 @@ class PlaceIn(BaseModel):
 
 
 def make_place(session: Session, body: PlaceIn, status: str = "active") -> Place:
-    found(session, Student, body.student_id)
+    student = found(session, Student, body.student_id)
     if body.slot_id:
         slot = found(session, Slot, body.slot_id)
         term = found(session, Term, slot.term_id)
@@ -59,7 +59,14 @@ def make_place(session: Session, body: PlaceIn, status: str = "active") -> Place
             term.start if course.kind == "group" else start_date,
             [body.student_id],
         )
+    if unpaid_for(session, student, term):
+        raise fail("family_unpaid")
     return timetable.join_slot(session, slot, body.student_id, start_date, status)
+
+
+def unpaid_for(session: Session, student: Student, term: Term) -> bool:
+    """A family behind with an invoice gets no place in a term that has not started."""
+    return term.start > clock.today() and found(session, Family, student.family_id).blocked
 
 
 def place_out(session: Session, place: Place) -> dict[str, Any]:
