@@ -152,6 +152,44 @@ TEMPLATES: dict[str, dict[str, tuple[str, str]]] = {
             "Paid by card: {amount} CZK.\n\nSign in to see the booking: {url}/parent",
         ),
     },
+    "summer_cancelled": {
+        "cs": (
+            "Letní kurz od {start_date} je zrušen",
+            "Dobrý den,\n\nletní kurz {start_date} – {end_date} jsme zrušili, protože se "
+            "nepřihlásilo dost dětí. Částku {amount} Kč za dítě {child} vracíme na vaši kartu.",
+        ),
+        "en": (
+            "The summer course from {start_date} is cancelled",
+            "Hello,\n\nwe have cancelled the summer course of {start_date} to {end_date}, "
+            "because too few children booked. We are sending {amount} CZK for {child} back to "
+            "your card.",
+        ),
+    },
+    "summer_booking_cancelled": {
+        "cs": (
+            "Zrušená rezervace letního kurzu: {child}",
+            "Dobrý den,\n\nrezervaci dítěte {child} na letní kurz {start_date} – {end_date} "
+            "jsme zrušili. Částku {amount} Kč vracíme na vaši kartu.",
+        ),
+        "en": (
+            "Summer course booking cancelled: {child}",
+            "Hello,\n\nwe have cancelled {child}'s booking for the summer course of "
+            "{start_date} to {end_date}. We are sending {amount} CZK back to your card.",
+        ),
+    },
+    "summer_no_place": {
+        "cs": (
+            "Letní kurz od {start_date} je plný",
+            "Dobrý den,\n\nvaše platba za dítě {child} přišla pozdě a letní kurz "
+            "{start_date} – {end_date} je už plný. Částku {amount} Kč vracíme na vaši kartu.",
+        ),
+        "en": (
+            "The summer course from {start_date} is full",
+            "Hello,\n\nyour payment for {child} came too late and the summer course of "
+            "{start_date} to {end_date} is already full. We are sending {amount} CZK back to "
+            "your card.",
+        ),
+    },
     # The office writes these itself.
     "broadcast": {"cs": ("{subject}", "{body}"), "en": ("{subject}", "{body}")},
 }

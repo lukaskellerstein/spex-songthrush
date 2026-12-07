@@ -27,7 +27,8 @@ ROUTERS = [setup_api.router, families.router, timetable_api.router, joining.rout
            makeups.router, broadcast.router, numbers.router, personal.router, concerts.router,
            summer.router]
 JOBS = [reenrolment.release_unanswered, makeups.money_back_at_term_end,
-        personal.delete_old_families, concerts.keep_clear, summer.forget_unpaid]
+        personal.delete_old_families, concerts.keep_clear, summer.forget_unpaid,
+        summer.cancel_small_courses]
 
 
 def create_app(settings: Settings, bus: Bus | None = None) -> FastAPI:

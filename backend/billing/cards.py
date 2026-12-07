@@ -12,6 +12,10 @@ class CardProvider(Protocol):
         """Did the money go through?"""
         ...
 
+    def refund(self, payment_id: str, amount: int) -> bool:
+        """Send the money back to the card. The same payment_id never pays back twice."""
+        ...
+
 
 class FakeCardProvider:
     """Offline test mode: no card, no network. The parent picks how the payment ends."""
@@ -21,6 +25,9 @@ class FakeCardProvider:
 
     def succeeded(self, payment_id: str, answer: str) -> bool:
         return answer == "success"
+
+    def refund(self, payment_id: str, amount: int) -> bool:
+        return True
 
 
 provider: CardProvider = FakeCardProvider()

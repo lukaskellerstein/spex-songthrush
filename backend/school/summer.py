@@ -36,6 +36,7 @@ START, MINUTES, DAYS = 9 * 60, 180, 5
 PLACES, MIN_AGE, MAX_AGE = 12, 7, 12
 HOLD = timedelta(minutes=15)
 SET_UP_AHEAD = timedelta(days=8)
+ENOUGH, CHECK_BEFORE = 6, timedelta(days=7)
 
 
 def last_day(course: SummerCourse) -> date:
@@ -313,8 +314,47 @@ def paid(session: Session, p: dict[str, Any]) -> None:
         booking.status = "paid"
         tell(session, booking, course, "summer_booked")
     else:
-        booking.status = "cancelled"
-        publish(session, "summer.refund", {"booking_id": booking.id})
+        full = course.status == "open"
+        cancel(session, booking, course, "summer_no_place" if full else "summer_cancelled")
+
+
+def cancel(
+    session: Session, booking: SummerBooking, course: SummerCourse, template: str
+) -> None:
+    """The place is free, the money goes back and the parent is told."""
+    booking.status = "cancelled"
+    publish(session, "summer.refund", {"booking_id": booking.id})
+    tell(session, booking, course, template)
+
+
+def cancel_small_courses(session: Session) -> None:
+    """Once for each course, after the day one week before it: six children, or none."""
+    query = select(SummerCourse).where(
+        SummerCourse.status == "open", SummerCourse.checked.is_(False),
+        SummerCourse.start < clock.today() + CHECK_BEFORE,
+    )
+    for course_id in [c.id for c in session.scalars(query)]:
+        course = locked(session, course_id)
+        paid_ = [b for b in taking(session, course.id) if b.status == "paid"]
+        last = course.start - CHECK_BEFORE
+        if sum(b.paid_on is not None and b.paid_on <= last for b in paid_) >= ENOUGH:
+            course.checked = True
+            continue
+        course.status = "cancelled"
+        for booking in paid_:
+            cancel(session, booking, course, "summer_cancelled")
+
+
+@router.post("/summer/bookings/{booking_id}/cancel", dependencies=[Depends(office)])
+def cancel_one(booking_id: str, session: Session = Depends(get_session)) -> dict[str, str]:
+    booking = found(session, SummerBooking, booking_id)
+    course = locked(session, booking.course_id)
+    session.refresh(booking)
+    if booking.status != "paid":
+        raise fail("wrong_state")
+    cancel(session, booking, course, "summer_booking_cancelled")
+    session.commit()
+    return {"status": booking.status}
 
 
 def payment_failed(session: Session, p: dict[str, Any]) -> None:

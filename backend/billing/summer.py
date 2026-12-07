@@ -2,6 +2,7 @@
 
 import csv
 import io
+import logging
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -74,6 +75,30 @@ def joined(session: Session, p: dict[str, Any]) -> None:
         payment.family_id = p["family_id"]
 
 
+def refund(session: Session, p: dict[str, Any]) -> None:
+    """The whole amount back to the card, once. If that fails, the office sends it by bank."""
+    payment = session.get(SummerPayment, p["booking_id"])
+    if payment is None or payment.status != "paid":
+        return
+    try:
+        done = cards.provider.refund(payment.id, payment.amount)
+    except Exception:
+        logging.getLogger("summer").exception("card refund failed")
+        done = False
+    if done:
+        payment.status, payment.refunded_on = "refunded", clock.today()
+        return
+    item = PayBack(
+        family_id=payment.family_id or "", family_name=payment.parent_name,
+        amount=payment.amount, created_on=clock.today(), invoice_id=None,
+        reason=f"Letní kurz od {payment.course_start:%d.%m.%Y}, {payment.child_name}: "
+        "vrácení na kartu se nezdařilo",
+    )
+    session.add(item)
+    session.flush()
+    payment.status, payment.pay_back_id = "refund_due", item.id
+
+
 def forget_unpaid(session: Session) -> None:
     session.execute(delete(SummerPayment).where(
         SummerPayment.status.in_(["started", "failed"]),
@@ -111,4 +136,4 @@ def accountant_file(session: Session = Depends(get_session)) -> Response:
     )
 
 
-HANDLERS = {"summer.held": held, "summer.joined": joined}
+HANDLERS = {"summer.held": held, "summer.joined": joined, "summer.refund": refund}

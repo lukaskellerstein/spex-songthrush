@@ -1,7 +1,7 @@
 // The summer course: dates, price, who is booked and the accountant's file.
 import { useState } from "react";
 import { api } from "../api";
-import { Form, Table, useData } from "../ui";
+import { Act, Form, Table, useData } from "../ui";
 import { day } from "./common";
 
 interface Course {
@@ -19,7 +19,7 @@ const BOOKING_STATE: Record<string, string> = { paid: "zaplaceno", cancelled: "z
 export function Summer({ director }: { director: boolean }) {
   const [courses, reload] = useData<Course[]>("school/summer/courses");
   const [chosen, setChosen] = useState("");
-  const [bookings] = useData<Booking[]>(chosen ? `school/summer/courses/${chosen}/bookings` : null);
+  const [bookings, reloadBookings] = useData<Booking[]>(chosen ? `school/summer/courses/${chosen}/bookings` : null);
   const course = courses?.find((c) => c.id === chosen);
   return (
     <section>
@@ -34,7 +34,8 @@ export function Summer({ director }: { director: boolean }) {
       />
       <p><a href="/api/billing/summer/payments.csv">Stáhnout platby a vratky pro účetní (CSV)</a></p>
       <h2>Nový kurz</h2>
-      <p>Pět dopolední od 9:00 do 12:00 v sále, pondělí až pátek v červenci.</p>
+      <p>Pět dopolední od 9:00 do 12:00 v sále, pondělí až pátek v červenci. Když týden před začátkem není
+        aspoň 6 dětí, kurz se sám zruší a peníze se vrátí na karty.</p>
       <Form
         submit="Založit kurz"
         done={reload}
@@ -55,9 +56,13 @@ export function Summer({ director }: { director: boolean }) {
             />
           )}
           <Table
-            head={["Dítě", "Věk", "Rodič", "E-mail", "Telefon", "Částka", "Platba"]}
+            head={["Dítě", "Věk", "Rodič", "E-mail", "Telefon", "Částka", "Platba", ""]}
             rows={bookings?.map((b) => [
               b.child, b.age, b.parent_name, b.email, b.phone, `${b.amount} Kč`, BOOKING_STATE[b.status],
+              b.status === "paid" && (
+                <Act label="Zrušit a vrátit peníze" done={() => { reload(); reloadBookings(); }}
+                  run={() => api("POST", `school/summer/bookings/${b.id}/cancel`)} />
+              ),
             ])}
           />
         </>
