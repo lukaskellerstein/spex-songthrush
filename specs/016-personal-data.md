@@ -34,5 +34,6 @@ The school holds data about children and must limit who sees it and how long it 
 - D6 2026-12-04 (build, st-sw0) now: sent events are dropped from each service's outbox after 30 days and the NATS stream keeps events 30 days, so a service that is down longer misses events · was: kept for ever · why: event payloads hold personal data
 - D7 2026-12-04 (build, st-sw0) now: a teacher's own students are those on the teacher's lessons from 14 days ago onwards; the new page "Moji žáci" shows them · was: not said · why: past students drop off
 - D8 2026-12-04 (build, st-sw0) now: the parent's download is one JSON file that the browser joins from /my/data of the four services · was: "one file" · why: no service reads another's data
+- D9 2026-12-07 (build, st-77i) now: a family that left is kept while it has a summer course that ended less than a year ago · was: deleted one year after it left (016) · why: its booking is still current
 
 ## Changes

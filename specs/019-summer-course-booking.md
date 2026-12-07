@@ -56,5 +56,10 @@ The school runs a summer course for children in July. Parents book a place and p
 - D15 2026-12-07 After the first booking the dates cannot change; a new price applies only to later bookings. (my pick, added while writing; not on the screen you approved)
 - D16 2026-12-07 A family with an overdue invoice can book, because it pays at once. (my pick, added while writing; not on the screen you approved)
 - D17 2026-12-07 A course must be set up at least 8 days before its start, so the one-week check (020) can run. (my pick, added while writing; not on the screen you approved)
+- D18 2026-12-07 (build, st-kfu) now: the hall is the room that holds the most people; a summer course needs it to hold 12 · was: not said · why: rooms have no "hall" mark
+- D19 2026-12-07 (build, st-kfu) now: every lesson booking and concert asks timetable.HELD_ROOMS and is refused with summer_course_then on a course morning in its room · was: not said · why: A3
+- D20 2026-12-07 (build, st-lvp) now: school and billing talk through summer.held, summer.paid, summer.failed, summer.joined and summer.refund; billing keeps summer_payments under the booking id · was: not said · why: billing keeps card payments and cannot read school's data
+- D21 2026-12-07 (build, st-3ip) now: the booking email goes only to the address that booked, and any email.requested template can use {url} · was: not said · why: one email for one booking
+- D22 2026-12-07 (build, st-77i) now: a family is "known only from a summer course" when a booking made it and it has no application and no place · was: not said · why: a family the office added is not deleted for booking
 
 ## Changes

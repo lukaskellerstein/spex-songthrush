@@ -36,5 +36,7 @@ A summer course with too few children does not run, and the parents must get the
 - D4 2026-12-07 A failed refund goes on the to-pay-back list. (my pick, ok)
 - D5 2026-12-07 Only paid bookings count; a place held during payment does not. (my pick, added while writing; not on the screen you approved)
 - D6 2026-12-07 If the system was off at the time of the check, it cancels when it runs again. (my pick, added while writing; not on the screen you approved)
+- D7 2026-12-07 (build, st-5oe) now: a payment that comes when the course is full is refunded with its own "course is full" email · was: not said · why: the cancellation email would be wrong
+- D8 2026-12-07 (build, st-d3i) now: the office can cancel a paid booking at any time, also after the course has started · was: not said · why: the office decides each case
 
 ## Changes
