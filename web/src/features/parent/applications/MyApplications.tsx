@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { api } from "../../../api/client";
 import { useGet, useSend } from "../../../api/hooks";
+import { HeldBack } from "../../../components/HeldBack";
 import { ErrorText, Section, Table } from "../../../components/ui";
 
 type Application = {
@@ -15,6 +16,7 @@ export function MyApplications() {
   const answer = useSend(({ id, action }: { id: string; action: "accept" | "decline" }) => api("school", `/offers/${id}/${action}`, { method: "POST" }));
   return (
     <Section title={t("nav.myApplications")}>
+      {applications.data?.some((a) => a.state === "offered") && <HeldBack />}
       <Table rows={applications.data} columns={[
         [t("apply.childName"), (a) => a.child_name],
         [t("setup.course"), (a) => (i18n.language === "en" ? a.course_en : a.course_cs)],

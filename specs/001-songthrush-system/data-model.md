@@ -61,6 +61,9 @@ follow family contacts from school.
 - the lesson created by a booking never creates a right of its own;
 - booking refused while the family is blocked.
 
+A blocked family also gets no place in a coming term
+([002](../002-unpaid-blocks-next-term/spec.md)).
+
 ## billing
 
 | Entity | Fields | Rules |

@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { api } from "../../../api/client";
 import { useGet, useSend } from "../../../api/hooks";
+import { HeldBack } from "../../../components/HeldBack";
 import { ErrorText, Section, Table } from "../../../components/ui";
 
 type Enrolment = { id: string; student: string; course_cs: string; course_en: string; teacher: string; weekday: number; start: string; state: string; term_id: string };
@@ -15,6 +16,7 @@ export function Confirmation() {
   return (
     <Section title={t("nav.confirmation")}>
       <p className="muted">{t("continuation.explain")}</p>
+      <HeldBack />
       <Table rows={enrolments.data?.filter((e) => e.state !== "ended")} columns={[
         [t("accounts.name"), (e) => e.student],
         [t("setup.course"), (e) => (i18n.language === "en" ? e.course_en : e.course_cs)],

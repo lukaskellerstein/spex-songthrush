@@ -6,12 +6,11 @@ from typing import Any
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.db import timetable
+from app.db import holds, timetable
 from app.db.models import (
     Course,
     Enrolment,
     Excuse,
-    FamilyBlock,
     Lesson,
     MakeupBooking,
     MakeupExpiry,
@@ -105,11 +104,6 @@ def offers_for(session: Session, original: Lesson) -> list[MakeupOffer]:
     ]
 
 
-def is_blocked(session: Session, family_id: uuid.UUID) -> bool:
-    block = session.get(FamilyBlock, family_id)
-    return bool(block and block.blocked)
-
-
 def book(
     session: Session, participant: Participant, offer_id: uuid.UUID
 ) -> tuple[MakeupBooking, Lesson]:
@@ -117,7 +111,7 @@ def book(
     original = session.get(Lesson, participant.lesson_id)
     student = session.get(Student, participant.student_id)
     assert original and student
-    if is_blocked(session, student.family_id):
+    if holds.is_blocked(session, student.family_id):
         raise conflict("family_blocked")
     reason = makeup.refusal(missed(participant, original), bookings_of(session, student.id))
     if reason:

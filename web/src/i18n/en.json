@@ -228,6 +228,7 @@
   "lesson_started": "The lesson has already started.",
   "already_excused": "Already excused.",
   "family_blocked": "Make-up lessons cannot be booked until the overdue invoice is paid.",
+  "family_held_back": "The family has an invoice unpaid 30 days after its due date. No place in a coming term can be given until it is paid.",
   "no_right": "This lesson gives no make-up.",
   "already_used": "The make-up has already been used.",
   "excused_limit": "This term's make-up for an excused lesson is already used.",
@@ -408,6 +409,7 @@
   "retry": "Try again"
  },
  "continuation": {
+  "unpaid": "Unpaid",
   "explain": "Confirm that your child goes on. An unconfirmed place is released after the date.",
   "by": "confirm by {{day}}",
   "confirm": "Confirm",

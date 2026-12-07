@@ -228,6 +228,7 @@
   "lesson_started": "Hodina už začala.",
   "already_excused": "Už je omluveno.",
   "family_blocked": "Náhradní hodiny nelze rezervovat, dokud není zaplacena dlužná faktura.",
+  "family_held_back": "Rodina má fakturu nezaplacenou 30 dní po splatnosti. Dokud nebude zaplacena, nelze přidělit místo v dalším pololetí.",
   "no_right": "Za tuto hodinu náhrada nenáleží.",
   "already_used": "Náhrada už je vyčerpaná.",
   "excused_limit": "V tomto pololetí už byla náhrada za omluvenou hodinu využita.",
@@ -408,6 +409,7 @@
   "retry": "Zkusit znovu"
  },
  "continuation": {
+  "unpaid": "Nezaplaceno",
   "explain": "Potvrďte, že dítě pokračuje. Nepotvrzené místo po termínu uvolníme.",
   "by": "potvrdit do {{day}}",
   "confirm": "Potvrdit",

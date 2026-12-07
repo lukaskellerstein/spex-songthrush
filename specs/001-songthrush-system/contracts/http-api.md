@@ -50,7 +50,8 @@ The UI translates codes. Writes need the header `X-Requested-With`.
 | `POST /invoice-runs/preview`, `POST /invoice-runs` (idempotent) | O |
 | `GET /invoices`, `GET /invoices/{id}/document?lang` | P own, O |
 | `POST /invoices/{id}/credit-notes`, `GET /families/{id}/credit`, `POST /families/{id}/repayments` | O |
-| `GET /unpaid`, `GET /money-to-repay` | O, D |
+| `GET /unpaid` (a parent gets their own family's) | O, D, P |
+| `GET /money-to-repay` | O, D |
 | `POST /statements` (file), `GET /statement-rows?state`, `POST /statement-rows/{id}/resolve` | O |
 | `POST /invoices/{id}/card-payments`, `GET /card-payments/{id}` | P |
 | `/test-card/{ref}` (fake provider page) | P |

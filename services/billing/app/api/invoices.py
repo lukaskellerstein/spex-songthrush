@@ -187,14 +187,16 @@ def repayment(
     return {"balance": accounts.balance(session, ident)}
 
 
-@router.get("/unpaid", dependencies=[Depends(office)])
-def unpaid(session: Tx) -> list[dict[str, Any]]:
-    """Invoices still unpaid thirty days after they were due."""
+@router.get("/unpaid")
+def unpaid(session: Tx, identity: Identity = Depends(reader)) -> list[dict[str, Any]]:
+    """Invoices still unpaid thirty days after they were due; a parent's own only."""
     query = (
         select(Invoice)
         .where(Invoice.state == "issued", Invoice.due_on <= clock.today() - accounts.BLOCK_AFTER)
         .order_by(Invoice.due_on)
     )
+    if identity.role == "parent":
+        query = query.where(Invoice.family_id == uuid.UUID(identity.family_id))
     return [describe(session, i) for i in session.scalars(query)]
 
 

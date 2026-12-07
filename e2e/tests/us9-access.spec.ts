@@ -66,7 +66,7 @@ const ENDPOINTS: [string, string, Who[]][] = [
   ["POST", `billing/invoices/${X}/credit-notes`, ["office"]],
   ["GET", `billing/families/${X}/credit`, ["office"]],
   ["POST", `billing/families/${X}/repayments`, ["office"]],
-  ["GET", "billing/unpaid", ["office"]],
+  ["GET", "billing/unpaid", ["office", "parent"]],
   ["GET", "billing/money-to-repay", ["office"]],
   ["POST", "billing/statements", ["office"]],
   ["GET", "billing/statement-rows", ["office"]],
@@ -180,6 +180,8 @@ test("no cross-role, cross-family or cross-teacher request succeeds", async ({ p
   ] as const) {
     expect((await send(parent, method, path)).status(), `${method} ${path}`).toBe(404);
   }
+  const overdue: { family_id: string }[] = await (await send(parent, "GET", "billing/unpaid")).json();
+  expect(overdue.filter((i) => i.family_id !== mine.familyId)).toEqual([]);
   for (const service of ["identity", "school", "billing", "messages"]) {
     expect((await send(parent, "GET", `${service}/internal/pending`)).status(), `${service} internal`).toBe(404);
   }

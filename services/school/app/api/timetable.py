@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db import timetable
+from app.db import holds, timetable
 from app.db.models import Course, Enrolment, Group, Room, Student, Teacher, Term
 from common.api import Tx, get_or_404, row
 from common.auth import Identity, require
@@ -138,11 +138,16 @@ def enrolments(
 @router.post("/enrolments", status_code=201)
 def enrol(body: EnrolmentIn, session: Tx, _: Identity = Depends(office)) -> dict[str, Any]:
     student = get_or_404(session, Student, body.student_id)
-    if body.group_id:
+    group = get_or_404(session, Group, body.group_id) if body.group_id else None
+    # Here and not in the booking itself: opening confirmation still reserves places (002 FR-007).
+    term_id = group.term_id if group else body.term_id
+    assert term_id
+    holds.refuse_new_place(session, student.family_id, get_or_404(session, Term, term_id))
+    if group:
         enrolment = timetable.enrol_group(
             session,
             student=student,
-            group=get_or_404(session, Group, body.group_id),
+            group=group,
             starts_on=body.starts_on,
         )
     else:

@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.db import publish, timetable
+from app.db import holds, publish, timetable
 from app.db.models import Course, Enrolment, Group, Lesson, Participant, Student, Term
 from common import clock
 from common.web import ApiError, conflict
@@ -120,6 +120,9 @@ def confirm(session: Session, enrolment: Enrolment, by_parent: bool) -> None:
         raise conflict("cannot_change")
     if by_parent and term.confirm_by and clock.today() > term.confirm_by:
         raise conflict("confirmation_closed")
+    student = session.get(Student, enrolment.student_id)
+    assert student
+    holds.refuse(session, student.family_id)
     enrolment.state = "active"
     timetable.publish_enrolment(session, enrolment)
 

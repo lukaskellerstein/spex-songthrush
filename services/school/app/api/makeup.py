@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db import makeup, timetable
+from app.db import holds, makeup, timetable
 from app.db.models import (
     Course,
     Lesson,
@@ -142,7 +142,7 @@ def my_rights(session: Tx, identity: Identity = Depends(parent)) -> dict[str, An
                 {"id": booking.id, "child": student.name, "day": lesson.day, "start": lesson.start}
             )
     return {
-        "blocked": makeup.is_blocked(session, family_id),
+        "blocked": holds.is_blocked(session, family_id),
         "rights": rights_found,
         "booked": booked,
     }

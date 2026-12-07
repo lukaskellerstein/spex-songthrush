@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db import applications, timetable
+from app.db import applications, holds, timetable
 from app.db.models import (
     Application,
     Course,
@@ -200,6 +200,7 @@ def offer(
             raise ApiError(400, "invalid_input", fields=["term_id", "teacher_id", "room_id"])
         term = get_or_404(session, Term, body.term_id)
     assert term
+    holds.refuse_new_place(session, student.family_id, term)
     # A child joining during the term starts now and pays for what is left (FR-015).
     starts_on = body.starts_on or max(term.first_day, clock.today())
     if group:
@@ -303,6 +304,9 @@ def accept(ident: uuid.UUID, session: Tx, identity: Identity = Depends(parent)) 
     enrolment = session.get(Enrolment, application.enrolment_id)
     student = session.get(Student, application.student_id)
     assert enrolment and student
+    term = session.get(Term, enrolment.term_id)
+    assert term
+    holds.refuse_new_place(session, student.family_id, term)
     applications.move_to(application, "accepted")
     timetable.start_from(session, enrolment, clock.today())
     enrolment.state = "active"
