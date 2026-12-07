@@ -78,6 +78,18 @@ The office and teachers sign in on the first page. The screens are in Czech.
 - *Platby*: load the bank statement; sort the rows that did not match; look at who has not
   paid; send back by bank what is on the to-return list and mark it.
 
+**The summer course** (*Letní kurz*)
+- The office sets up the course with its first day, a Monday in July, at least 8 days ahead.
+  It runs Monday to Friday, 9:00 to 12:00, in the hall (the room that holds the most people).
+  The director then sets the price; only with a price can parents book.
+- Parents book and pay by card at <http://localhost:8080/parent/summer>, with no sign-in and
+  no invoice. At most 12 children, from 7 to 12 years.
+- With fewer than 6 paid bookings at the end of the day one week before the start, the system
+  cancels the course by itself, sends the money back to the cards and emails the parents.
+- To cancel one child (for example when ill), open the course and press
+  *Zrušit a vrátit peníze*. If a card refund fails, it appears on the to-return list in *Platby*.
+- For the accountant, download the file of payments and refunds on the same page.
+
 **After each month**
 - *Odměny učitelů*: close the month (every lesson must be marked) and download the file for
   the accountant. A closed month cannot be changed.
