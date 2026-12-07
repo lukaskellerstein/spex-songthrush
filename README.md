@@ -67,6 +67,9 @@ The office and teachers sign in on the first page. The screens are in Czech.
 
 **Before each term**
 1. *Další pololetí*: ask families whether they go on.
+   A family with an invoice more than 30 days overdue is marked in the list. It cannot confirm,
+   and you cannot offer or add it a place in a term that has not started, until it pays. Its
+   time is kept only until the confirmation date, so load the bank statement just before it.
 2. *Faktury*: two weeks before the term the drafts are ready. Check them, then
    *Odeslat všechny návrhy*. Money back for lessons not made up is recorded after a term ends,
    so send the February invoices after 31 January if it should be on them.
