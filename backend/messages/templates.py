@@ -138,6 +138,20 @@ TEMPLATES: dict[str, dict[str, tuple[str, str]]] = {
             "If you have already paid, thank you, and please ignore this message.",
         ),
     },
+    "summer_booked": {
+        "cs": (
+            "Letní kurz od {start_date}: {child}",
+            "Dobrý den,\n\nmísto na letním kurzu pro dítě {child} je rezervované a zaplacené.\n"
+            "Kdy: {start_date} – {end_date}, každý den {from}–{to}.\n"
+            "Zaplaceno kartou: {amount} Kč.\n\nRezervaci najdete po přihlášení: {url}/parent",
+        ),
+        "en": (
+            "Summer course from {start_date}: {child}",
+            "Hello,\n\n{child}'s place on the summer course is booked and paid.\n"
+            "When: {start_date} to {end_date}, every day {from}–{to}.\n"
+            "Paid by card: {amount} CZK.\n\nSign in to see the booking: {url}/parent",
+        ),
+    },
     # The office writes these itself.
     "broadcast": {"cs": ("{subject}", "{body}"), "en": ("{subject}", "{body}")},
 }
@@ -153,7 +167,7 @@ def long_date(iso: str, language: str) -> str:
 def render(template: str, language: str, params: dict[str, Any]) -> tuple[str, str]:
     language = "en" if language == "en" else "cs"
     values = dict(params)
-    for key in ("date", "start_date", "deadline", "due"):
+    for key in ("date", "start_date", "end_date", "deadline", "due"):
         if key in values:
             values[key] = long_date(values[key], language)
     if "weekday" in values:

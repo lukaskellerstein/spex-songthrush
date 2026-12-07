@@ -9,6 +9,7 @@ import { MyLessons } from "./Lessons";
 import { MyMakeups } from "./Makeups";
 import { MyData } from "./MyData";
 import { GoOn } from "./Reenrolment";
+import { BookSummer, MySummer } from "./Summer";
 
 // Every page a signed-in parent has. The first is the start page.
 export const PARENT_PAGES: { path: string; label: Key; element: ReactNode }[] = [
@@ -19,6 +20,7 @@ export const PARENT_PAGES: { path: string; label: Key; element: ReactNode }[] = 
   { path: "next-term", label: "parent.nav.goon", element: <GoOn /> },
   { path: "messages", label: "parent.nav.choices", element: <MyChoices /> },
   { path: "invoices", label: "parent.nav.invoices", element: <MyInvoices /> },
+  { path: "summer-bookings", label: "parent.nav.summer", element: <MySummer /> },
   { path: "concerts", label: "parent.nav.concerts", element: <MyConcerts /> },
   { path: "data", label: "parent.nav.data", element: <MyData /> },
 ];
@@ -26,5 +28,6 @@ export const PARENT_PAGES: { path: string; label: Key; element: ReactNode }[] = 
 // Pages that need no sign-in.
 export const PUBLIC_PAGES: { path: string; label: Key; element: ReactNode }[] = [
   { path: "apply", label: "parent.apply.title", element: <Apply /> },
+  { path: "summer", label: "parent.summer.title", element: <BookSummer /> },
   { path: "privacy", label: "parent.privacy.title", element: <Privacy /> },
 ];

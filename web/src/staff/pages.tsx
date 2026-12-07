@@ -15,6 +15,7 @@ import { Numbers } from "./Numbers";
 import { Pay } from "./Pay";
 import { Payments } from "./Payments";
 import { Reenrolment } from "./Reenrolment";
+import { Summer } from "./Summer";
 import { Timetable } from "./Timetable";
 import { Courses, Rooms, SchoolYears } from "./Setup";
 import { MyHours, Teachers } from "./Teachers";
@@ -42,6 +43,7 @@ export const STAFF_PAGES: Page[] = [
   { path: "/lessons", label: "Moje lekce", roles: ["teacher"], element: () => <MyLessons /> },
   { path: "/my-students", label: "Moji žáci", roles: ["teacher"], element: () => <MyStudents /> },
   { path: "/concerts", label: "Koncerty", roles: MANAGERS, element: () => <Concerts /> },
+  { path: "/summer", label: "Letní kurz", roles: MANAGERS, element: (me) => <Summer director={me.role === "director"} /> },
   { path: "/families", label: "Rodiny", roles: MANAGERS, element: () => <Families /> },
   { path: "/rooms", label: "Učebny", roles: MANAGERS, element: () => <Rooms /> },
   { path: "/years", label: "Školní rok", roles: MANAGERS, element: () => <SchoolYears /> },

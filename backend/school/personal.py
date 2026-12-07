@@ -5,7 +5,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from common import clock
@@ -13,7 +13,7 @@ from common.auth import Principal, require
 from common.events import publish
 from common.service import get_session
 from common.web import fail, found, row
-from school import families
+from school import families, summer
 from school.models import (
     Application,
     ConcertItem,
@@ -27,6 +27,7 @@ from school.models import (
     Right,
     Slot,
     Student,
+    SummerBooking,
     Term,
 )
 from school.views import student_name
@@ -111,6 +112,7 @@ def my_data(
         "money_back": [row(x) for x in of_students(MoneyBack)],
         "next_term_answers": [row(x) for x in of_students(Confirmation)],
         "concert_pieces": [row(x) for x in of_students(ConcertItem)],
+        "summer_bookings": summer.download(session, family.id),
     }
 
 
@@ -161,6 +163,7 @@ def delete_family(session: Session, family: Family) -> None:
         for item in session.scalars(select(model).where(model.student_id.in_(ids))):
             session.delete(item)
         session.flush()
+    session.execute(delete(SummerBooking).where(SummerBooking.family_id == family.id))
     for item in [*students, *parents]:
         session.delete(item)
     session.flush()
@@ -168,7 +171,9 @@ def delete_family(session: Session, family: Family) -> None:
 
 
 def delete_old_families(session: Session) -> None:
-    """Daily: one year after a family left."""
-    query = select(Family).where(Family.left_on <= a_year_before(clock.today()))
-    for family in session.scalars(query).all():
-        delete_family(session, family)
+    """Daily: one year after a family left, or after the summer course it only came for."""
+    limit = a_year_before(clock.today())
+    recent = summer.came_since(session, limit)
+    left = set(session.scalars(select(Family.id).where(Family.left_on <= limit)))
+    for family_id in sorted((left | summer.only_summer(session)) - recent):
+        delete_family(session, found(session, Family, family_id))

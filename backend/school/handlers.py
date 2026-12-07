@@ -3,6 +3,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from common.events import Handler
+from school import summer
 from school.attendance import month_closed
 from school.models import Family, Teacher
 
@@ -27,4 +28,5 @@ HANDLERS: dict[str, Handler] = {
     "account.changed": account_changed,
     "month.closed": month_closed,
     "family.blocked": family_blocked,
+    **summer.HANDLERS,
 }

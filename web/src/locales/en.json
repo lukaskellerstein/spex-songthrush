@@ -136,5 +136,22 @@
   "parent.nav.concerts": "Concerts",
   "parent.concerts.title": "Concerts",
   "parent.concerts.none": "No concert with your children is planned yet.",
-  "parent.concerts.teacher": "teacher:"
+  "parent.concerts.teacher": "teacher:",
+  "parent.nav.summer": "Summer course",
+  "parent.summer.title": "Summer course",
+  "parent.summer.book": "Book a place",
+  "parent.summer.none": "No course can be booked right now.",
+  "parent.summer.ages": "Ages",
+  "parent.summer.price": "Price for one child",
+  "parent.summer.left": "Places left",
+  "parent.summer.pay": "Book and pay by card",
+  "parent.summer.held": "We hold the place for 15 minutes.",
+  "parent.summer.booked": "The place is booked and paid. We have sent you an email.",
+  "parent.summer.status.paid": "Paid",
+  "parent.summer.status.cancelled": "Cancelled, the money goes back",
+  "parent.error.wrong_age": "The child must be 7 to 12 on the first day of the course.",
+  "parent.error.already_booked": "This child already has a place.",
+  "parent.error.course_full": "The course is full.",
+  "parent.error.course_closed": "This course can no longer be booked.",
+  "parent.error.hold_expired": "The time to pay has run out. Please book again."
 }

@@ -62,6 +62,39 @@ def public_courses(session: Session = Depends(get_session)) -> list[dict[str, An
     return [{k: getattr(c, k) for k in keys} for c in session.scalars(query)]
 
 
+def join_family(
+    session: Session, *, email: str, parent_name: str, phone: str,
+    language: Literal["cs", "en"] | str, child: families.StudentIn,
+) -> tuple[Family, Student, bool]:
+    """The family with this address, or a new one, and the child in it."""
+    parent = session.scalar(select(Parent).where(Parent.email == email))
+    if parent is None:
+        family = families.save_family(
+            session,
+            Family(),
+            families.FamilyIn.model_validate({
+                "name": child.last_name,
+                "language": language,
+                "parents": [{"name": parent_name, "email": email, "phone": phone}],
+                "students": [child.model_dump()],
+            }),
+        )
+        session.flush()
+        return family, families.students_of(session, family.id)[0], True
+    # A known address: add the child, but change nothing the family has.
+    family = found(session, Family, parent.family_id)
+    same = [
+        s for s in families.students_of(session, family.id)
+        if (s.first_name, s.last_name, s.birth_date)
+        == (child.first_name, child.last_name, child.birth_date)
+    ]
+    student = same[0] if same else Student(family_id=family.id, **child.model_dump(
+        exclude={"id"}))
+    session.add(student)
+    families.announce(session, family)
+    return family, student, False
+
+
 @router.post("/public/apply", status_code=201)
 def apply(body: Apply, session: Session = Depends(get_session)) -> dict[str, str]:
     if not body.privacy:
@@ -73,32 +106,10 @@ def apply(body: Apply, session: Session = Depends(get_session)) -> dict[str, str
     child = families.StudentIn(
         first_name=body.first_name, last_name=body.last_name, birth_date=body.birth_date
     )
-    parent = session.scalar(select(Parent).where(Parent.email == email))
-    if parent is None:
-        family = families.save_family(
-            session,
-            Family(),
-            families.FamilyIn(
-                name=body.last_name,
-                language=body.language,
-                parents=[families.ParentIn(name=body.parent_name, email=email, phone=body.phone)],
-                students=[child],
-            ),
-        )
-        session.flush()
-        student = families.students_of(session, family.id)[0]
-    else:
-        # A known address: add the child, but change nothing the family has.
-        family = found(session, Family, parent.family_id)
-        same = [
-            s for s in families.students_of(session, family.id)
-            if (s.first_name, s.last_name, s.birth_date)
-            == (child.first_name, child.last_name, child.birth_date)
-        ]
-        student = same[0] if same else Student(family_id=family.id, **child.model_dump(
-            exclude={"id"}))
-        session.add(student)
-        families.announce(session, family)
+    family, student, _ = join_family(
+        session, email=email, parent_name=body.parent_name, phone=body.phone,
+        language=body.language, child=child,
+    )
     now = clock.now()
     session.add(
         Application(

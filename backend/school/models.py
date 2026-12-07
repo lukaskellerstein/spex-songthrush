@@ -331,3 +331,40 @@ class ConcertItem(Base):
     student_id: Mapped[str] = ref("students.id")
     teacher_id: Mapped[str] = ref("teachers.id")
     piece: Mapped[str] = mapped_column(String(200))
+
+
+class SummerCourse(Base):
+    """Five mornings in July. The times, places and ages are the same every year."""
+
+    __tablename__ = "summer_courses"
+    id: Mapped[str] = pk()
+    start: Mapped[date]  # a Monday
+    room_id: Mapped[str] = ref("rooms.id")
+    price: Mapped[int | None]  # whole CZK for one child, set by the director
+    status: Mapped[str] = mapped_column(String(10), default="open")  # open | cancelled
+    checked: Mapped[bool] = mapped_column(default=False)  # enough children a week before
+
+
+class SummerBooking(Base):
+    """One child on one summer course, with what the parent typed."""
+
+    __tablename__ = "summer_bookings"
+    id: Mapped[str] = pk()
+    course_id: Mapped[str] = ref("summer_courses.id")
+    # Set once it is paid.
+    family_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    student_id: Mapped[str | None] = mapped_column(String(36))
+    made_family: Mapped[bool] = mapped_column(default=False)
+    parent_name: Mapped[str] = mapped_column(String(200))
+    email: Mapped[str] = mapped_column(String(254))
+    phone: Mapped[str] = mapped_column(String(30))
+    language: Mapped[str] = mapped_column(String(2))
+    first_name: Mapped[str] = mapped_column(String(100))
+    last_name: Mapped[str] = mapped_column(String(100))
+    birth_date: Mapped[date]
+    amount: Mapped[int]
+    status: Mapped[str] = mapped_column(String(10))  # held | paid | failed | cancelled
+    held_until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    privacy_ack_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    paid_on: Mapped[date | None]

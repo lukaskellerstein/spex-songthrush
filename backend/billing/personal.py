@@ -20,6 +20,7 @@ from billing.models import (
     PayBack,
     Place,
     Rental,
+    SummerPayment,
 )
 from common import clock
 from common.auth import Principal, require
@@ -58,6 +59,7 @@ def my_data(
         "money_back": [row(x) for x in mine(Credit)],
         "sent_back_to_you": [row(x) for x in mine(PayBack)],
         "places": [row(x) for x in mine(Place)],
+        "summer_payments": [row(x) for x in mine(SummerPayment)],
     }
 
 
@@ -72,6 +74,11 @@ def family_deleted(session: Session, p: dict[str, Any]) -> None:
             **invoice.customer,
             "parents": [{"name": x["name"], "email": ""} for x in invoice.customer["parents"]],
         }
+    # Payment records stay ten years: who, for which child, how much.
+    for payment in session.scalars(
+        select(SummerPayment).where(SummerPayment.family_id == family_id)
+    ):
+        payment.email = ""
     for model in (Charge, Credit, Place):
         session.execute(delete(model).where(model.family_id == family_id))
     # An instrument that never came back stays on record.
@@ -90,4 +97,5 @@ def delete_old_invoices(session: Session) -> None:
         session.execute(delete(PayBack).where(PayBack.invoice_id == invoice.id))
         session.delete(invoice)
     session.execute(delete(PayBack).where(PayBack.paid_on < keep_from))
+    session.execute(delete(SummerPayment).where(SummerPayment.paid_on < keep_from))
     session.execute(delete(BankRow).where(BankRow.date < keep_from))

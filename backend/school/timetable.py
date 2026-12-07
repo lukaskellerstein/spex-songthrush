@@ -99,6 +99,10 @@ def check_hours(
         raise fail("outside_teacher_hours")
 
 
+# Rooms kept for something that is not a lesson. Every booking asks, weekly ones too.
+HELD_ROOMS: list[Callable[[Session, date, int, int, str], None]] = []
+
+
 def check_clashes(
     session: Session,
     dates: Iterable[date],
@@ -141,6 +145,10 @@ def check_clashes(
             )
         ):
             raise fail("student_busy")
+    if room_id:
+        for held in HELD_ROOMS:
+            for day in dates:
+                held(session, day, start, end, room_id)
     # A weekly time is not refused for one concert evening: that lesson gives way (018).
     if one_off and teacher_id and room_id:
         for booking in EXTRA_BOOKINGS:

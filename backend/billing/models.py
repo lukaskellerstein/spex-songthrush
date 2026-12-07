@@ -1,6 +1,6 @@
-from datetime import date
+from datetime import date, datetime
 
-from sqlalchemy import JSON, String, UniqueConstraint, false
+from sqlalchemy import JSON, DateTime, String, UniqueConstraint, false
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from common.web import new_id
@@ -242,6 +242,27 @@ class CardPayment(Base):
     invoice_id: Mapped[str] = key()
     amount: Mapped[int]
     status: Mapped[str] = mapped_column(String(10))  # started | paid | failed
+
+
+class SummerPayment(Base):
+    """The card payment for one summer booking, under the booking's id. There is no invoice."""
+
+    __tablename__ = "summer_payments"
+    id: Mapped[str] = pk()
+    course_id: Mapped[str] = mapped_column(String(36))
+    course_start: Mapped[date]
+    amount: Mapped[int]
+    parent_name: Mapped[str] = mapped_column(String(200))
+    email: Mapped[str] = mapped_column(String(254))
+    child_name: Mapped[str] = mapped_column(String(201))
+    family_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    held_until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # started | paid | failed | refunded | refund_due (the card refund failed)
+    status: Mapped[str] = mapped_column(String(10))
+    paid_on: Mapped[date | None]
+    refunded_on: Mapped[date | None]
+    pay_back_id: Mapped[str | None] = mapped_column(String(36))
 
 
 # --- teachers' pay -------------------------------------------------------------------------

@@ -90,7 +90,8 @@ def handlers(messenger: Messenger, public_url: str) -> dict[str, Handler]:
 
     def email_requested(session: Session, p: dict[str, Any]) -> None:
         """One email to one address: {to, language, template, params}."""
-        subject, body = render(p["template"], p["language"], p["params"])
+        params = {"url": public_url, **p["params"]}
+        subject, body = render(p["template"], p["language"], params)
         messenger.send_email(
             session,
             p["_event_id"],

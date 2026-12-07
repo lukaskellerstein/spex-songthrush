@@ -11,7 +11,7 @@ from common import clock
 from common.auth import require
 from common.service import get_session
 from common.web import fail
-from school import notify
+from school import notify, summer
 from school.models import Family, Place, Slot, Student, Term
 
 router = APIRouter()
@@ -30,7 +30,7 @@ def recipients(session: Session, scope: str, id_: str | None) -> list[str]:
     or later."""
     if scope == "all":
         query = select(Family.id).where(Family.left_on.is_(None))
-        return sorted(session.scalars(query))
+        return sorted(set(session.scalars(query)) - summer.only_summer(session))
     if not id_:
         raise fail("missing_target")
     column = Slot.teacher_id if scope == "teacher" else Slot.course_id

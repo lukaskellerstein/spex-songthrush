@@ -159,6 +159,8 @@ def save(session: Session, concert: Concert, body: ConcertIn) -> Concert:
     if moment(body.date, body.start) <= clock.now():
         raise fail("in_the_past")
     found(session, Room, body.room_id)
+    for held in timetable.HELD_ROOMS:
+        held(session, body.date, body.start, body.start + body.minutes, body.room_id)
     query = select(Concert).where(Concert.date == body.date, Concert.room_id == body.room_id)
     for other in session.scalars(query):
         if other.id != concert.id and overlaps(other, body.start, body.start + body.minutes):
