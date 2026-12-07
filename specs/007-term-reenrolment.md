@@ -44,6 +44,8 @@ Before each term, current students confirm that they go on, so that free places 
 - D9 2026-12-07 Unpaid is the rule of 013: a partly paid invoice still counts, a cancelled one does not. "Next term" is any term not started. (my pick, ok: "you decide")
 - D10 2026-12-07 "At once" means when the payment is recorded: card immediately, bank transfer when the statement is loaded. (my pick, ok: "you decide")
 - D11 2026-12-07 The confirmation email says that payment comes first, and follows the family's choice about these emails. (my pick, ok: "you decide")
+- D12 2026-12-07 (build, st-cn6.3) now: an offer that an unpaid family cannot accept stays held until the family pays or declines, or the office withdraws it · was: not said · why: paying must put everything back at once
+- D13 2026-12-07 (build, st-cn6.3) now: whether a term has started is judged on the day of the action, so on and after its first day an offer or a place in it is allowed also for an unpaid family · was: not said · why: it is then the current term
 
 ## Changes
 - 2026-12-07 Unpaid families get no next-term place (A5-A9) · "a family that has not paid 30 days after the due date cannot be offered a place for the next term" · st-cn6.1, st-cn6.2, st-cn6.3, st-cn6.4
