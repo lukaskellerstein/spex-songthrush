@@ -19,3 +19,11 @@ These, with `IDEA.md`, are the specification.
   still take place) goes on the following invoice. A family with no following
   invoice appears on an office list and is paid by hand. In practice term 1
   money back reaches the September invoice.
+- Unpaid invoices and the next term (owners): a family that has not paid 30 days
+  after the due date cannot be offered a place for the next term, the office sees
+  that in the list of students who go on, and paying restores everything at once.
+- How that works (the developer's choice, for the owners to check): the student's
+  usual time is held, not offered, until the confirmation date, then released.
+  "Next term" means any term that has not started, so new offers, for example to
+  a sibling, are refused too. A place already confirmed stays. The email that
+  explains the hold always goes, whatever the parent's message choices.

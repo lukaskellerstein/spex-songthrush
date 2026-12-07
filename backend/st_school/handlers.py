@@ -1,6 +1,7 @@
 from sqlalchemy.dialects.postgresql import insert
 
-from .models import ClosedMonth, Family, Teacher
+from . import joining
+from .models import ClosedMonth, Teacher
 
 
 def account_saved(s, p):
@@ -14,8 +15,7 @@ def account_saved(s, p):
 
 
 def block_changed(s, p):
-    if f := s.get(Family, p["family_id"]):
-        f.blocked = p["blocked"]
+    joining.set_late(s, p["family_id"], p["blocked"])
 
 
 def month_closed(s, p):

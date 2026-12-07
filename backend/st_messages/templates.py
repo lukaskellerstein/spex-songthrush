@@ -23,6 +23,15 @@ T = {
         "en": ("Do you continue? Please confirm by {date}", "Does {student_name} continue next term? ({course} with "
                "{teacher_name}, {weekday} at {time})\nPlease confirm by {date} at {url}. Without that the place "
                "goes to the waiting list.")},
+    "held": {
+        "cs": ("Místo na další pololetí čeká na platbu", "{student_name} má neuhrazenou fakturu více než 30 dní po "
+               "splatnosti, proto zatím nemůžeme místo na další pololetí nabídnout ({course}, {teacher_name}, "
+               "{weekday} v {time}).\nČas držíme do {date}. Po zaplacení vám hned pošleme nabídku k potvrzení. "
+               "Zaplatit můžete na {url}"),
+        "en": ("The place for next term is waiting for a payment", "An invoice is unpaid more than 30 days after its "
+               "due date, so we cannot yet offer {student_name} a place next term ({course} with {teacher_name}, "
+               "{weekday} at {time}).\nWe hold the time until {date}. Once you pay, we send you the offer to confirm. "
+               "You can pay at {url}")},
     "lapsed": {
         "cs": ("Místo nebylo potvrzeno", "Do {date} jsme nedostali potvrzení, místo pro {student_name} ({course}, "
                "{weekday} v {time}) jsme proto uvolnili. Pokud je to omyl, ozvěte se prosím kanceláři."),

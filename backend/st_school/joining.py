@@ -188,6 +188,17 @@ def _start_date(term: Term, wanted: date | None) -> date:
     return starts
 
 
+def _late(s, student_id: str) -> bool:
+    """An invoice of the family is 30 days past due (billing tells us)."""
+    return s.get(Family, s.get(Student, student_id).family_id).blocked
+
+
+def _refuse_if_late(s, student_id: str, term: Term) -> None:
+    """No place in a term that has not started for a family that is behind with payment."""
+    if term.starts > clock.today() and _late(s, student_id):
+        raise ApiError("unpaid_next_term", 403)
+
+
 def _offered(s, app: Application, e: Enrolment) -> None:
     app.status, app.enrolment_id = "offered", e.id
     _came_back(s, app.student_id)
@@ -207,6 +218,7 @@ def offer_individual(s, application_id, *, term_id, teacher_id, room_id, weekday
     if course.kind != "individual":
         raise ApiError("wrong_status")
     term = calendar.get_term(s, term_id)
+    _refuse_if_late(s, app.student_id, term)
     first = _start_date(term, starts)
     slot = create_slot(s, course, term, teacher_id, room_id, weekday, start, app.duration, from_date=first)
     e = _join(s, app.student_id, slot, "offered", first, f"individual_{app.duration}")
@@ -222,6 +234,7 @@ def offer_group(s, application_id, slot_id, starts=None) -> Enrolment:
         raise not_found()
     course = s.get(Course, slot.course_id)
     term = s.get(Term, slot.term_id)
+    _refuse_if_late(s, app.student_id, term)
     born = s.get(Student, app.student_id).birth_date
     at = max(term.starts, clock.today())
     age = at.year - born.year - ((at.month, at.day) < (born.month, born.day))
@@ -310,6 +323,7 @@ def accept(s, enrolment_id: str) -> None:
     term = s.get(Term, e.term_id)
     if clock.today() > term.ends:
         raise ApiError("too_late")
+    _refuse_if_late(s, e.student_id, term)
     if clock.today() > e.starts:
         # Answered after the first date: pay only for what is still ahead.
         for p, lesson in lessons.participants_of(s, e.id):
@@ -365,7 +379,7 @@ def open_reenrolment(s, from_term_id: str, to_term_id: str, confirm_by: date) ->
     source, target = calendar.get_term(s, from_term_id), calendar.get_term(s, to_term_id)
     if target.starts <= source.ends or confirm_by < clock.today() or confirm_by >= target.starts:
         raise ApiError("bad_dates")
-    asked, failed = 0, []
+    asked, held, failed = 0, 0, []
     rows = s.scalars(select(Enrolment).where(Enrolment.term_id == source.id, Enrolment.status == "active",
                                              Enrolment.ends.is_(None)))
     for old in list(rows):
@@ -382,11 +396,14 @@ def open_reenrolment(s, from_term_id: str, to_term_id: str, confirm_by: date) ->
                                        origin_id=old_slot.id)
                 new = _join(s, old.student_id, slot, "awaiting", target.starts, old.price_code,
                             confirm_by=confirm_by, previous_id=old.id)
-                _tell(s, "reenrolment.asked", new, confirm_by)
-            asked += 1
+                # A late family keeps the time until the date, but gets no offer yet.
+                late = _late(s, new.student_id)
+                _tell(s, "reenrolment.held" if late else "reenrolment.asked", new, confirm_by)
+            held += late
+            asked += not late
         except ApiError as error:
             failed.append({"student": s.get(Student, old.student_id).name, "code": error.code})
-    return {"asked": asked, "failed": failed}
+    return {"asked": asked, "held": held, "failed": failed}
 
 
 def confirm(s, enrolment_id: str) -> None:
@@ -394,9 +411,33 @@ def confirm(s, enrolment_id: str) -> None:
     e = _offer_of(s, enrolment_id, "awaiting")
     if clock.today() > e.confirm_by:
         raise ApiError("too_late")
+    _refuse_if_late(s, e.student_id, s.get(Term, e.term_id))
     e.status = "active"
     publish_enrolment(s, e)
     _publish_lessons_of(s, e)
+
+
+def set_late(s, family_id: str, late: bool) -> None:
+    """A family fell behind or caught up: say so for every place it has not answered yet."""
+    scheduling.lock(s)  # not while re-enrolment is being opened
+    family = s.get(Family, family_id)
+    if family is None or family.blocked == late:
+        return
+    family.blocked = late
+    unanswered = select(Enrolment).join(Student, Student.id == Enrolment.student_id).where(
+        Student.family_id == family_id, Enrolment.status == "awaiting", Enrolment.confirm_by >= clock.today())
+    for e in s.scalars(unanswered):
+        _tell(s, "reenrolment.held" if late else "reenrolment.asked", e, e.confirm_by)
+
+
+def going_on(s, term_id: str) -> list[tuple[Enrolment, bool]]:
+    """Every student asked to go on into this term, and whether the family is behind with payment."""
+    rows = s.execute(select(Enrolment, Family.blocked)
+                     .join(Student, Student.id == Enrolment.student_id)
+                     .join(Family, Family.id == Student.family_id)
+                     .where(Enrolment.term_id == term_id, Enrolment.previous_id.is_not(None))
+                     .order_by(Student.name, Enrolment.id))
+    return [(e, blocked) for e, blocked in rows]
 
 
 def stop(s, enrolment_id: str) -> None:

@@ -51,7 +51,8 @@ The seven instruments for individual lessons are there from the start.
 | When | Where | What |
 |---|---|---|
 | New application | Přihlášky | trial lesson, then offer a place, or waiting list |
-| Before a term | Rozvrh → Potvrzení | ask current students to confirm, with a date |
+| Before a term | Rozvrh → Potvrzení | ask current students to confirm, with a date; **Kdo pokračuje** shows each answer |
+| Before that date | Platby | load the latest bank file, so that families who have paid get their offer in time |
 | Two weeks before a term | Faktury | check the list, send. Press again later for late joiners |
 | Weekly | Platby | load the bank file, sort out the rest, look at unpaid and money back |
 | Another time, teacher or group | Rodiny | "Změnit čas / učitele". Do not end the place and offer a new one: that bills again |
@@ -61,9 +62,22 @@ The seven instruments for individual lessons are there from the start.
 | Family leaves | Rodiny | "Rodina odchází"; data is deleted a year later |
 
 The system does these by itself, once an hour: lapse unconfirmed places, reminders and the
-make-up block for unpaid invoices, money back after a term ends, deletion of
+blocks for unpaid invoices (below), money back after a term ends, deletion of
 departed families. A family counts as departed when you marked it so, or when it
 has had no place and no open application (the waiting list is open).
+
+## Unpaid invoices
+
+30 days after the due date, until everything that old is paid, a family:
+
+- cannot book make-up lessons;
+- cannot be offered, accept or confirm a place in a term that has not started.
+  Places in the running term are not affected, and a place already confirmed stays.
+
+When you ask students to go on, a late family's usual time is held until the
+confirmation date. The family gets an email saying why, and **Kdo pokračuje** shows
+"nenabídnuto – neplatí". Paying by card, or loading or assigning the bank payment,
+sends the offer. Unpaid at the date, the time is released like any unconfirmed one.
 
 ## Backups and restore
 

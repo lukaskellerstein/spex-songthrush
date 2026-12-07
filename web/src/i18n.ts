@@ -59,6 +59,7 @@ const pairs: Record<string, Pair> = {
   "error.too_many_attempts": ["Příliš mnoho pokusů. Zkuste to za 15 minut.", "Too many attempts. Try again in 15 minutes."],
   "error.travel_time": ["Učitel potřebuje 30 minut na přesun mezi budovami ({date}).", "The teacher needs 30 minutes between buildings ({date})."],
   "error.unpaid_block": ["Náhradní lekce lze rezervovat až po zaplacení faktury.", "Make-up lessons can be booked once the invoice is paid."],
+  "error.unpaid_next_term": ["Faktura je více než 30 dní po splatnosti. Místo na další pololetí lze nabídnout a potvrdit až po zaplacení.", "An invoice is more than 30 days overdue. A place for next term can be offered and confirmed once it is paid."],
   "error.wrong_password": ["Nesprávný e-mail nebo heslo.", "Wrong email or password."],
   "error.wrong_status": ["To už v tomto stavu nelze.", "This is no longer possible."],
   "error.unknown": ["Něco se nepovedlo. Zkuste to znovu.", "Something went wrong. Please try again."],

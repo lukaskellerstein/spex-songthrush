@@ -5,6 +5,31 @@ import { Card, Form, Loading, Table, Toggle, useAction, useLoad } from "../../ui
 import { days, lessonTitle, MarkRow, useWeek } from "../teacher";
 import { byId, roomOptions, teacherOptions, termOptions } from "./people";
 
+/** Who goes on into a term. A late family's time is held, but not offered, until the date. */
+function GoingOn({ setup }: { setup: any }) {
+  const next = setup.years.flatMap((y: any) => y.terms)
+    .filter((t: any) => t.starts > setup.today)
+    .sort((a: any, b: any) => a.starts.localeCompare(b.starts))[0];
+  const [term, setTerm] = useState<string>(next?.id ?? setup.current_term_id ?? "");
+  const { data } = useLoad<any[]>(term ? `school/reenrolment?term_id=${term}` : null);
+  const state = (e: any) => {
+    if (e.status === "awaiting") return e.unpaid ? <b>⚠ nenabídnuto – neplatí (držíme do {date(e.confirm_by)})</b> : `čeká na potvrzení do ${date(e.confirm_by)}`;
+    const text = ({ active: "pokračuje", lapsed: "nepokračuje", declined: "ukončeno", ended: "ukončeno" } as Record<string, string>)[e.status];
+    return text + (e.unpaid ? " ⚠ neplatí" : "");
+  };
+  return (
+    <Card title="Kdo pokračuje">
+      <select value={term} onChange={(e) => setTerm(e.target.value)}>
+        {termOptions(setup).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+      <p className="muted">Po zaplacení se nabídka odešle sama. Platby převodem se projeví až po načtení výpisu, načtěte ho proto před termínem potvrzení.</p>
+      <Table head={["Student", "Kurz", "Učitel", "Kdy", "Stav"]} rows={(data ?? []).map((e) => [
+        e.student_name, e.course_cs, e.teacher_name, `${WEEKDAYS.cs[e.weekday]} ${time(e.start)}`, state(e),
+      ])} />
+    </Card>
+  );
+}
+
 /** The weekly timetable of a term, group slots, re-enrolment. */
 export function Timetable() {
   const act = useAction();
@@ -12,6 +37,7 @@ export function Timetable() {
   const [chosen, setTerm] = useState("");
   const term = chosen || setup.data?.current_term_id || "";
   const slots = useLoad<any[]>(term ? `school/slots?term_id=${term}` : null);
+  const [asked, setAsked] = useState(0);
   if (!setup.data) return <Loading />;
   const s = setup.data;
   return (
@@ -53,10 +79,12 @@ export function Timetable() {
           { name: "confirm_by", label: "Potvrdit do (před začátkem pololetí)", type: "date" },
         ]} onSubmit={(v) => act(async () => {
           const r = await api("school/reenrolment", "POST", v);
-          alert(`Vyzváno: ${r.asked}.` + (r.failed.length ? ` Nešlo přenést: ${r.failed.map((f: any) => f.student).join(", ")}` : ""));
+          alert(`Vyzváno: ${r.asked}.` + (r.held ? ` Nenabídnuto kvůli neplacení: ${r.held}.` : "") + (r.failed.length ? ` Nešlo přenést: ${r.failed.map((f: any) => f.student).join(", ")}` : ""));
           slots.reload();
+          setAsked((n) => n + 1);
         })} />
       </Card>
+      <GoingOn key={asked} setup={s} />
     </>
   );
 }

@@ -61,6 +61,7 @@ HANDLERS = {
     "family.saved": family_saved, "family.erased": family_erased, "enrolment.saved": enrolment_saved,
     "year.saved": year_saved, "signin.link_requested": signin, "lesson.cancelled": cancelled,
     "place.offered": _simple("place_offered"),
-    "reenrolment.asked": _simple("reenrolment"), "place.lapsed": _simple("lapsed"), "makeup.booked": _simple("makeup_booked"),
+    "reenrolment.asked": _simple("reenrolment"), "reenrolment.held": _simple("held"),
+    "place.lapsed": _simple("lapsed"), "makeup.booked": _simple("makeup_booked"),
     "invoice.sent": _invoice("invoice"), "invoice.reminder": _invoice("reminder"),
 }

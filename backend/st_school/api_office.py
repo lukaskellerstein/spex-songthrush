@@ -382,6 +382,11 @@ class Reenrolment(BaseModel):
     confirm_by: dt.date
 
 
+@router.get("/reenrolment")
+def going_on(term_id: str, s: Db):
+    return [{**views.enrolment(s, e), "unpaid": unpaid} for e, unpaid in joining.going_on(s, term_id)]
+
+
 @router.post("/reenrolment")
 def reenrolment(body: Reenrolment, s: Db):
     return joining.open_reenrolment(s, body.from_term_id, body.to_term_id, body.confirm_by)

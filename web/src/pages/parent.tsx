@@ -17,6 +17,8 @@ export function Home() {
   const student = (id: string) => data.students.find((s: any) => s.id === id)?.name ?? "";
   const slot = (e: any) => `${name(e)}, ${e.teacher_name}, ${WEEKDAYS[lang][e.weekday]} ${time(e.start)}, ${e.room_name}`;
   const change = (path: string) => act(async () => { await api(path, "POST"); reload(); });
+  // Behind with payment: no place in a term that has not started.
+  const late = (e: any) => data.family.blocked && e.term_starts > data.today;
   const offers = data.enrolments.filter((e: any) => e.status === "offered");
   const awaiting = data.enrolments.filter((e: any) => e.status === "awaiting");
   const open = data.applications.filter((a: any) => a.status !== "offered");
@@ -24,10 +26,11 @@ export function Home() {
     <>
       {offers.length > 0 && (
         <Card title={tr("offers")}>
+          {offers.some(late) && <p className="warning">{tr("error.unpaid_next_term")}</p>}
           {offers.map((e: any) => (
             <div key={e.id} className="row">
               <span><b>{e.student_name}</b>: {slot(e)} ({date(e.starts, lang)})</span>
-              <button onClick={() => change(`school/me/enrolments/${e.id}/accept`)}>{tr("accept")}</button>
+              <button disabled={late(e)} onClick={() => change(`school/me/enrolments/${e.id}/accept`)}>{tr("accept")}</button>
               <button className="secondary" onClick={() => confirm(tr("sure")) && change(`school/me/enrolments/${e.id}/decline`)}>{tr("decline")}</button>
             </div>
           ))}
@@ -35,10 +38,11 @@ export function Home() {
       )}
       {awaiting.length > 0 && (
         <Card title={tr("reenrol")}>
+          {awaiting.some(late) && <p className="warning">{tr("error.unpaid_next_term")}</p>}
           {awaiting.map((e: any) => (
             <div key={e.id} className="row">
               <span><b>{e.student_name}</b>: {slot(e)}. {tr("confirmBy")} {date(e.confirm_by, lang)}</span>
-              <button onClick={() => change(`school/me/enrolments/${e.id}/confirm`)}>{tr("continue")}</button>
+              <button disabled={late(e)} onClick={() => change(`school/me/enrolments/${e.id}/confirm`)}>{tr("continue")}</button>
               <button className="secondary" onClick={() => confirm(tr("sure")) && change(`school/me/enrolments/${e.id}/stop`)}>{tr("stop")}</button>
             </div>
           ))}

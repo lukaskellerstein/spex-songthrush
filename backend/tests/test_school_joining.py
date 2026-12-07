@@ -121,7 +121,7 @@ def test_confirming_keeps_time_and_teacher_and_silence_frees_the_place(school):
     stays = w.enrol()
     silent = w.enrol(email="b@example.com", child="Bara", weekday=THU)
     at(D(2027, 1, 5))
-    assert joining.open_reenrolment(w.s, w.t1.id, w.t2.id, D(2027, 1, 15)) == {"asked": 2, "failed": []}
+    assert joining.open_reenrolment(w.s, w.t1.id, w.t2.id, D(2027, 1, 15)) == {"asked": 2, "held": 0, "failed": []}
     assert joining.open_reenrolment(w.s, w.t1.id, w.t2.id, D(2027, 1, 15))["asked"] == 0
     nxt = {e.previous_id: e for e in school.query(models.Enrolment).filter_by(term_id=w.t2.id)}
     joining.confirm(w.s, nxt[stays.id].id)

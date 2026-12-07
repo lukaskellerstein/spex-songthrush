@@ -135,3 +135,15 @@ def test_re_enrolment_and_lapse_emails(app, box):
     bus("place.lapsed", values)
     mails = files(box, "email")
     assert len(mails) == 2 and any("15 January 2027" in m for m in mails) and all("Eliska" in m for m in mails)
+
+
+def test_a_held_place_is_explained_even_when_offers_are_switched_off(app, box):
+    bus = Bus(app)
+    family(bus, language="en")
+    with app.state.db.session() as s:
+        service.set_preferences(s, "f1", {"place_offered": False})
+    bus("reenrolment.held", {"family_id": "f1", "student_name": "Eliska", "course_cs": "Klavír",
+                             "course_en": "Piano", "teacher_name": "Anna", "weekday": 1, "time": "15:00",
+                             "date": "2027-01-15"})
+    [mail] = files(box, "email")
+    assert "Eliska" in mail and "15 January 2027" in mail and "unpaid" in mail
