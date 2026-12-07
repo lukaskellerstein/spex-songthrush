@@ -1,6 +1,6 @@
 from datetime import date
 
-from school import DIRECTOR, FRI, MON, OFFICE, THU, TUE, School
+from school import DIRECTOR, FRI, MON, OFFICE, THU, TUE, WED, School
 
 HEADER = "date;amount;currency;variable_symbol;account_name;message\n"
 
@@ -153,3 +153,40 @@ def test_teachers_pay_and_closed_months(tmp_path, monkeypatch):
     s.post(f"/office/lessons/{cancelled['id']}/restore", expect=409)
     w.call(s.eva, "GET", "billing", "/office/pay/2026-09", 403)
     w.call(OFFICE, "PUT", "billing", "/director/prices", 403, json={"school_year": "2026/27", "amounts": {}})
+
+
+def test_overdue_invoice_holds_back_the_next_term_until_paid(tmp_path, monkeypatch):
+    s = School(tmp_path, monkeypatch)
+    w = s.w
+    parent, _ = s.enrol(MON, "14:00", language="en")
+    s.issue()  # due 2026-08-31
+
+    from billing_app import invoicing
+
+    w.at(date(2027, 1, 4))
+    with w.use("billing") as db:
+        invoicing.daily(db, w.now.date())
+        db.commit()
+    w.pump()
+    s.post(f"/office/terms/{s.term2}/continuations", {"deadline": "2027-01-15"})
+    assert any("only after it is paid" in p.read_text() for p in (w.outbox / "email").iterdir())
+
+    row = w.call(OFFICE, "GET", "school", f"/office/continuations?term_id={s.term2}")[0]
+    assert row["unpaid"] is True and row["status"] == "pending"
+    for user, area in ((parent, "family"), (OFFICE, "office")):
+        w.error(user, "POST", "school", f"/{area}/continuations/{row['id']}/confirm", "unpaid_next_term")
+
+    # No new place for the next term either; the running term is not affected.
+    second = s.apply("novak@example.com", "Ben")
+    spring = {"term": s.term2, "start_date": "2027-02-01"}
+    assert s.offer(second, TUE, "14:00", expect=409, **spring)["detail"]["code"] == "unpaid_next_term"
+    s.offer(second, TUE, "14:00", start_date="2027-01-05")
+
+    invoice = s.invoices(parent)[0]
+    content = HEADER + f"2027-01-04;{invoice['total']}.00;CZK;{invoice['variable_symbol']};N;late\n"
+    w.call(OFFICE, "POST", "billing", "/office/bank-statement", files={"file": ("s.csv", content.encode())})
+
+    assert w.call(OFFICE, "GET", "school", f"/office/continuations?term_id={s.term2}")[0]["unpaid"] is False
+    s.post(f"/family/continuations/{row['id']}/confirm", user=parent)
+    third = s.apply("novak@example.com", "Cyril")
+    s.offer(third, WED, "14:00", **spring)

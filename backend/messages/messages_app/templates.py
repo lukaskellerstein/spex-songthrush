@@ -90,6 +90,9 @@ def render(kind: str, lang: str, d: dict, base_url: str) -> tuple[str, str, str]
                 f"Please confirm by {day(d['deadline'], lang)} that you go on:\n{names}\n\n"
                 f"If you confirm in time you keep the same time and teacher. After that day the place "
                 f"goes to the waiting list.\n{portal}")
+        if d.get("unpaid"):
+            body += ("\n\nMáte fakturu po splatnosti. Potvrdit pokračování lze až po jejím zaplacení." if cs else
+                     "\n\nYou have an overdue invoice. You can confirm only after it is paid.")
     elif kind == "cancelled":
         subject = f"{'Zrušená lekce' if cs else 'Lesson cancelled'}: {d['child_name']}, {when}"
         body = (f"Lekce je zrušená.\n{d['child_name']}, {what}\n{when} v {d['start']}, {d['teacher_name']}\n\n"

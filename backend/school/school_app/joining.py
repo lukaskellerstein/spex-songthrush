@@ -147,12 +147,19 @@ def check_group_place(db: Session, slot: Slot, child: Child, first: date) -> Non
                           {("slot", slot.id)}, concerts=False)
 
 
+def check_paid(family: Family, term: Term) -> None:
+    """No place for a term that has not started while an invoice is 30 days overdue."""
+    if family.makeup_blocked and term.start_date > clock.today():
+        raise AppError("unpaid_next_term")
+
+
 def offer(db: Session, app: Application, term: Term, start_date: date, *, group_slot: Slot | None = None,
           teacher: Teacher | None = None, room: Room | None = None, weekday: int | None = None,
           start: int | None = None, duration: int | None = None) -> Offer:
     timetable.lock(db)
     _open(app)
     child = link_family(db, app)
+    check_paid(child.family, term)
     first = max(start_date, term.start_date)
     if first > term.end_date:
         raise AppError("outside_terms")
@@ -308,6 +315,7 @@ def open_continuations(db: Session, term: Term, deadline: date) -> int:
     for family_id, children in asked.items():
         events.publish(db, "school.continuation.opened", {
             "family_id": family_id, "children": children, "deadline": deadline.isoformat(),
+            "unpaid": db.get(Family, family_id).makeup_blocked,
             "school_year": term.school_year, "term": term.number})
     return sum(len(c) for c in asked.values())
 
@@ -322,6 +330,7 @@ def answer_continuation(db: Session, cont: Continuation, goes_on: bool) -> None:
         cont.status = "declined"
         return
     old, child, term = cont.enrolment.slot, cont.enrolment.child, cont.term
+    check_paid(child.family, term)  # the place stays kept until the deadline
     cont.status = "confirmed"
     db.flush()
     if cont.slot_id:

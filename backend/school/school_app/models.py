@@ -102,6 +102,7 @@ class Family(Base):
     language: Mapped[str] = mapped_column(String(2), default="cs")
     address: Mapped[str] = mapped_column(String(300), default="")
     left_on: Mapped[date | None] = mapped_column(Date)
+    # An invoice is 30 days overdue: no make-up bookings, no place for a coming term.
     makeup_blocked: Mapped[bool] = mapped_column(default=False)
     children: Mapped[list["Child"]] = relationship(back_populates="family", order_by="Child.birth_date")
 

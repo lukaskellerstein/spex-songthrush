@@ -41,7 +41,7 @@ export function Families() {
                   </td>
                   <td>
                     {f.left_on && <Badge>odešli {fmtDate(f.left_on, 'cs')}</Badge>}{' '}
-                    {f.makeup_blocked && <Badge kind="bad">dluh – bez náhrad</Badge>}
+                    {f.makeup_blocked && <Badge kind="bad">dluh po splatnosti</Badge>}
                   </td>
                 </tr>
               ))}
@@ -88,7 +88,7 @@ export function FamilyDetail() {
               Rodina odešla {fmtDate(f.left_on, 'cs')}. Údaje se rok po odchodu smažou, faktury se uchovávají deset let.
             </Note>
           )}
-          {f.makeup_blocked && <Note kind="error">Faktura je přes 30 dní po splatnosti: rodina nemůže objednávat náhrady.</Note>}
+          {f.makeup_blocked && <Note kind="error">Faktura je přes 30 dní po splatnosti: rodina nemůže objednávat náhrady ani dostat místo v dalším pololetí.</Note>}
           <Card title="Údaje">
             <Form
               key={f.id}

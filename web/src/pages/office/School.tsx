@@ -114,6 +114,7 @@ interface ContinuationRow {
   start: string
   deadline: string
   status: string
+  unpaid: boolean
 }
 
 const CONTINUATION: Record<string, string> = {
@@ -152,6 +153,12 @@ function Continuations({ term }: { term: Term }) {
                 .map(([key, name]) => `${name}: ${list.filter((c) => c.status === key).length}`)
                 .join(' · ')}
             </p>
+            {list.some((c) => c.unpaid) && (
+              <p className="muted">
+                Nezaplacená faktura = 30 a více dní po splatnosti. Dokud ji rodina nezaplatí, nelze potvrdit pokračování
+                ani nabídnout místo v pololetí, které ještě nezačalo.
+              </p>
+            )}
             <Table head={['Žák', 'Kurz', 'Čas a učitel', 'Do', 'Odpověď']} empty="Zatím žádné dotazy.">
               {list.map((c) => (
                 <tr key={c.id}>
@@ -162,10 +169,11 @@ function Continuations({ term }: { term: Term }) {
                   </td>
                   <td>{fmtDate(c.deadline, 'cs')}</td>
                   <td>
-                    {CONTINUATION[c.status] ?? c.status}
+                    {CONTINUATION[c.status] ?? c.status}{' '}
+                    {c.unpaid && <Badge kind="bad">nezaplacená faktura</Badge>}
                     {c.status === 'pending' && c.deadline >= today() && (
                       <div className="buttons">
-                        {(['confirm', 'decline'] as const).map((answer) => (
+                        {(c.unpaid ? (['decline'] as const) : (['confirm', 'decline'] as const)).map((answer) => (
                           <ActionButton
                             key={answer}
                             confirm={`Zapsat odpověď za rodiče: ${c.child} ${answer === 'confirm' ? 'pokračuje' : 'nepokračuje'}?`}

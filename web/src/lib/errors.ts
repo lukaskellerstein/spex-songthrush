@@ -177,6 +177,10 @@ const MESSAGES: Record<string, Text> = {
     'The deadline must be from today and before the term starts.',
   ),
   continuation_closed: plain('Na tento dotaz už bylo odpovězeno.', 'This request has already been answered.'),
+  unpaid_next_term: plain(
+    'Faktura je 30 nebo více dní po splatnosti. Místo v dalším pololetí je možné až po zaplacení.',
+    'An invoice is 30 days or more overdue. A place in the next term is possible once it is paid.',
+  ),
   deadline_passed: plain('Termín pro potvrzení už uplynul.', 'The deadline for confirming has passed.'),
   trial_planned: plain(
     'Ve skupině je naplánovaná zkušební hodina; čas lze změnit až po ní.',

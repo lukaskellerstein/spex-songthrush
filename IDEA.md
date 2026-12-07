@@ -126,8 +126,9 @@ year.
   ```
 
 - 7 days after the due date, the family gets a reminder. 30 days after the due
-  date, the family is on the office's list of unpaid invoices, and it cannot book
-  make-up lessons until it pays.
+  date, the family is on the office's list of unpaid invoices. Until it pays, it
+  cannot book make-up lessons and cannot be offered a place for the next term.
+  The office sees that in the list of students who go on.
 
 ## Instruments to rent
 

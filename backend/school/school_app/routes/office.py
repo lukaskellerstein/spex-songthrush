@@ -569,7 +569,8 @@ def continuations(term_id: str, db: Session = DB) -> list:
     return [{"id": c.id, "child": c.enrolment.child.name, "family_id": c.enrolment.child.family_id,
              "course": publish.course_of(c.enrolment.slot), "teacher_name": c.enrolment.slot.teacher.name,
              "weekday": c.enrolment.slot.weekday, "start": hhmm(c.enrolment.slot.start_min),
-             "deadline": c.deadline.isoformat(), "status": c.status} for c in rows]
+             "deadline": c.deadline.isoformat(), "status": c.status,
+             "unpaid": c.enrolment.child.family.makeup_blocked} for c in rows]
 
 
 @router.post("/continuations/{continuation_id}/{answer}")

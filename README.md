@@ -112,7 +112,8 @@ and comes back with an old backup is deleted again by the next daily run.
 ## What happens by itself
 
 Once a day: payment reminders (7 days after the due date), the list of unpaid invoices and
-the block on make-up bookings (30 days), places not confirmed by the date are released,
+the block on make-up bookings and on places for
+the next term (30 days), places not confirmed by the date are released,
 and families that left a year ago are deleted (invoices stay for ten years).
 `./songthrush daily` runs it now.
 
@@ -136,7 +137,13 @@ Where the idea left room, the system does this:
 - Instrument rent is charged for every term while the instrument is out, in full, until
   its return is recorded.
 - A student who stops in the middle of a term gets no money back automatically.
-- Reminders and the booking block know only the payments loaded so far. **Load the bank
+- "The next term" is any term that has not started. A family with an invoice 30 days
+  overdue is still asked whether it goes on, and its place is kept until the date, but
+  neither the parent nor the office can confirm it before the invoice is paid. Unpaid by
+  the date, the place goes to the waiting list. A place confirmed or offered before the
+  30th day stays, and such an offer can still be accepted. A mid-term start in the
+  running term is not blocked.
+- Reminders and the 30-day block know only the payments loaded so far. **Load the bank
   statement every week**, or a family that has paid can get a reminder.
 - Excusing a make-up lesson does not give another one.
 - A free trial lesson counts for the teacher's pay.
