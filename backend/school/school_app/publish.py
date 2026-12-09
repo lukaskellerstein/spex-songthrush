@@ -5,8 +5,8 @@ from sqlalchemy.orm import Session
 from st_common import events
 from st_common.clock import hhmm
 
-from .calendar import lesson_dates
-from .models import Break, Child, Enrolment, Family, Lesson, Teacher, Term
+from .calendar import SUMMER_END, SUMMER_START, lesson_dates, summer_dates
+from .models import Break, Child, Enrolment, Family, Lesson, SummerCourse, Teacher, Term
 
 
 def breaks_of(db: Session, school_year: str) -> list[tuple]:
@@ -49,7 +49,16 @@ def family(db: Session, f: Family) -> None:
 
 
 def child(db: Session, c: Child) -> None:
-    events.publish(db, "school.child.upserted", {"child_id": c.id, "family_id": c.family_id, "name": c.name})
+    events.publish(db, "school.child.upserted", {"child_id": c.id, "family_id": c.family_id, "name": c.name,
+                                                 "birth_date": c.birth_date.isoformat()})
+
+
+def summer_course(db: Session, c: SummerCourse) -> None:
+    days = summer_dates(c.start_date)
+    events.publish(db, "school.summer_course.upserted", {
+        "id": c.id, "start": days[0].isoformat(), "end": days[-1].isoformat(),
+        "start_time": hhmm(SUMMER_START), "end_time": hhmm(SUMMER_END), **place_of(c.room),
+    })
 
 
 def enrolment_data(db: Session, e: Enrolment) -> dict:

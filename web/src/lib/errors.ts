@@ -42,6 +42,8 @@ const NOT_FOUND: Record<string, [string, string]> = {
   rental: ['půjčku', 'rental'],
   room: ['učebnu', 'room'],
   slot: ['rozvrhový termín', 'weekly time'],
+  summer_course: ['letní kurz', 'summer course'],
+  summercourse: ['letní kurz (údaje se možná teprve přenášejí, zkuste to za chvíli)', 'summer course'],
   teacher: ['učitele (údaje se možná teprve přenášejí, zkuste to za chvíli)', 'teacher'],
   term: ['pololetí (údaje se možná teprve přenášejí, zkuste to za chvíli)', 'term'],
 }
@@ -253,6 +255,18 @@ const MESSAGES: Record<string, Text> = {
     'K faktuře je přiřazená platba. Nejprve ji vraťte mezi platby k vyřízení.',
     'A payment is assigned to this invoice.',
   ),
+
+  // summer course
+  summer_course_too_soon: (p) => [
+    `Kurz musí začínat nejdříve za ${s(p.days)} dní, aby bylo kdy se přihlásit.`,
+    `The course must start at least ${s(p.days)} days from now.`,
+  ],
+  summer_course_closed: plain('Na tento letní kurz se už nelze přihlásit.', 'This summer course can no longer be booked.'),
+  summer_course_full: plain(
+    'Kurz je plný. Místo, za které někdo právě platí, se může do půl hodiny uvolnit.',
+    'The course is full. A place that someone is paying for now may become free within half an hour.',
+  ),
+  summer_already_booked: plain('Toto dítě už místo má.', 'This child already has a place.'),
 
   // messages
   choose_audience: plain('Vyberte, komu psát.', 'Choose who to write to.'),

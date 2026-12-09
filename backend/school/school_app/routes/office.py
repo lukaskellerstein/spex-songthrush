@@ -15,7 +15,7 @@ from st_common.errors import AppError
 from .. import concerts, families, joining, lessons, publish, stats, timetable
 from ..models import (DURATIONS, GROUP_KINDS, INSTRUMENTS, Application, Break, Building, Child, Concert,
                       ConcertItem, Continuation, Enrolment, Family, GroupCourse, Lesson, Offer, Room, Slot,
-                      Teacher, Term)
+                      SummerCourse, Teacher, Term)
 from .common import DB, MarkBody, Time, Weekday, lesson_view, lessons_between, slot_view, term_view
 from .teacher import availability_view, places_view
 
@@ -648,6 +648,36 @@ def remove_concert(concert_id: str, db: Session = DB) -> dict:
         raise AppError("concert_booked")
     db.delete(item)
     return {}
+
+
+# --- the summer course ----------------------------------------------------------------------
+
+# It is cancelled a week before the start if too few booked, so there must be time to book.
+SUMMER_NOTICE_DAYS = 8
+SUMMER_PLACES = 12
+
+
+class NewSummerCourse(BaseModel):
+    start: date
+
+
+@router.post("/summer-courses")
+def add_summer_course(body: NewSummerCourse, db: Session = DB) -> dict:
+    """Takes the hall. The director then sets the price in billing, which opens the booking."""
+    timetable.lock(db)
+    if (body.start - clock.today()).days < SUMMER_NOTICE_DAYS:
+        raise AppError("summer_course_too_soon", days=SUMMER_NOTICE_DAYS)
+    hall = db.scalar(select(Room).where(Room.is_hall).limit(1))
+    if not hall:
+        raise AppError("no_hall")
+    if hall.capacity < SUMMER_PLACES:
+        raise AppError("room_too_small", capacity=hall.capacity, needed=SUMMER_PLACES)
+    item = SummerCourse(start_date=body.start, room_id=hall.id, room=hall)
+    timetable.ensure_free(db, timetable.summer_busy(item))
+    db.add(item)
+    db.flush()
+    publish.summer_course(db, item)
+    return {"id": item.id}
 
 
 # --- numbers -------------------------------------------------------------------------------

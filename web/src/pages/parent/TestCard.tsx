@@ -10,7 +10,7 @@ import { ParentSignIn } from '../public/SignIn'
 
 function Session({ id }: { id: string }) {
   const { t, lang } = useLang()
-  const session = useGet<{ amount: number; number: string; status: string; test: boolean }>(`billing/family/card/${encodeURIComponent(id)}`)
+  const session = useGet<{ amount: number; number: string | null; child?: string; status: string; test: boolean }>(`billing/family/card/${encodeURIComponent(id)}`)
   const finish = (outcome: 'pay' | 'decline') => async () => {
     await api.post(`billing/family/card/${encodeURIComponent(id)}/test-result`, { outcome })
     session.reload()
@@ -22,8 +22,8 @@ function Session({ id }: { id: string }) {
         {(data) => (
           <div className="card">
             <dl className="facts">
-              <dt>{t('Faktura', 'Invoice')}</dt>
-              <dd>{data.number}</dd>
+              <dt>{data.number ? t('Faktura', 'Invoice') : t('Letní kurz', 'Summer course')}</dt>
+              <dd>{data.number ?? data.child}</dd>
               <dt>{t('Částka', 'Amount')}</dt>
               <dd>
                 <strong>{money(data.amount, lang)}</strong>
@@ -40,11 +40,23 @@ function Session({ id }: { id: string }) {
               </div>
             ) : data.status === 'paid' ? (
               <Note kind="ok">{t('Zaplaceno (zkušebně).', 'Paid (test).')}</Note>
+            ) : data.status === 'refunded' ? (
+              <Note kind="warn">
+                {t('Místo už nebylo možné dát. Peníze vracíme na kartu (zkušebně).', 'The place could not be given. The money goes back to the card (test).')}
+              </Note>
             ) : (
-              <Note kind="warn">{t('Platba byla odmítnuta. Faktura zůstává nezaplacená.', 'The payment was declined. The invoice is still unpaid.')}</Note>
+              <Note kind="warn">
+                {data.number
+                  ? t('Platba byla odmítnuta. Faktura zůstává nezaplacená.', 'The payment was declined. The invoice is still unpaid.')
+                  : t('Platba byla odmítnuta. Místo není zaplacené.', 'The payment was declined. No place is booked.')}
+              </Note>
             )}
             <p>
-              <Link to="/portal/invoices">{t('Zpět na faktury', 'Back to invoices')}</Link>
+              {data.number ? (
+                <Link to="/portal/invoices">{t('Zpět na faktury', 'Back to invoices')}</Link>
+              ) : (
+                <Link to="/portal/summer-course">{t('Zpět na letní kurz', 'Back to the summer course')}</Link>
+              )}
             </p>
           </div>
         )}

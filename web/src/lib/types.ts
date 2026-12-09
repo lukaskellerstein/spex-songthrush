@@ -305,3 +305,27 @@ export interface Message {
   body: string
   at: string
 }
+
+export interface SummerCourse extends Place {
+  id: string
+  first_day: string
+  last_day: string
+  start: string
+  end: string
+  price: number | null
+  places: number
+  minimum: number
+  decided_on: string
+  confirmed: boolean
+  cancelled: boolean
+  cancel_reason: string
+}
+
+export interface SummerBooking {
+  id: string
+  family_id: string
+  child_id: string
+  child: string
+  amount: number
+  status: 'paying' | 'booked' | 'declined' | 'refund_due' | 'refunded'
+}

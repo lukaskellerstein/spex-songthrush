@@ -126,6 +126,33 @@ def render(kind: str, lang: str, d: dict, base_url: str) -> tuple[str, str, str]
         body = (f"{d['child_name']}, {what}\n{when} v {d['start']}\nUčitel: {d['teacher_name']}\nMísto: {where}"
                 if cs else
                 f"{d['child_name']}, {what}\n{when} at {d['start']}\nTeacher: {d['teacher_name']}\nWhere: {where}")
+    elif kind in ("summer_booked", "summer_cancelled"):
+        days = f"{day(d['first_day'], lang)} – {day(d['last_day'], lang)}"
+        facts = (f"{d['child_name']}\n{days}\n{'každý den' if cs else 'every day'} {d['start']}–{d['end']}\n"
+                 f"{'Místo' if cs else 'Where'}: {where}")
+        if kind == "summer_booked":
+            subject = f"{'Letní kurz: místo je zaplacené' if cs else 'Summer course: your place is booked'}: {d['child_name']}"
+            body = (f"{facts}\n\nZaplaceno kartou: {czk(d['amount'], lang)}\n\n"
+                    f"Pokud týden před začátkem nebude přihlášeno alespoň 6 dětí, kurz zrušíme a peníze "
+                    f"vrátíme na kartu."
+                    if cs else
+                    f"{facts}\n\nPaid by card: {czk(d['amount'], lang)}\n\n"
+                    f"If fewer than 6 children have booked a week before the start, we cancel the course and "
+                    f"the money goes back to your card.")
+        else:
+            why = {
+                "too_few": ("Letní kurz rušíme, protože se nepřihlásilo dost dětí.",
+                            "We cancel the summer course because too few children have booked."),
+                "school": ("Letní kurz rušíme.", "We cancel the summer course."),
+                "full": ("Platba přišla pozdě a kurz je už plný, místo proto nemáte.",
+                         "The payment came too late and the course is full, so you have no place."),
+                "closed": ("Platbu už nebylo možné přijmout, místo za ni proto nevzniklo.",
+                           "The payment could no longer be accepted, so it gives no place."),
+            }[d["reason"]][0 if cs else 1]
+            subject = f"{'Letní kurz: peníze vracíme' if cs else 'Summer course: your money goes back'}: {d['child_name']}"
+            body = (f"{why}\n\n{facts}\n\nČástku {czk(d['amount'], lang)} vracíme na kartu, kterou jste platili."
+                    if cs else
+                    f"{why}\n\n{facts}\n\n{czk(d['amount'], lang)} goes back to the card you paid with.")
     elif kind in ("invoice", "reminder"):
         lines = "\n".join(_line(x, lang) for x in d["lines"])
         payment = (

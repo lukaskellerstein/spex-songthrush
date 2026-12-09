@@ -4,6 +4,15 @@ from datetime import date, timedelta
 from functools import lru_cache
 
 
+# The summer course: five mornings in a row, 9:00 to 12:00.
+SUMMER_DAYS = 5
+SUMMER_START, SUMMER_END = 9 * 60, 12 * 60
+
+
+def summer_dates(first: date) -> list[date]:
+    return [first + timedelta(days=n) for n in range(SUMMER_DAYS)]
+
+
 def easter_sunday(year: int) -> date:
     a, b, c = year % 19, year // 100, year % 100
     d, e = b // 4, b % 4

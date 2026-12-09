@@ -79,5 +79,7 @@ HANDLERS = {
     "school.makeup.booked": _family_message("makeup", "makeup_email"),
     "billing.invoice.issued": _family_message("invoice", "invoice"),
     "billing.reminder.due": _family_message("reminder", "reminder"),
+    "billing.summer_course.booked": _family_message("summer_booked", "summer_course"),
+    "billing.summer_course.booking_cancelled": _family_message("summer_cancelled", "summer_course"),
     "identity.signin_link.requested": signin_link,
 }

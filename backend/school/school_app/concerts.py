@@ -8,7 +8,7 @@ from st_common.errors import AppError
 
 from . import lessons, timetable
 from .conflicts import first_clash
-from .models import Concert, FreeTime, Lesson
+from .models import Concert, FreeTime, Lesson, SummerCourse
 
 
 def clashing_lessons(db: Session, concert: Concert) -> list[Lesson]:
@@ -35,6 +35,11 @@ def book(db: Session, concert: Concert) -> int:
     for other in db.scalars(select(Concert).where(
             Concert.date == concert.date, Concert.booked, Concert.id != concert.id)):
         found = first_clash(timetable.concert_busy(concert), timetable.concert_busy(other))
+        if found:
+            raise AppError(found[0], date=concert.date.isoformat())
+    # The summer course was promised to paying families: a concert does not push it out.
+    for course in db.scalars(select(SummerCourse).where(SummerCourse.cancelled.is_(False))):
+        found = first_clash(timetable.concert_busy(concert), timetable.summer_busy(course))
         if found:
             raise AppError(found[0], date=concert.date.isoformat())
     concert.booked = True

@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Session
 
 from . import publish
-from .models import ClosedMonth, Family, Teacher
+from .models import ClosedMonth, Family, SummerCourse, Teacher
 
 
 def account_upserted(db: Session, data: dict, event_id: str) -> None:
@@ -28,7 +28,14 @@ def month_closed(db: Session, data: dict, event_id: str) -> None:
         db.add(ClosedMonth(month=data["month"]))
 
 
+def summer_course_cancelled(db: Session, data: dict, event_id: str) -> None:
+    course = db.get(SummerCourse, data["id"])
+    if course:
+        course.cancelled = True  # the hall is free again
+
+
 HANDLERS = {
+    "billing.summer_course.cancelled": summer_course_cancelled,
     "identity.account.upserted": account_upserted,
     "billing.family.blocked": family_blocked,
     "billing.month.closed": month_closed,

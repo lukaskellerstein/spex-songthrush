@@ -1,5 +1,5 @@
 """Where and when lessons may be, and the lessons that follow from the weekly times."""
-from datetime import date
+from datetime import date, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -8,10 +8,10 @@ from st_common import clock, db as database
 from st_common.errors import AppError, not_found
 
 from . import publish
-from .calendar import lesson_dates
+from .calendar import SUMMER_DAYS, SUMMER_END, SUMMER_START, lesson_dates, summer_dates
 from .conflicts import Busy, first_clash
 from .models import (Attendance, Availability, ClosedMonth, Concert, Continuation, Enrolment, FreeTime,
-                     GroupCourse, Lesson, Offer, Room, Slot, Teacher, Term)
+                     GroupCourse, Lesson, Offer, Room, Slot, SummerCourse, Teacher, Term)
 
 
 def lock(db: Session) -> None:
@@ -84,6 +84,11 @@ def concert_busy(concert: Concert) -> list[Busy]:
     return [hall, *teachers]
 
 
+def summer_busy(course: SummerCourse) -> list[Busy]:
+    return [Busy(day, SUMMER_START, SUMMER_END, None, course.room_id, course.room.building_id, frozenset(),
+                 ("summer", course.id)) for day in summer_dates(course.start_date)]
+
+
 def busy(db: Session, dates: set[date], ignore: set[tuple] = frozenset(), concerts: bool = True) -> list[Busy]:
     """Everything that already takes a teacher, a room or a student on these dates.
 
@@ -127,6 +132,10 @@ def busy(db: Session, dates: set[date], ignore: set[tuple] = frozenset(), concer
         if ("free", free.id) not in ignore:
             result.append(_busy(free.date, free.start_min, free.duration, free.teacher_id, free.room, [],
                                 ("free", free.id)))
+    for course in db.scalars(select(SummerCourse).where(
+            SummerCourse.cancelled.is_(False), SummerCourse.start_date <= last,
+            SummerCourse.start_date >= first - timedelta(days=SUMMER_DAYS - 1))):
+        result.extend(b for b in summer_busy(course) if b.date in dates)
     if concerts:
         for concert in db.scalars(select(Concert).where(Concert.date.in_(dates), Concert.booked)):
             if ("concert", concert.id) not in ignore:

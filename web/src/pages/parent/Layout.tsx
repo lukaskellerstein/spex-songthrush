@@ -45,6 +45,7 @@ export function ParentLayout() {
             ['/portal/offers', `${t('Nabídky a přihlášky', 'Offers and applications')}${waiting ? ` (${waiting})` : ''}`],
             ['/portal/invoices', t('Faktury a nástroje', 'Invoices and instruments')],
             ['/portal/concerts', t('Koncerty', 'Concerts')],
+            ['/portal/summer-course', t('Letní kurz', 'Summer course')],
             ['/portal/prices', t('Ceník', 'Price list')],
             ['/portal/settings', t('Nastavení a údaje', 'Settings and data')],
           ],

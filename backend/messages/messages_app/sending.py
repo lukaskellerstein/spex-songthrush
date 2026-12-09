@@ -5,9 +5,10 @@ from sqlalchemy.orm import Session
 from . import channels
 from .models import Contact, Message
 
-# What a parent can switch off. Sign-in links, invoices and reminders always go.
+# What a parent can switch off. Sign-in links, invoices, reminders and summer course
+# bookings always go.
 CHOICES = ["place_offers", "lesson_email", "lesson_sms", "makeup_email", "announcements"]
-ALWAYS = {"signin", "invoice", "reminder"}
+ALWAYS = {"signin", "invoice", "reminder", "summer_course"}
 
 
 def wants(contact: Contact, choice: str) -> bool:

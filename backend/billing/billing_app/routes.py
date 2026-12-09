@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from fastapi import APIRouter, Depends, File, Response, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -8,9 +10,9 @@ from st_common.auth import User, director_only, office_only, parent_only
 from st_common.db import get_db
 from st_common.errors import AppError, not_found
 
-from . import cards, invoicing, money, pay, payments
+from . import cards, invoicing, money, pay, payments, summer
 from .models import (CardSession, Child, Enrolment, Family, Instrument, Invoice, InvoiceLine, MonthClose, Payment, Price,
-                     Rate, RefundPaid, Rental, Teacher, Term)
+                     Rate, RefundPaid, Rental, SummerBooking, SummerCourse, Teacher, Term)
 
 router = APIRouter()
 DB = Depends(get_db, scope="function")
@@ -270,6 +272,102 @@ def refund_paid(lesson_id: str, child_id: str, user: User = Office, db: Session 
     raise not_found("refund")
 
 
+# --- the summer course ----------------------------------------------------------------------
+
+class SummerPrice(BaseModel):
+    price: int = Field(ge=1, le=1_000_000)
+
+
+class SummerChoice(BaseModel):
+    child_id: str
+
+
+def summer_view(db: Session, c: SummerCourse) -> dict:
+    return {"id": c.id, "first_day": c.start_date.isoformat(), "last_day": c.end_date.isoformat(),
+            "start": c.start_time, "end": c.end_time, "room": c.room, "building": c.building, "price": c.price,
+            "booked": summer.booked(db, c.id), "places": summer.PLACES, "minimum": summer.MINIMUM,
+            "decided_on": (c.start_date - timedelta(days=summer.DECIDE_DAYS)).isoformat(),
+            "confirmed": c.confirmed_on is not None, "cancelled": c.cancelled_on is not None,
+            "cancel_reason": c.cancel_reason}
+
+
+def booking_view(b: SummerBooking) -> dict:
+    return {"id": b.id, "family_id": b.family_id, "child_id": b.child_id, "child": b.child_name,
+            "amount": b.amount, "status": b.status, "paid_on": b.paid_on and b.paid_on.isoformat(),
+            "refunded_on": b.refunded_on and b.refunded_on.isoformat()}
+
+
+@router.get("/office/summer-courses")
+def summer_courses(user: User = Office, db: Session = DB) -> list:
+    families = {f.id: f for f in db.scalars(select(Family))}
+    result = []
+    for c in db.scalars(select(SummerCourse).order_by(SummerCourse.start_date.desc())):
+        rows = db.scalars(select(SummerBooking).where(
+            SummerBooking.course_id == c.id, SummerBooking.paid_on.is_not(None))
+            .order_by(SummerBooking.child_name))
+        result.append(summer_view(db, c) | {"bookings": [
+            booking_view(b) | {"parent": families[b.family_id].name if b.family_id in families else "",
+                               "email": families[b.family_id].email if b.family_id in families else ""}
+            for b in rows]})
+    return result
+
+
+@router.put("/director/summer-courses/{course_id}/price")
+def set_summer_price(course_id: str, body: SummerPrice, user: User = Director, db: Session = DB) -> dict:
+    """A place already booked keeps what was paid."""
+    get(db, SummerCourse, course_id).price = body.price
+    return {}
+
+
+@router.post("/office/summer-courses/{course_id}/cancel")
+def cancel_summer_course(course_id: str, user: User = Office, db: Session = DB) -> dict:
+    """For a wrong date or another reason of the school's: the same as the automatic cancel."""
+    invoicing.lock(db)
+    course = get(db, SummerCourse, course_id)
+    if course.cancelled_on:
+        raise AppError("summer_course_closed")
+    if clock.today() >= course.start_date:
+        raise AppError("in_the_past")
+    summer.cancel(db, course, "school")
+    db.commit()
+    summer.send_refunds(db)
+    return {}
+
+
+@router.get("/family/summer-courses")
+def my_summer_courses(user: User = Parent, db: Session = DB) -> dict:
+    today = clock.today()
+    children = db.scalars(select(Child).where(Child.family_id == user.family_id).order_by(Child.name)).all()
+    result = []
+    for c in db.scalars(select(SummerCourse).where(SummerCourse.end_date >= today)
+                        .order_by(SummerCourse.start_date)):
+        mine = db.scalars(select(SummerBooking).where(
+            SummerBooking.course_id == c.id, SummerBooking.family_id == user.family_id)).all()
+        paid = [b for b in mine if b.paid_on]
+        # A cancelled or unpriced course concerns only those who paid for it.
+        if not paid and (c.price is None or c.cancelled_on):
+            continue
+        has_place = {b.child_id for b in mine if b.status == "booked"}
+        view = summer_view(db, c)
+        view.pop("booked")
+        result.append(view | {
+            "open": summer.is_open(c, today), "free": max(0, summer.PLACES - summer.taken(db, c.id)),
+            "bookings": [booking_view(b) for b in paid],
+            "children": [{"id": x.id, "name": x.name} for x in children
+                         if x.id not in has_place and x.birth_date
+                         and summer.AGE_MIN <= summer.age_on(x.birth_date, c.start_date) <= summer.AGE_MAX]})
+    return {"courses": result, "age_min": summer.AGE_MIN, "age_max": summer.AGE_MAX,
+            "card_test_mode": cards.provider().name == "test"}
+
+
+@router.post("/family/summer-courses/{course_id}/book")
+def book_summer_course(course_id: str, body: SummerChoice, user: User = Parent, db: Session = DB) -> dict:
+    summer.daily(db, clock.today())  # a course due to be cancelled takes no more money
+    db.commit()
+    booking = summer.start_booking(db, user.family_id, course_id, body.child_id)
+    return {"url": cards.provider().start(booking.id, booking.amount, "Songthrush: summer course")}
+
+
 # --- instruments ----------------------------------------------------------------------------
 
 class InstrumentBody(BaseModel):
@@ -411,8 +509,18 @@ def my_session(db: Session, user: User, session_id: str) -> CardSession:
     return item
 
 
+def my_booking(db: Session, user: User, session_id: str) -> SummerBooking | None:
+    item = db.scalar(select(SummerBooking).where(SummerBooking.id == session_id).with_for_update())
+    return item if item and item.family_id == user.family_id else None
+
+
 @router.get("/family/card/{session_id}")
 def card_session(session_id: str, user: User = Parent, db: Session = DB) -> dict:
+    booking = my_booking(db, user, session_id)
+    if booking:
+        status = {"paying": "open", "booked": "paid", "declined": "declined"}.get(booking.status, "refunded")
+        return {"amount": booking.amount, "number": None, "child": booking.child_name, "status": status,
+                "test": cards.provider().name == "test"}
     item = my_session(db, user, session_id)
     invoice = db.get(Invoice, item.invoice_id)
     return {"amount": item.amount, "number": invoice.number, "status": item.status,
@@ -425,7 +533,20 @@ def card_test_result(session_id: str, body: CardResult, user: User = Parent, db:
     provider = cards.provider()
     if provider.name != "test":
         raise not_found("payment")
+    summer.daily(db, clock.today())
+    db.commit()
     invoicing.lock(db)
+    booking = my_booking(db, user, session_id)
+    if booking:
+        if booking.status != "paying":
+            raise AppError("payment_not_open")
+        if not provider.paid(booking.id, body.model_dump()):
+            booking.status = "declined"
+            return {"status": "declined"}
+        summer.paid(db, booking)
+        db.commit()
+        summer.send_refunds(db)
+        return {"status": "paid" if booking.status == "booked" else "refunded"}
     item = my_session(db, user, session_id)
     if item.status != "open":
         raise AppError("payment_not_open")
@@ -462,6 +583,9 @@ def export_me(user: User = Parent, db: Session = DB) -> dict:
         "courses_for_billing": [
             {"child": e.child_name, "course": e.course, "from": e.start_date.isoformat()}
             for e in db.scalars(select(Enrolment).where(Enrolment.family_id == user.family_id))],
+        "summer_course_bookings": [
+            booking_view(b) for b in db.scalars(
+                select(SummerBooking).where(SummerBooking.family_id == user.family_id))],
         "money_back_paid_by_hand": [
             {"amount": r.amount, "date": r.paid_on.isoformat()}
             for r in db.scalars(select(RefundPaid).where(RefundPaid.family_id == user.family_id))],

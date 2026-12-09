@@ -8,7 +8,7 @@ from sqlalchemy import select
 from st_common import clock, sample
 from st_common.db import init_db, session
 
-from . import invoicing
+from .main import daily
 from .models import Base, Instrument, Price, Rate
 
 PRICES = {"individual-30": 5400, "individual-45": 7800, "individual-60": 10200, "theory": 2900,
@@ -46,7 +46,7 @@ def main() -> None:
         sample_data()
     else:  # the reminders and the unpaid list, as of a given day
         with session() as db:
-            invoicing.daily(db, args.today or clock.today())
+            daily(db, args.today or clock.today())
             db.commit()
         print("Done.")
 

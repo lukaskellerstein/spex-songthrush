@@ -212,6 +212,28 @@ def test_close_a_month(office):
     assert locked()
 
 
+def test_summer_course(office, director):
+    start = date.today() + timedelta(days=30)
+    id = ok(office.post("/api/school/office/summer-courses", json={"start": start.isoformat()}))["id"]
+    eventually(lambda: any(c["id"] == id for c in ok(office.get("/api/billing/office/summer-courses"))))
+    ok(director.put(f"/api/billing/director/summer-courses/{id}/price", json={"price": 3500}))
+    families = ok(office.get("/api/school/office/families"))
+    family, child = next(
+        (f, c) for f in families for c in f["children"]
+        if f["email"].startswith("rodina") and 7 <= (start - date.fromisoformat(c["birth_date"])).days // 366 <= 11)
+    parent = sign_in_parent(family["email"])
+    url = ok(parent.post(f"/api/billing/family/summer-courses/{id}/book", json={"child_id": child["id"]}))["url"]
+    result = ok(parent.post(f"/api/billing/family/card/{url.rsplit('/', 1)[1]}/test-result", json={"outcome": "pay"}))
+    assert result["status"] == "paid"
+    sent = lambda category: any(m["category"] == category and m["to"] == family["email"]
+                                for m in ok(office.get("/api/messages/office/messages")))
+    eventually(lambda: sent("summer_booked"))
+    ok(office.post(f"/api/billing/office/summer-courses/{id}/cancel"))
+    eventually(lambda: sent("summer_cancelled"))
+    course = next(c for c in ok(office.get("/api/billing/office/summer-courses")) if c["id"] == id)
+    assert [b["status"] for b in course["bookings"]] == ["refunded"]
+
+
 def songthrush(*args) -> str:
     return subprocess.run(["./songthrush", *args], check=True, capture_output=True, text=True).stdout
 

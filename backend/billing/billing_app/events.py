@@ -3,7 +3,8 @@ from datetime import date
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from .models import (CardSession, Child, Enrolment, Family, LessonRecord, RefundPaid, Rental, Teacher, Term)
+from .models import (CardSession, Child, Enrolment, Family, LessonRecord, RefundPaid, Rental, SummerBooking,
+                     SummerCourse, Teacher, Term)
 
 
 def _day(value: str | None) -> date | None:
@@ -42,11 +43,17 @@ def family_deleted(db: Session, d: dict, _) -> None:
     for lesson in db.scalars(select(LessonRecord)):
         if any(m["family_id"] == family_id for m in lesson.marks):
             lesson.marks = [m for m in lesson.marks if m["family_id"] != family_id]
+    # Summer course payments stay as money records, without the child's name.
+    db.execute(delete(SummerBooking).where(
+        SummerBooking.family_id == family_id, SummerBooking.status.in_(["paying", "declined"])))
+    for booking in db.scalars(select(SummerBooking).where(SummerBooking.family_id == family_id)):
+        booking.child_name = ""
     db.execute(delete(Family).where(Family.id == family_id))
 
 
 def child(db, d, _):
-    _upsert(db, Child, d["child_id"], family_id=d["family_id"], name=d["name"])
+    born = {"birth_date": _day(d["birth_date"])} if "birth_date" in d else {}  # older events have none
+    _upsert(db, Child, d["child_id"], family_id=d["family_id"], name=d["name"], **born)
 
 
 def teacher(db, d, _):
@@ -70,7 +77,13 @@ def lesson(db, d, _):
             original_lesson_id=d["original_lesson_id"], marks=d["marks"])
 
 
+def summer_course(db, d, _):
+    _upsert(db, SummerCourse, d["id"], start_date=_day(d["start"]), end_date=_day(d["end"]),
+            start_time=d["start_time"], end_time=d["end_time"], room=d["room"], building=d["building"])
+
+
 HANDLERS = {
+    "school.summer_course.upserted": summer_course,
     "school.term.upserted": term,
     "school.family.upserted": family,
     "school.family.deleted": family_deleted,

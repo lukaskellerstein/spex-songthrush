@@ -74,12 +74,25 @@ Until then invoices carry a placeholder bank account. Invoices show no VAT.
   `outbox/sms/`. **Nothing is sent.** A parent's sign-in link is in the newest file in
   `outbox/email/`.
 - Card payment is a **test mode**: a page with "Pay" and "Decline" buttons. No money
-  moves, and "Pay" marks the invoice as paid. Do not put this in front of real families
-  until a real provider has replaced it.
+  moves: "Pay" marks the invoice or the summer course place as paid, and money "returned to
+  the card" is only noted. Do not put this in front of real families until a real provider
+  has replaced it.
 
 Each is behind one interface, so a real service replaces one file:
 `backend/messages/messages_app/channels.py` and `backend/billing/billing_app/cards.py`
 (a real card provider also needs a route that receives its confirmations).
+
+## The summer course
+
+1. The office makes it under "Letní kurz": only the first day is entered, at least 8 days
+   ahead. This takes the hall for five mornings.
+2. The director sets the price there. From then on parents can book in their portal.
+3. A week before the start the system decides by itself. With fewer than 6 paid places it
+   cancels the course, returns the money and sends the emails.
+
+The office can also cancel the course before it starts (a wrong date, an ill teacher), with
+the same refunds and emails. A refund that the card provider refuses shows as
+"ČEKÁ NA VRÁCENÍ" and is tried again every day.
 
 ## Backups
 
@@ -111,7 +124,7 @@ and comes back with an old backup is deleted again by the next daily run.
 
 ## What happens by itself
 
-Once a day: payment reminders (7 days after the due date), the list of unpaid invoices and
+Once a day: the decision about the summer course, payment reminders (7 days after the due date), the list of unpaid invoices and
 the block on make-up bookings and on places for
 the next term (30 days), places not confirmed by the date are released,
 and families that left a year ago are deleted (invoices stay for ten years).
@@ -145,6 +158,17 @@ Where the idea left room, the system does this:
   running term is not blocked.
 - Reminders and the 30-day block know only the payments loaded so far. **Load the bank
   statement every week**, or a family that has paid can get a reminder.
+- **Summer course.** Only children in a family account the school already has can be
+  booked. The age counts on the first day. The five days follow each other as calendar
+  days, so choose the first day with weekends and 5–6 July in mind.
+- The decision is made when the day one week before the start begins, so a booking must be
+  paid by the evening before. A course that goes ahead takes bookings up to the day before
+  it starts and is not cancelled by itself later.
+- A place is held for 30 minutes while the parent pays. Money that arrives after the place
+  is gone goes back to the card.
+- The summer course gives no sibling discount, is open also to a family with an overdue
+  invoice, and does not count for teachers' pay. Its emails cannot be switched off.
+- A parent cannot cancel one booking, and the office has no button to refund one child.
 - Excusing a make-up lesson does not give another one.
 - A free trial lesson counts for the teacher's pay.
 - An application sent with the email of an existing family is added to that family once

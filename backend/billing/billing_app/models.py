@@ -40,6 +40,7 @@ class Child(Base):
     id: Mapped[str] = pk()
     family_id: Mapped[str] = mapped_column(String(36), index=True)
     name: Mapped[str] = mapped_column(String(200))
+    birth_date: Mapped[date | None] = mapped_column(Date)
 
 
 class Teacher(Base):
@@ -173,6 +174,37 @@ class CardSession(Base):
     family_id: Mapped[str] = mapped_column(String(36))
     amount: Mapped[int]
     status: Mapped[str] = mapped_column(String(10), default="open")  # open, paid, declined
+
+
+class SummerCourse(Base):
+    """Dates and place come from the school; price, bookings and the decision are billing's."""
+    __tablename__ = "summer_courses"
+    id: Mapped[str] = pk()
+    start_date: Mapped[date] = mapped_column(Date)
+    end_date: Mapped[date] = mapped_column(Date)
+    start_time: Mapped[str] = mapped_column(String(5))
+    end_time: Mapped[str] = mapped_column(String(5))
+    room: Mapped[str] = mapped_column(String(100))
+    building: Mapped[str] = mapped_column(String(100))
+    price: Mapped[int | None]  # no booking until the director sets it
+    confirmed_on: Mapped[date | None] = mapped_column(Date)
+    cancelled_on: Mapped[date | None] = mapped_column(Date)
+    cancel_reason: Mapped[str] = mapped_column(String(10), default="")  # too_few, school
+
+
+class SummerBooking(Base):
+    """One child's place and its card payment. The id is also the card payment's id."""
+    __tablename__ = "summer_bookings"
+    id: Mapped[str] = pk()
+    course_id: Mapped[str] = mapped_column(ForeignKey("summer_courses.id"), index=True)
+    family_id: Mapped[str] = mapped_column(String(36), index=True)
+    child_id: Mapped[str] = mapped_column(String(36))
+    child_name: Mapped[str] = mapped_column(String(200))
+    amount: Mapped[int]
+    status: Mapped[str] = mapped_column(String(10))  # paying, booked, declined, refund_due, refunded
+    held_until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    paid_on: Mapped[date | None] = mapped_column(Date)
+    refunded_on: Mapped[date | None] = mapped_column(Date)
 
 
 class Instrument(Base):

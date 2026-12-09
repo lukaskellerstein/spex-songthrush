@@ -17,6 +17,7 @@ import { Overview } from './pages/office/Overview'
 import { TeacherPay } from './pages/office/Pay'
 import { Courses, PlacesPage, SchoolYear, Teachers } from './pages/office/School'
 import { Stats } from './pages/office/Stats'
+import { SummerCourses } from './pages/office/SummerCourses'
 import { Timetable } from './pages/office/Timetable'
 import { ParentConcerts } from './pages/parent/Concerts'
 import { ParentHome } from './pages/parent/Home'
@@ -26,6 +27,7 @@ import { ParentLessons } from './pages/parent/Lessons'
 import { ParentMakeUp } from './pages/parent/MakeUp'
 import { ParentOffers } from './pages/parent/Offers'
 import { ParentSettings } from './pages/parent/Settings'
+import { ParentSummerCourse } from './pages/parent/SummerCourse'
 import { TestCardPage } from './pages/parent/TestCard'
 import { PasswordPage } from './pages/Password'
 import { ApplyPage } from './pages/public/Apply'
@@ -77,6 +79,7 @@ function officeNav(role: Role): NavGroup[] {
         ['/office/places', 'Budovy a učebny'],
         ['/office/courses', 'Skupinové kurzy'],
         ['/office/concerts', 'Koncerty'],
+        ['/office/summer-courses', 'Letní kurz'],
       ],
     },
     {
@@ -187,6 +190,7 @@ export function App() {
         <Route path="invoices" element={<ParentInvoices />} />
         <Route path="invoices/:id" element={<ParentInvoice />} />
         <Route path="concerts" element={<ParentConcerts />} />
+        <Route path="summer-course" element={<ParentSummerCourse />} />
         <Route path="prices" element={<PriceList />} />
         <Route path="settings" element={<ParentSettings />} />
       </Route>
@@ -228,6 +232,7 @@ export function App() {
         <Route path="places" element={<PlacesPage />} />
         <Route path="courses" element={<Courses />} />
         <Route path="concerts" element={<Concerts />} />
+        <Route path="summer-courses" element={<SummerCourses />} />
         <Route path="invoicing" element={<Invoicing />} />
         <Route path="invoices" element={<Invoices />} />
         <Route path="invoices/:id" element={<InvoicePage />} />

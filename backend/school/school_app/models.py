@@ -296,6 +296,16 @@ class ConcertItem(Base):
     teacher: Mapped[Teacher] = relationship(lazy="joined")
 
 
+class SummerCourse(Base):
+    """The summer course's hold on the hall. Bookings and money are billing's."""
+    __tablename__ = "summer_courses"
+    id: Mapped[str] = pk()
+    start_date: Mapped[date] = mapped_column(Date)  # the first of five mornings in a row
+    room_id: Mapped[str] = ref("rooms.id")
+    cancelled: Mapped[bool] = mapped_column(default=False)
+    room: Mapped[Room] = relationship(lazy="joined")
+
+
 class ClosedMonth(Base):
     """Months that billing has closed for teachers' pay; their lessons never change."""
     __tablename__ = "closed_months"

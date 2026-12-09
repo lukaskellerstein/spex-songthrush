@@ -14,6 +14,8 @@ const CATEGORY: Record<string, string> = {
   makeup: 'náhradní hodina',
   invoice: 'faktura',
   reminder: 'připomínka platby',
+  summer_booked: 'letní kurz: přihlášení',
+  summer_cancelled: 'letní kurz: vrácení peněz',
   announcement: 'oznámení',
 }
 

@@ -173,6 +173,14 @@ year.
 - For each course: how many lessons took place, were excused, were not excused,
   or were cancelled.
 
+## The summer course
+
+In July we run a summer course: five mornings in a row, from 9:00 to 12:00, for
+children from 7 to 12 years, at most 12 children, in the hall. Parents book a
+place and pay by card at once when they book, with no invoice. If fewer than 6
+children have booked a week before the start, we cancel the course and the money
+goes back to the card. Parents get an email when they book and when we cancel.
+
 ## Personal data
 
 - A teacher sees only their own students: the student's name, the parents' phone
