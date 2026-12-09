@@ -1,10 +1,11 @@
 import { ReactNode, StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Navigate, NavLink, Route, Routes, useNavigate } from "react-router-dom";
+import { BrowserRouter, Navigate, NavLink, Route, Routes, useNavigate, useParams } from "react-router-dom";
 import { api } from "./api";
 import { Lang, t } from "./i18n";
 import { Apply, SignIn, SignInLink } from "./pages/public";
 import * as parent from "./pages/parent";
+import { Summer, SummerCard, SummerOffice } from "./pages/summer";
 import { FreeTimes, TeacherAvailability, TeacherLessons, TeacherStudents } from "./pages/teacher";
 import { Accounts, Applications, Families, MyPassword } from "./pages/office/people";
 import { Concerts, Lessons, Setup, Timetable } from "./pages/office/timetable";
@@ -22,6 +23,7 @@ function pages(me: Me, lang: Lang): Page[] {
       ["/makeups", t(lang, "makeups"), <parent.Makeups />],
       ["/invoices", t(lang, "invoices"), <parent.Invoices />],
       ["/add", t(lang, "addChild"), <Apply signedIn />],
+      ["/summer", t(lang, "summer"), <Summer signedIn />],
       ["/settings", t(lang, "settings"), <parent.Settings />],
     ];
   if (me.role === "teacher")
@@ -43,6 +45,7 @@ function pages(me: Me, lang: Lang): Page[] {
     ["/payroll", "Uzávěrka", <Payroll />],
     ["/messages", "Zprávy", <Messages />],
     ["/concerts", "Koncerty", <Concerts />],
+    ["/summer", "Letní kurz", <SummerOffice />],
     ["/accounts", "Účty", <Accounts />],
     ["/setup", "Nastavení školy", <Setup />],
     ["/prices", me.role === "director" ? "Ceny a sazby" : "Ceník", <Prices />],
@@ -53,11 +56,18 @@ function pages(me: Me, lang: Lang): Page[] {
   return [["/", first[0][1], first[0][2]], ...first.slice(1)];
 }
 
+/** The fake card page: for a summer course anyone, for an invoice the signed-in parent. */
+function Pay({ me }: { me: Me | null }) {
+  const { session } = useParams();
+  if (session?.startsWith("summer-")) return <SummerCard />;
+  return me?.role === "parent" ? <parent.FakeCard /> : <Navigate to="/" replace />;
+}
+
 function Shell({ me, lang, setLang, setMe }: { me: Me | null; lang: Lang; setLang: (l: Lang) => void; setMe: (m: Me | null) => void }) {
   const act = useAction();
   const go = useNavigate();
   const staff = me && me.role !== "parent";
-  const list: Page[] = me ? pages(me, lang) : [["/", t(lang, "signIn"), <SignIn />], ["/apply", t(lang, "apply"), <Apply />]];
+  const list: Page[] = me ? pages(me, lang) : [["/", t(lang, "signIn"), <SignIn />], ["/apply", t(lang, "apply"), <Apply />], ["/summer", t(lang, "summer"), <Summer />]];
   const signOut = () => act(async () => { await api("identity/logout", "POST"); setMe(null); go("/"); }, "");
   return (
     <>
@@ -73,7 +83,7 @@ function Shell({ me, lang, setLang, setMe }: { me: Me | null; lang: Lang; setLan
         <Routes>
           {list.map(([path, , element]) => <Route key={path} path={path} element={element} />)}
           <Route path="/signin/:token" element={<SignInLink />} />
-          {me?.role === "parent" && <Route path="/pay/fake/:session" element={<parent.FakeCard />} />}
+          <Route path="/pay/fake/:session" element={<Pay me={me} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

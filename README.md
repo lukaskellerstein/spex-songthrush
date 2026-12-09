@@ -58,12 +58,13 @@ The seven instruments for individual lessons are there from the start.
 | Another time, teacher or group | Rodiny | "Změnit čas / učitele". Do not end the place and offer a new one: that bills again |
 | Another instrument size | Nástroje | record the return first, then rent the new one (within 14 days) |
 | Teacher ill | Lekce | cancel all their lessons for those days |
+| Spring | Letní kurz | the director sets up the summer course (below) |
 | After a month | Uzávěrka | close it, download the file for the accountant |
 | Family leaves | Rodiny | "Rodina odchází"; data is deleted a year later |
 
 The system does these by itself, once an hour: lapse unconfirmed places, reminders and the
-blocks for unpaid invoices (below), money back after a term ends, deletion of
-departed families. A family counts as departed when you marked it so, or when it
+blocks for unpaid invoices (below), money back after a term ends, cancelling a
+summer course with too few children, deletion of departed families. A family counts as departed when you marked it so, or when it
 has had no place and no open application (the waiting list is open).
 
 ## Unpaid invoices
@@ -78,6 +79,29 @@ When you ask students to go on, a late family's usual time is held until the
 confirmation date. The family gets an email saying why, and **Kdo pokračuje** shows
 "nenabídnuto – neplatí". Paying by card, or loading or assigning the bank payment,
 sends the offer. Unpaid at the date, the time is released like any unconfirmed one.
+
+## Summer course
+
+The director enters the first day, the hall and the price (**Letní kurz**), more
+than a week ahead. Parents book on the website and pay by card at once, with no
+invoice. A week before the start, with fewer than 6 paid places the course is
+cancelled and the money goes back to the cards. The same page lists the children
+and the parents' phones. The details are in [docs/decisions.md](docs/decisions.md).
+
+Not in the system:
+
+- Teachers of the course, and their pay.
+- One family cancelling its own place, or the school cancelling the course for
+  another reason than too few children. Return that money in the card provider.
+- A list of the card money for the accountant. It has no invoice and no number.
+
+The computer must be running around the check day. A check that is missed until
+the course has started cancels nothing.
+
+**Known weakness:** a place is held for 30 minutes while a parent pays, and booking
+needs no account. Someone who keeps starting bookings without paying could make
+the course look full, and it would then be cancelled. In the office list such
+places show as "právě platí". Add a bot check before real use if that matters.
 
 ## Backups and restore
 
@@ -98,6 +122,8 @@ Restore replaces **all** data with that copy. It first saves the present state a
 - If invoices were **sent** after the copy, their numbers will be given out again.
   Tell the accountant before sending anything.
 - Load the latest bank file again; payments already known are skipped.
+- Summer course card payments made after the copy are gone from the system. Compare
+  with the card provider.
 
 Backups sit on the same computer as the data. **Copy the `backups` folder to
 another place regularly**, or a broken or stolen computer loses everything. They
@@ -113,6 +139,12 @@ transfer.
 
 ## Before real use
 
+- Ask the accountant what record they need for summer course money, which has no
+  invoice.
+- With a real card provider: its webhook calls `captured` in
+  `backend/st_billing/summer.py` for summer course payments. Test that money
+  really goes back (`refund` in `backend/st_billing/cards.py`), and remove the two
+  `fake-card` routes and pages.
 - Replace the file outbox with a real mail and SMS service
   (`backend/st_messages/gateways.py`), and the fake card provider with a real one
   (`backend/st_billing/cards.py`).

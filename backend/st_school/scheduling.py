@@ -1,11 +1,11 @@
 """Where and when a lesson may be: rooms, opening hours, teachers' hours, clashes."""
-from datetime import date, time
+from datetime import date, time, timedelta
 
 from sqlalchemy import or_, select, text
 
 from st_common.errors import ApiError, not_found
 
-from .models import (Availability, Concert, Course, Lesson, OpeningHours, Participant, ProgramItem, Room, Teacher)
+from .models import (Availability, Concert, Course, Lesson, OpeningHours, Participant, ProgramItem, Room, SummerCourse, Teacher)
 
 TRAVEL_MINUTES = 30
 
@@ -77,6 +77,16 @@ def concert_clash(s, day, start, duration, room_id, teacher_id) -> bool:
         for c, teachers in concerts_on(s, day))
 
 
+def summer_clash(s, day: date, start: time, duration: int, room_id: str) -> bool:
+    """The summer course has the hall on five mornings."""
+    from .summer import DAYS, END, START
+
+    return overlaps(start, duration, START, minutes(END) - minutes(START)) and s.scalar(
+        select(SummerCourse.id).where(SummerCourse.room_id == room_id, SummerCourse.status != "cancelled",
+                                      SummerCourse.first_day.between(day - timedelta(DAYS - 1), day)).limit(1)
+    ) is not None
+
+
 def check_clashes(s, day: date, start: time, duration: int, room_id: str, teacher_id: str,
                   student_ids=(), exclude: str | None = None) -> None:
     """A room, a teacher or a student is never in two places at once."""
@@ -104,3 +114,5 @@ def check_clashes(s, day: date, start: time, duration: int, room_id: str, teache
                 raise ApiError("travel_time", 409, date=str(day))
     if concert_clash(s, day, start, duration, room_id, teacher_id):
         raise ApiError("concert_booked", 409, date=str(day))
+    if summer_clash(s, day, start, duration, room_id):
+        raise ApiError("summer_then", 409, date=str(day))

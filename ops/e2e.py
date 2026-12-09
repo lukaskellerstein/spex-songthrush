@@ -203,6 +203,31 @@ assert stats["rooms"] and overview["unpaid_count"] > 0 and overview["hours"]
 for path in ("identity/export", "school/me/export", "billing/me/export", "messages/me/export"):
     assert parent(f"/api/{path}")
 step(f"bulk email to {counted} families; director numbers; parent export")
+first = today + timedelta(60)
+hall = next(r for r in setup["rooms"] if r["is_hall"])
+office("/api/school/summer", {"first_day": str(first), "room_id": hall["id"], "price": 3500}, expect=403)
+summer = director("/api/school/summer", {"first_day": str(first), "room_id": hall["id"], "price": 3500})
+visitor = f"summer-{int(time.time())}@example.com"
+booking = anonymous(f"/api/school/public/summer/{summer['id']}/bookings", {
+    "parent_name": "Letní Rodina", "email": visitor, "phone": "+420 700 000 002", "language": "en",
+    "child_name": "Max", "birth_date": str(first.replace(year=first.year - 9, day=1))})["booking_id"]
+
+
+def checkout():
+    try:
+        return anonymous(f"/api/billing/public/summer/{booking}/card", method="POST")["url"]
+    except AssertionError:
+        return None
+
+
+url = wait("billing hears of the booking", checkout)
+anonymous(f"/api/billing/public/fake-card/{url.rsplit('/', 1)[1]}", {"outcome": "paid"})
+wait("the place is booked", lambda: next(c for c in office("/api/school/summer")
+                                         if c["id"] == summer["id"])["booked"] == 1)
+wait("booking email", lambda: [m for m in mails(visitor) if "place is booked" in m])
+assert "<div id=\"root\">" in anonymous(url)
+step("a visitor booked the summer course, paid by card and got the email")
+
 statuses = []
 for _ in range(60):  # invalid on purpose: nothing is stored, the limit is what is tested
     try:

@@ -144,6 +144,20 @@ class CardSession(Base):
     status: Mapped[str] = mapped_column(String(8), default="open")
 
 
+class SummerPayment(Base):
+    """A card payment for a summer course booking: money with no invoice."""
+    __tablename__ = "summer_payment"
+    booking_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    family_id: Mapped[str] = mapped_column(String(36), index=True)
+    family_name: Mapped[str]
+    email: Mapped[str]
+    amount: Mapped[int]
+    expires: Mapped[dt.datetime]
+    status: Mapped[str] = mapped_column(String(10))  # open declined paid returning refunded
+    paid_on: Mapped[dt.date | None]
+    refunded_on: Mapped[dt.date | None]
+
+
 class Instrument(Base):
     __tablename__ = "instrument"
     id: Mapped[str] = pk()

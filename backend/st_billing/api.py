@@ -9,8 +9,9 @@ from st_common import auth, clock
 from st_common.app import Db
 from st_common.errors import ApiError, not_found
 
-from . import cards, instruments, invoicing, payments, payroll
-from .models import (Enrolment, Family, Instrument, Invoice, Line, Rate, Refund, Rental, Term, LessonFact)
+from . import cards, instruments, invoicing, payments, payroll, summer
+from .models import (Enrolment, Family, Instrument, Invoice, Line, Rate, Refund, Rental, SummerPayment, Term,
+                     LessonFact)
 
 family = APIRouter(prefix="/api/billing")
 office = APIRouter(prefix="/api/billing", dependencies=[Depends(auth.staff)])
@@ -63,12 +64,31 @@ def fake_card_result(session_id: str, body: Outcome, s: Db, who=Parent):
     return {}
 
 
+# Summer course: no sign-in. The booking id is random and only its parent has it.
+@family.post("/public/summer/{booking_id}/card")
+def pay_summer(booking_id: str, s: Db):
+    return {"url": summer.start(s, booking_id)}
+
+
+@family.get("/public/fake-card/{session_id}")
+def summer_card(session_id: str, s: Db):
+    return summer.info(s, session_id)
+
+
+@family.post("/public/fake-card/{session_id}")
+def summer_card_result(session_id: str, body: Outcome, s: Db):
+    summer.complete(s, session_id, body.outcome)
+    return {}
+
+
 @family.get("/me/export")
 def export(s: Db, who=Parent):
     invoices = s.scalars(select(Invoice).where(Invoice.family_id == who.family_id))
     return {"invoices": [invoice_view(s, i) for i in invoices],
             "rentals": [row(x) for x in s.scalars(select(Rental).where(Rental.family_id == who.family_id))],
-            "money_back": [row(x) for x in s.scalars(select(Refund).where(Refund.family_id == who.family_id))]}
+            "money_back": [row(x) for x in s.scalars(select(Refund).where(Refund.family_id == who.family_id))],
+            "card_payments": [row(x) for x in s.scalars(
+                select(SummerPayment).where(SummerPayment.family_id == who.family_id))]}
 
 
 # ---------- prices and pay rates (director) ----------

@@ -45,6 +45,16 @@ server {
         proxy_pass http://school;
     }
 
+    # A booking holds one of 12 places and needs no account.
+    location ~ ^/api/school/public/summer/[^/]+/bookings$ {
+        limit_req zone=apply burst=30 nodelay;
+        limit_req_status 429;
+        proxy_set_header X-User-Id "";
+        proxy_set_header X-Role "";
+        proxy_set_header X-Family-Id "";
+        proxy_pass http://school;
+    }
+
     location ~ ^/api/identity/(login|link)$ {
         limit_req zone=public burst=60 nodelay;
         limit_req_status 429;

@@ -4,7 +4,7 @@ from datetime import date
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 
-from . import payroll
+from . import payroll, summer
 from .models import ClosedMonth, Enrolment, Family, LessonFact, Refund, Rental, Term
 
 
@@ -24,6 +24,7 @@ def family_saved(s, p):
 
 def family_erased(s, p):
     """Invoices stay (the law); the working copies go."""
+    summer.erase(s, p["id"])
     s.execute(delete(Family).where(Family.id == p["id"]))
     s.execute(delete(Enrolment).where(Enrolment.family_id == p["id"]))
     s.execute(delete(Refund).where(Refund.family_id == p["id"], Refund.invoice_id.is_(None)))
@@ -66,4 +67,5 @@ def refund_due(s, p):
 
 
 HANDLERS = {"family.saved": family_saved, "family.erased": family_erased, "year.saved": year_saved,
-            "enrolment.saved": enrolment_saved, "lesson.saved": lesson_saved, "refund.due": refund_due}
+            "enrolment.saved": enrolment_saved, "lesson.saved": lesson_saved, "refund.due": refund_due,
+            "summer.checkout": summer.asked, "summer.refund": summer.refund}

@@ -1,6 +1,6 @@
 from sqlalchemy.dialects.postgresql import insert
 
-from . import joining
+from . import joining, summer
 from .models import ClosedMonth, Teacher
 
 
@@ -22,4 +22,9 @@ def month_closed(s, p):
     s.execute(insert(ClosedMonth).values(year=p["year"], month=p["month"]).on_conflict_do_nothing())
 
 
-HANDLERS = {"account.saved": account_saved, "family.block_changed": block_changed, "month.closed": month_closed}
+def summer_paid(s, p):
+    summer.paid(s, p["booking_id"])
+
+
+HANDLERS = {"account.saved": account_saved, "family.block_changed": block_changed, "month.closed": month_closed,
+            "summer.paid": summer_paid}

@@ -27,3 +27,27 @@ These, with `IDEA.md`, are the specification.
   "Next term" means any term that has not started, so new offers, for example to
   a sibling, are refused too. A place already confirmed stays. The email that
   explains the hold always goes, whatever the parent's message choices.
+
+## The summer course
+
+The owners write: "In July we run a summer course: five mornings in a row, from
+9:00 to 12:00, for children from 7 to 12 years, at most 12 children, in the hall.
+Parents book a place and pay by card at once when they book, with no invoice. If
+fewer than 6 children have booked a week before the start, we cancel the course
+and the money goes back to the card. Parents get an email when they book and when
+we cancel."
+
+How that works (the developer's choice, for the owners to check):
+
+- Anyone books on the website, without signing in. A known email address joins
+  its family. The age is the age on the first day of the course.
+- The director sets the first day and the price. No discounts.
+- A place is held for 30 minutes while the parent pays, and is booked only once
+  the money is in. Money that still arrives for a full or cancelled course goes
+  back by itself, with an email.
+- "A week before the start": for a course that starts on Monday 12 July, bookings
+  made up to the end of Monday 5 July count. The system cancels by itself just
+  after that. A course that goes ahead takes bookings until the day before it starts.
+- A family with an unpaid invoice can still book, because it pays at once.
+- The building opens for the course, although it is closed on weekday mornings.
+- The two emails always go, whatever the parent's message choices.

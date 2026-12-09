@@ -8,7 +8,8 @@ from st_common.errors import ApiError, not_found
 from st_common.events import emit
 
 from .models import (Application, Availability, Concert, Course, Enrolment, Family, FreeTime, Lesson, Participant,
-                     ProgramItem, Slot, Student, Teacher, Term)
+                     ProgramItem, Slot, Student, SummerBooking, SummerCourse,
+                     Teacher, Term)
 
 
 def publish_family(s, f: Family) -> None:
@@ -97,19 +98,24 @@ def departed_since(s, f: Family) -> date | None:
     Marked by the office, or simply gone: no place in a term that has not ended
     and no open application (the waiting list counts as open).
     """
-    from . import joining
+    from . import joining, summer
 
     mine = select(Student.id).where(Student.family_id == f.id)
     places = list(s.execute(select(Enrolment, Term).join(Term, Term.id == Enrolment.term_id)
                             .where(Enrolment.student_id.in_(mine))))
     current = any(e.status in joining.HOLDING and e.ends is None and term.ends >= clock.today()
                   for e, term in places)
+    summers = list(s.execute(select(SummerBooking, SummerCourse).join(SummerCourse)
+                             .where(SummerBooking.student_id.in_(mine))))
+    attended = [summer.last_day(c) for b, c in summers if b.status == "booked"]
+    current = current or any(day >= clock.today() for day in attended)
     if f.left_on:
-        return None if current else f.left_on
+        return None if current else max([f.left_on, *attended])
     applications = list(s.scalars(select(Application).where(Application.student_id.in_(mine))))
     if current or any(a.status in joining.OPEN for a in applications):
         return None
     days = [e.ends or term.ends for e, term in places] + [a.created_at.date() for a in applications]
+    days += attended + [b.created_at.date() for b, _ in summers]
     return max(days) if days else None
 
 
@@ -128,6 +134,7 @@ def erase_departed(s) -> None:
         s.execute(delete(ProgramItem).where(ProgramItem.student_id.in_(ids)))
         s.execute(delete(Participant).where(Participant.student_id.in_(ids)))
         s.execute(delete(Application).where(Application.student_id.in_(ids)))
+        s.execute(delete(SummerBooking).where(SummerBooking.student_id.in_(ids)))
         s.execute(delete(Enrolment).where(Enrolment.student_id.in_(ids)))
         s.execute(delete(Student).where(Student.family_id == f.id))
         emit(s, "family.erased", {"id": f.id})
@@ -150,8 +157,12 @@ def export(s, family_id: str) -> dict:
         concerts = s.execute(select(Concert.title, Concert.date, ProgramItem.piece)
                              .join(ProgramItem, ProgramItem.concert_id == Concert.id)
                              .where(ProgramItem.student_id == st.id))
+        summers = s.execute(select(SummerBooking, SummerCourse).join(SummerCourse)
+                            .where(SummerBooking.student_id == st.id).order_by(SummerCourse.first_day))
         students.append({
             **row(st),
+            "summer_courses": [{"first_day": c.first_day, "price": c.price, "status": b.status,
+                                "booked_on": b.created_at} for b, c in summers],
             "applications": [row(a) for a in s.scalars(select(Application).where(Application.student_id == st.id))],
             "enrolments": [row(e) for e in s.scalars(select(Enrolment).where(Enrolment.student_id == st.id))],
             "lessons": [{"date": lesson.date, "start": lesson.start, "kind": lesson.kind, "course": course,

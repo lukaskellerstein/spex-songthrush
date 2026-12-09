@@ -10,9 +10,9 @@ from st_common import auth, clock
 from st_common.app import Db
 from st_common.errors import ApiError, not_found
 
-from . import joining, lessons, people, views
+from . import joining, lessons, people, summer, views
 from .models import (Application, Concert, Course, Enrolment, Family, FreeTime, Lesson, Participant, ProgramItem, Room,
-                     Student)
+                     Student, SummerCourse)
 
 router = APIRouter(prefix="/api/school")
 Parent = Depends(auth.parent)
@@ -45,6 +45,40 @@ def apply_public(body: PublicApplication, s: Db):
     joining.apply(s, **body.model_dump())
     # The same answer whether or not the address is already known.
     return {"received": True}
+
+
+class SummerChild(BaseModel):
+    child_name: str = Field(min_length=1, max_length=100)
+    birth_date: date
+
+
+class PublicSummerBooking(SummerChild):
+    parent_name: str = Field(min_length=1, max_length=100)
+    email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=200)
+    phone: str = Field(min_length=3, max_length=40)
+    language: Literal["cs", "en"] = "cs"
+
+
+@router.get("/public/summer")
+def summer_courses(s: Db):
+    rows = s.scalars(select(SummerCourse).where(SummerCourse.first_day > clock.today())
+                     .order_by(SummerCourse.first_day))
+    return [{"id": c.id, "first_day": c.first_day, "last_day": summer.last_day(c), "price": c.price,
+             "status": c.status, "open": summer.is_open(c), "free": max(summer.free_places(s, c), 0)} for c in rows]
+
+
+@router.post("/public/summer/{course_id}/bookings")
+def book_summer(course_id: str, body: PublicSummerBooking, s: Db):
+    return {"booking_id": summer.book(s, course_id, **body.model_dump()).id}
+
+
+@router.post("/me/summer/{course_id}/bookings")
+def book_summer_signed_in(course_id: str, body: SummerChild, s: Db, who=Parent):
+    f = s.get(Family, who.family_id)
+    if f is None:
+        raise not_found()
+    return {"booking_id": summer.book(s, course_id, family_id=f.id, parent_name=f.name, email=f.email, phone=f.phone,
+                                      language=f.language, **body.model_dump()).id}
 
 
 @router.get("/me")

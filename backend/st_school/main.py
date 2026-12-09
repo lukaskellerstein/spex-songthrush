@@ -1,8 +1,8 @@
 from st_common.app import create_app, database_from_env
 
-from . import api_family, api_office, api_teacher, handlers, joining, lessons, models, people, setup
+from . import api_family, api_office, api_teacher, handlers, joining, lessons, models, people, setup, summer
 
-JOBS = (joining.lapse_unconfirmed, lessons.run_refunds, people.erase_departed)
+JOBS = (joining.lapse_unconfirmed, lessons.run_refunds, people.erase_departed, summer.decide)
 
 
 def create(db):

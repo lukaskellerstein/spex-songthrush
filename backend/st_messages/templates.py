@@ -57,6 +57,24 @@ T = {
                "Účet {account}, variabilní symbol {vs}, nebo kartou na {url}"),
         "en": ("Reminder: invoice {number}", "Invoice {number} was due on {date}. {total} CZK is still to be paid.\n"
                "Account {account}, variable symbol {vs}, or by card at {url}")},
+    "summer_booked": {
+        "cs": ("Letní kurz: místo je rezervované", "{student_name} má místo v letním kurzu od {date} do {last}, "
+               "každý den 9:00–12:00 v sále. Zaplatili jste {total} CZK kartou.\nKurz se koná, když bude týden před "
+               "začátkem přihlášeno aspoň 6 dětí. Jinak ho zrušíme a peníze vrátíme na kartu."),
+        "en": ("Summer course: the place is booked", "{student_name} has a place in the summer course from {date} to "
+               "{last}, every day 9:00–12:00 in the hall. You paid {total} CZK by card.\nThe course takes place if at "
+               "least 6 children are booked a week before it starts. If not, we cancel it and the money goes back to "
+               "your card.")},
+    "summer_cancelled": {
+        "cs": ("Letní kurz je zrušen", "Letní kurz od {date} se bohužel nekoná, přihlásilo se méně než 6 dětí.\n"
+               "{total} CZK za místo pro {student_name} vracíme na kartu, kterou jste platili."),
+        "en": ("The summer course is cancelled", "Sorry, the summer course from {date} will not take place: fewer than "
+               "6 children booked.\nWe return {total} CZK for the place of {student_name} to the card you paid with.")},
+    "summer_full": {
+        "cs": ("Letní kurz je už plný", "Platba za {student_name} přišla pozdě a kurz od {date} je už plný.\n"
+               "{total} CZK vracíme na kartu, kterou jste platili."),
+        "en": ("The summer course is full", "The payment for {student_name} came too late and the course from {date} "
+               "is full.\nWe return {total} CZK to the card you paid with.")},
     "sms_cancelled": {
         "cs": ("", "Songthrush: dnesni lekce v {time} ({student_name}, {teacher_name}) je zrusena."),
         "en": ("", "Songthrush: today's lesson at {time} ({student_name}, {teacher_name}) is cancelled.")},
@@ -72,7 +90,7 @@ def render(key: str, language: str, values: dict) -> tuple[str, str]:
     language = language if language in ("cs", "en") else "cs"
     v = {**values, "url": os.environ.get("PUBLIC_URL", "http://localhost:8080"),
          "account": os.environ.get("BANK_ACCOUNT", "000000-0000000000/0000")}
-    for name in ("date", "due"):
+    for name in ("date", "due", "last"):
         if name in v:
             v[name] = _date(str(v[name]), language)
     if "due" in v:

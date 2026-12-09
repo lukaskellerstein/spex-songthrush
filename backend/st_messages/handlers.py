@@ -57,6 +57,11 @@ def _invoice(category):
     return lambda s, p: service.notify(s, category, p["family_id"], p, to=p["email"], language=p["language"])
 
 
+def summer_returned(s, p):
+    if p["family_id"]:
+        service.notify(s, f"summer_{p['reason']}", p["family_id"], p)
+
+
 HANDLERS = {
     "family.saved": family_saved, "family.erased": family_erased, "enrolment.saved": enrolment_saved,
     "year.saved": year_saved, "signin.link_requested": signin, "lesson.cancelled": cancelled,
@@ -64,4 +69,5 @@ HANDLERS = {
     "reenrolment.asked": _simple("reenrolment"), "reenrolment.held": _simple("held"),
     "place.lapsed": _simple("lapsed"), "makeup.booked": _simple("makeup_booked"),
     "invoice.sent": _invoice("invoice"), "invoice.reminder": _invoice("reminder"),
+    "summer.booked": _simple("summer_booked"), "summer.refund": summer_returned,
 }

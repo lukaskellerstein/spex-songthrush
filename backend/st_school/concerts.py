@@ -36,6 +36,8 @@ def create(s, title: str, day: date, start: time, end: time, room_id: str) -> Co
         raise ApiError("room_unsuitable")
     if scheduling.concert_clash(s, day, start, scheduling.minutes(end) - scheduling.minutes(start), room_id, ""):
         raise ApiError("concert_booked", 409, date=str(day))
+    if scheduling.summer_clash(s, day, start, scheduling.minutes(end) - scheduling.minutes(start), room_id):
+        raise ApiError("summer_then", 409, date=str(day))
     c = Concert(title=title, date=day, start=start, end=end, room_id=room_id)
     s.add(c)
     _book(s, c)

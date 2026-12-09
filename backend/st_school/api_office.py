@@ -10,10 +10,11 @@ from st_common import auth, clock
 from st_common.app import Db
 from st_common.errors import not_found
 
-from . import calendar, concerts, joining, lessons, people, setup, stats, views
+from . import calendar, concerts, joining, lessons, people, setup, stats, summer, views
 from .api_teacher import Mark, Window, get_windows, lessons_between, set_windows
 from .models import (Application, Building, Concert, Course, DayOff, Enrolment, Family, Lesson, OpeningHours,
-                     Participant, ProgramItem, Room, SchoolYear, Slot, Student, Teacher)
+                     Participant, ProgramItem, Room, SchoolYear, Slot, Student,
+                     SummerBooking, SummerCourse, Teacher)
 
 router = APIRouter(prefix="/api/school", dependencies=[Depends(auth.staff)])
 
@@ -442,6 +443,39 @@ def new_item(concert_id: str, body: Item, s: Db):
 def drop_concert(concert_id: str, s: Db):
     concerts.remove(s, concert_id)
     return {}
+
+
+# ---------- summer course ----------
+
+@router.get("/summer")
+def summer_list(s: Db):
+    out = []
+    for c in s.scalars(select(SummerCourse).order_by(SummerCourse.first_day.desc())):
+        bookings = []
+        rows = s.execute(select(SummerBooking, Student, Family)
+                         .join(Student, Student.id == SummerBooking.student_id)
+                         .join(Family, Family.id == Student.family_id)
+                         .where(SummerBooking.course_id == c.id).order_by(Student.name))
+        for b, student, f in rows:
+            if b.status == "paying" and b.held_until < clock.now():
+                continue  # never paid
+            bookings.append({"id": b.id, "status": b.status, "student_name": student.name,
+                             "birth_date": student.birth_date, "family_name": f.name, "email": f.email,
+                             "phone": f.phone})
+        out.append({**views.row(c), "last_day": summer.last_day(c), "room_name": s.get(Room, c.room_id).name,
+                    "booked": sum(b["status"] == "booked" for b in bookings), "bookings": bookings})
+    return out
+
+
+class NewSummerCourse(BaseModel):
+    first_day: dt.date
+    room_id: str
+    price: int = Field(gt=0, le=100_000)
+
+
+@router.post("/summer", dependencies=[Depends(auth.director)])
+def new_summer_course(body: NewSummerCourse, s: Db):
+    return views.row(summer.create(s, body.first_day, body.room_id, body.price))
 
 
 # ---------- numbers ----------

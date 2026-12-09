@@ -237,3 +237,23 @@ class ProgramItem(Base):
     student_id: Mapped[str] = ref("student.id")
     teacher_id: Mapped[str] = ref("teacher.id")
     piece: Mapped[str]
+
+
+class SummerCourse(Base):
+    """Five mornings in the hall, outside the terms."""
+    __tablename__ = "summer_course"
+    id: Mapped[str] = pk()
+    first_day: Mapped[dt.date]
+    room_id: Mapped[str] = ref("room.id")
+    price: Mapped[int]
+    status: Mapped[str] = mapped_column(String(10))  # open going cancelled
+
+
+class SummerBooking(Base):
+    __tablename__ = "summer_booking"
+    id: Mapped[str] = pk()
+    course_id: Mapped[str] = ref("summer_course.id")
+    student_id: Mapped[str] = ref("student.id")
+    status: Mapped[str] = mapped_column(String(10))  # paying booked returned
+    created_at: Mapped[dt.datetime]
+    held_until: Mapped[dt.datetime]

@@ -12,6 +12,10 @@ class CardProvider(Protocol):
     def checkout_url(self, session_id: str, amount: int, description: str) -> str:
         """Where to send the parent to pay."""
 
+    def refund(self, reference: str, amount: int) -> None:
+        """Send money back to the card that paid the session `reference`.
+        May be asked again after a failure, so a repeat must not pay twice."""
+
 
 class FakeCardProvider:
     """Test mode: a page in our own web UI with 'pay' and 'decline' buttons.
@@ -22,6 +26,9 @@ class FakeCardProvider:
 
     def checkout_url(self, session_id: str, amount: int, description: str) -> str:
         return f"/pay/fake/{session_id}"
+
+    def refund(self, reference: str, amount: int) -> None:
+        pass  # test mode: no money moved, none moves back
 
 
 provider: CardProvider = FakeCardProvider()

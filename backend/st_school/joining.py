@@ -15,18 +15,13 @@ HOLDING = ("offered", "awaiting", "active")  # statuses that occupy a place
 OPEN = ("new", "trial", "waiting", "offered")
 
 
-def apply(s, *, parent_name, email, phone, language, child_name, birth_date, course_id, duration, preferred,
-          experience, family_id: str | None = None,
-          by_family: bool = False) -> Application:
-    course = s.get(Course, course_id)
-    if course is None or not course.active:
-        raise ApiError("invalid", fields="course")
-    if course.kind == "individual" and duration not in LENGTHS:
-        raise ApiError("invalid", fields="duration")
-    if not date(1900, 1, 1) <= birth_date <= clock.today():
-        raise ApiError("invalid", fields="birth_date")
+def child_of(s, *, family_id, by_family, parent_name, email, phone, language, child_name,
+             birth_date) -> tuple[Family, Student]:
+    """The family and the child of a form, made if we do not know them yet."""
     if family_id:
         family = s.get(Family, family_id)
+        if family is None:
+            raise not_found()
         if by_family:
             family.left_on = None
     else:
@@ -41,6 +36,21 @@ def apply(s, *, parent_name, email, phone, language, child_name, birth_date, cou
         student = Student(family_id=family.id, name=name, birth_date=birth_date)
         s.add(student)
         s.flush()
+    return family, student
+
+
+def apply(s, *, parent_name, email, phone, language, child_name, birth_date, course_id, duration, preferred,
+          experience, family_id: str | None = None,
+          by_family: bool = False) -> Application:
+    course = s.get(Course, course_id)
+    if course is None or not course.active:
+        raise ApiError("invalid", fields="course")
+    if course.kind == "individual" and duration not in LENGTHS:
+        raise ApiError("invalid", fields="duration")
+    if not date(1900, 1, 1) <= birth_date <= clock.today():
+        raise ApiError("invalid", fields="birth_date")
+    family, student = child_of(s, family_id=family_id, by_family=by_family, parent_name=parent_name, email=email,
+                               phone=phone, language=language, child_name=child_name, birth_date=birth_date)
     waiting = s.scalar(select(func.count()).select_from(Application).join(Student)
                        .where(Student.family_id == family.id, Application.status.in_(OPEN)))
     if waiting >= 10:
