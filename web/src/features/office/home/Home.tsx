@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import { useGet } from "../../../api/hooks";
 import { ErrorText } from "../../../components/ui";
 
@@ -15,6 +16,8 @@ export function Home({ name }: { name: string }) {
     useGet<string[]>("billing", "/lagging"),
     useGet<string[]>("messages", "/lagging"),
   ];
+  const money = useGet<{ failed_refunds: unknown[]; paid_without_place: unknown[] }>("billing", "/summer/attention");
+  const toDo = (money.data?.failed_refunds.length ?? 0) + (money.data?.paid_without_place.length ?? 0);
   const stuck = [...new Set(lagging.flatMap((q) => q.data ?? []))];
   const silent = SERVICES.filter((_, i) => lagging[i].isError);
   const backup = status.data?.backup;
@@ -29,6 +32,7 @@ export function Home({ name }: { name: string }) {
           {backup.overdue && when && ` ${t("system.overdue")}`}
         </p>
       )}
+      {toDo > 0 && <p className="error" role="alert"><Link to="/office/summer">{t("summer.homeToDo", { count: toDo })}</Link></p>}
       {stuck.length > 0 && <p className="error" role="alert">{t("system.stuck")} {stuck.join(", ")}</p>}
       {silent.length > 0 && <p className="error" role="alert">{t("system.silent")} {silent.join(", ")}</p>}
       <ErrorText error={status.error} />

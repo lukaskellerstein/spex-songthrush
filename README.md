@@ -42,6 +42,23 @@ school data. Never run it on the real system.
 Before the first real invoice, the director enters the school's own details (name, address,
 company number, bank account) under Prices.
 
+## Summer course
+
+The office creates it under **Letní kurz**: first day, teacher, price. The rest is filled in (five
+days 9:00–12:00 in the hall, 7 to 12 years, at least 6 and at most 12 children). Publishing puts it
+on `/summer` and books the hall and the teacher. Parents who are new to the school only give an
+email address there.
+
+A parent pays by card when booking; there is no invoice. A week before the first morning, at the
+time the course starts, the system counts the paid places. With fewer than 6 it cancels the course,
+sends the money back and emails the families. Until then a parent can give up a place and get all
+of it back.
+
+Look at **money that needs your action** (also shown on the first page): a refund that failed, or a
+payment that has no place. Either try again, or return the money another way and record it.
+
+The card provider is pretend. A real one must be able to return money to the card that paid.
+
 ## Backups
 
 Every night at 02:00 the four databases are copied to `backups/copies/`, and also at start if the

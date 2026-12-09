@@ -1,11 +1,13 @@
 from fastapi import FastAPI
 
 from app.adapters.card import FakeCardProvider
-from app.api import cards, instruments, invoices, months, prices, reports, statements
+from app.api import cards, instruments, invoices, months, prices, reports, statements, summer
 from app.db.models import shared
 from app.domain import journal
 from app.events import catalog, copies, money_back, privacy
+from app.events import summer as summer_events
 from app.jobs import overdue
+from app.jobs import summer as summer_jobs
 from common.app import Job, create_app
 from common.config import Settings, load_settings
 from common.db import Database
@@ -21,6 +23,10 @@ def build(settings: Settings, db: Database, *, start_bus: bool = True, public_ke
     bus.on("school.enrolment_changed")(copies.enrolment_changed)
     bus.on("school.makeup_expired")(money_back.makeup_expired)
 
+    cards_provider = FakeCardProvider()
+    bus.on("school.summer_refund_due")(summer_events.refund_due)
+    bus.on("school.summer_booked")(summer_events.booked)
+    bus.reply("summer_paid_before")(summer_events.paid_before_replier(db, cards_provider))
     bus.on("school.family_erased")(privacy.family_erased)
     bus.reply("export_family")(privacy.exporter(db))
     bus.reply("family_balance")(privacy.balance_replier(db))
@@ -45,14 +51,19 @@ def build(settings: Settings, db: Database, *, start_bus: bool = True, public_ke
             instruments.router,
             months.router,
             reports.router,
+            summer.router,
         ],
-        jobs=[Job("overdue", remind), Job("retention", forget, 3600)],
+        jobs=[
+            Job("overdue", remind),
+            Job("retention", forget, 3600),
+            Job("summer-money", lambda: summer_jobs.run(db, cards_provider), 5),
+        ],
         # The pretend provider's own page posts plain forms, as a real one's would.
         csrf_exempt=("/test-card/",),
         start_bus=start_bus,
         public_key=public_key,
     )
-    app.state.cards = FakeCardProvider()
+    app.state.cards = cards_provider
     return app
 
 

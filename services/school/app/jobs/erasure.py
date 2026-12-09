@@ -18,6 +18,7 @@ from app.db.models import (
     Family,
     Participant,
     Student,
+    SummerSignup,
     shared,
 )
 from app.domain import journal
@@ -50,6 +51,11 @@ def erase(session: Session, family: Family) -> None:
     session.execute(
         delete(Application).where(
             (Application.family_id == family.id) | Application.email.in_(emails)
+        )
+    )
+    session.execute(
+        delete(SummerSignup).where(
+            (SummerSignup.family_id == family.id) | SummerSignup.email.in_(emails)
         )
     )
     session.execute(delete(Contact).where(Contact.family_id == family.id))

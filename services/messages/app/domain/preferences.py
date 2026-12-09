@@ -2,7 +2,15 @@
 
 from collections.abc import Mapping
 
-CHOOSABLE = ("offer", "cancellation_email", "cancellation_sms", "makeup_booked", "announcement")
+CHOOSABLE = (
+    "offer",
+    "cancellation_email",
+    "cancellation_sms",
+    "makeup_booked",
+    "announcement",
+    "summer_booked",
+    "summer_cancelled",
+)
 
 
 def wanted(topic: str, choices: Mapping[str, bool]) -> bool:

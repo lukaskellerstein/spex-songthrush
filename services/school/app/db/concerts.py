@@ -6,7 +6,7 @@ from datetime import date
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.db.models import Concert, ConcertItem, Lesson, MakeupOffer, Room
+from app.db.models import Concert, ConcertItem, Lesson, MakeupOffer, Room, SummerSession
 from app.domain import concerts as rules
 from app.domain.timetable import Booking
 from common import clock
@@ -57,6 +57,25 @@ def affected(session: Session, concert: Concert) -> list[Lesson]:
 
 def offers(session: Session, concert: Concert) -> list[MakeupOffer]:
     return _clashing(session, concert, MakeupOffer, "free")
+
+
+def summer_mornings(session: Session, concert: Concert) -> list[SummerSession]:
+    """Mornings of a summer course in the hall, or with a program teacher, at that time. A
+    paid course is not moved for a concert: the concert is."""
+    start = concert.starts.hour * 60 + concert.starts.minute
+    end = concert.ends.hour * 60 + concert.ends.minute
+    query = select(SummerSession).where(
+        SummerSession.day == concert.day,
+        or_(
+            SummerSession.room_id == concert.room_id,
+            SummerSession.teacher_id.in_(teachers(session, concert)),
+        ),
+    )
+    return [
+        x
+        for x in session.scalars(query)
+        if (begins := x.start.hour * 60 + x.start.minute) < end and start < begins + x.minutes
+    ]
 
 
 def upcoming(session: Session) -> list[Concert]:

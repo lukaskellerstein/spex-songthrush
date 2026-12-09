@@ -2,7 +2,15 @@ import uuid
 from datetime import date, datetime, time
 from typing import Any
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, UniqueConstraint
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -148,6 +156,8 @@ class Family(Base):
     language: Mapped[str] = mapped_column(String(2), default="cs")
     left_on: Mapped[date | None]
     erased_at: Mapped[datetime | None]
+    # Made by a summer course sign-up: leaves by itself unless it also joins the school.
+    came_for_summer: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
 
 
 class Contact(Base):
@@ -420,3 +430,97 @@ class ConcertItem(Base):
     student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"), index=True)
     piece: Mapped[str] = mapped_column(String)
     teacher_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("teacher.id"))
+
+
+class SummerCourse(Base):
+    """Five mornings outside the terms, paid by card (specs/003-summer-course)."""
+
+    __tablename__ = "summer_course"
+    __table_args__ = (
+        CheckConstraint(
+            "state IN ('draft', 'published', 'going_ahead', 'cancelled')", name="state"
+        ),
+        CheckConstraint("cancel_reason IN ('too_few', 'school')", name="cancel_reason"),
+        CheckConstraint("min_age <= max_age AND min_children <= max_children", name="limits"),
+        CheckConstraint("price > 0", name="price"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    name_cs: Mapped[str] = mapped_column(String)
+    name_en: Mapped[str] = mapped_column(String)
+    description_cs: Mapped[str] = mapped_column(String, default="")
+    description_en: Mapped[str] = mapped_column(String, default="")
+    first_day: Mapped[date]
+    start: Mapped[time]
+    minutes: Mapped[int] = mapped_column(default=180)
+    room_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("room.id"))
+    teacher_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("teacher.id"))
+    min_age: Mapped[int] = mapped_column(default=7)
+    max_age: Mapped[int] = mapped_column(default=12)
+    min_children: Mapped[int] = mapped_column(default=6)
+    max_children: Mapped[int] = mapped_column(default=12)
+    price: Mapped[int | None]  # whole CZK
+    state: Mapped[str] = mapped_column(String, default="draft")
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancel_reason: Mapped[str | None] = mapped_column(String)
+
+
+class SummerSession(Base):
+    """One morning. It occupies the teacher and the room like a lesson."""
+
+    __tablename__ = "summer_session"
+    __table_args__ = (UniqueConstraint("course_id", "day"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("summer_course.id", ondelete="CASCADE"))
+    day: Mapped[date] = mapped_column(index=True)
+    teacher_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("teacher.id"))
+    room_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("room.id"))
+    start: Mapped[time]
+    minutes: Mapped[int]
+
+
+class SummerBooking(Base):
+    __tablename__ = "summer_booking"
+    __table_args__ = (
+        CheckConstraint(
+            "state IN ('held', 'booked', 'given_up', 'cancelled', 'lapsed', 'refused')",
+            name="state",
+        ),
+        Index(
+            "uq_summer_booking_live",
+            "course_id",
+            "student_id",
+            unique=True,
+            postgresql_where=text("state IN ('held', 'booked')"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("summer_course.id"), index=True)
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"), index=True)
+    family_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("family.id"), index=True)
+    state: Mapped[str] = mapped_column(String, default="held")
+    hold_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    amount: Mapped[int | None]  # what was paid
+    payment_id: Mapped[uuid.UUID | None]  # billing's
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SummerSignup(Base):
+    """A visitor's address, held until the link sent to it is used (research S5)."""
+
+    __tablename__ = "summer_signup"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    contact_name: Mapped[str] = mapped_column(String)
+    email: Mapped[str] = mapped_column(String, index=True)
+    phone: Mapped[str] = mapped_column(String, default="")
+    language: Mapped[str] = mapped_column(String(2))
+    course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("summer_course.id"))
+    submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    family_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("family.id"), index=True)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -140,6 +140,8 @@ def confirm(
             and length
         ):
             raise conflict("concert_clash")
+    if concerts.summer_mornings(session, concert):
+        raise conflict("summer_course_then")
     lessons = concerts.affected(session, concert)
     if lessons and not body.confirm:
         raise conflict("lessons_affected", lessons=_preview(session, concert))

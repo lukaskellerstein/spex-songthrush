@@ -1,4 +1,7 @@
 import { Apply } from "../features/apply/Apply";
+import { Summer } from "../features/apply/Summer";
+import { Summer as OfficeSummer } from "../features/office/summer/Summer";
+import { SummerTeaching } from "../features/teacher/summer/SummerTeaching";
 import { Accounts } from "../features/auth/Accounts";
 import { Applications } from "../features/office/applications/Applications";
 import { Concerts } from "../features/office/concerts/Concerts";
@@ -28,6 +31,9 @@ const OFFICE: Role[] = ["office", "director"];
 
 export const pages: Page[] = [
   { path: "/apply", label: "nav.apply", roles: [], element: () => <Apply /> },
+  { path: "/summer", label: "nav.summer", roles: [], element: (me) => <Summer me={me} /> },
+  { path: "/office/summer", label: "nav.summerOffice", roles: OFFICE, element: () => <OfficeSummer /> },
+  { path: "/teacher/summer", label: "nav.summerOffice", roles: ["teacher"], element: () => <SummerTeaching /> },
   { path: "/my-applications", label: "nav.myApplications", roles: ["parent"], element: () => <MyApplications /> },
   { path: "/applications", label: "nav.applications", roles: OFFICE, element: () => <Applications /> },
   { path: "/lessons", label: "nav.lessons", roles: ["teacher"], element: () => <TeacherLessons /> },

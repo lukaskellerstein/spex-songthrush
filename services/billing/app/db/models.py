@@ -11,6 +11,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -267,6 +268,53 @@ class FakeCard(Base):
     language: Mapped[str] = mapped_column(String(2))
     return_url: Mapped[str] = mapped_column(String)
     state: Mapped[str] = mapped_column(String)
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # For trying out a refund that does not go through: the next one fails once.
+    refund_fails: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    refunded_key: Mapped[str | None] = mapped_column(String)
+
+
+class SummerPayment(Base):
+    """A card payment for a summer course place. No invoice stands behind it."""
+
+    __tablename__ = "summer_payment"
+    __table_args__ = (
+        CheckConstraint("state IN ('started', 'succeeded', 'failed', 'cancelled')", name="state"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    booking_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    course_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    family_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    amount: Mapped[int]
+    provider_ref: Mapped[str] = mapped_column(String, unique=True)
+    state: Mapped[str] = mapped_column(String)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When the school said the place is booked.
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Who and what was paid for, as it was (research S8).
+    snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class SummerRefund(Base):
+    __tablename__ = "summer_refund"
+    __table_args__ = (
+        CheckConstraint(
+            "reason IN ('given_up', 'course_cancelled', 'no_place', 'office')", name="reason"
+        ),
+        CheckConstraint("state IN ('due', 'done', 'failed', 'by_hand')", name="state"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    # One refund for one payment: money goes back once.
+    payment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("summer_payment.id"), unique=True)
+    reason: Mapped[str] = mapped_column(String)
+    requested_by: Mapped[str] = mapped_column(String)
+    state: Mapped[str] = mapped_column(String, default="due")
+    attempts: Mapped[int] = mapped_column(default=0)
+    note: Mapped[str] = mapped_column(String, default="")
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Payment(Base):

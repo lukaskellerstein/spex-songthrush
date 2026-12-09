@@ -11,8 +11,8 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import CardPayment, FakeCard, Invoice
-from app.domain import accounts
+from app.db.models import CardPayment, FakeCard, Invoice, SummerPayment
+from app.domain import accounts, summer
 from common import clock
 from common.api import Tx, get_or_404
 from common.auth import Identity, require
@@ -79,32 +79,47 @@ def status(
     return {"id": payment.id, "state": payment.state}
 
 
-def _fake(session: Session, ref: str, identity: Identity) -> tuple[FakeCard, CardPayment]:
+def _fake(
+    session: Session, ref: str, identity: Identity
+) -> tuple[FakeCard, CardPayment | SummerPayment]:
+    """The pretend card and what it pays for: an invoice or a summer place, of this family."""
     card = session.get(FakeCard, ref)
-    payment = session.scalar(select(CardPayment).where(CardPayment.provider_ref == ref))
+    payment: CardPayment | SummerPayment | None = session.scalar(
+        select(CardPayment).where(CardPayment.provider_ref == ref)
+    ) or session.scalar(select(SummerPayment).where(SummerPayment.provider_ref == ref))
     if card is None or payment is None:
         raise not_found()
-    _own_invoice(session, payment.invoice_id, identity)
+    if isinstance(payment, CardPayment):
+        _own_invoice(session, payment.invoice_id, identity)
+    elif str(payment.family_id) != identity.family_id:
+        raise not_found()
     return card, payment
 
 
 @router.get("/test-card/{ref}", response_class=HTMLResponse)
 def test_page(ref: str, session: Tx, identity: Identity = Depends(parent)) -> HTMLResponse:
-    card, _ = _fake(session, ref, identity)
+    card, payment = _fake(session, ref, identity)
     english = card.language == "en"
     warning = (
         "TEST PAYMENT. No money moves and no card details are asked."
         if english
         else "ZKUŠEBNÍ PLATBA. Žádné peníze se nepřevádějí a údaje o kartě nezadáváte."
     )
-    labels = ("Pay", "Fail", "Cancel") if english else ("Zaplatit", "Selhat", "Zrušit")
+    actions = ["pay", "fail", "cancel"]
+    labels = ["Pay", "Fail", "Cancel"] if english else ["Zaplatit", "Selhat", "Zrušit"]
+    if isinstance(payment, SummerPayment):
+        actions.append("pay-refund-fails")
+        labels.append(
+            "Pay, but a later refund fails" if english else "Zaplatit, ale vrácení peněz selže"
+        )
     buttons = "".join(
         f'<form method="post" action="/api/billing/test-card/{escape(ref)}/{action}">'
         f"<button>{label}</button></form>"
-        for action, label in zip(("pay", "fail", "cancel"), labels, strict=True)
+        for action, label in zip(actions, labels, strict=True)
     )
     return HTMLResponse(
         f'<!doctype html><html lang="{card.language}"><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f"<title>Test</title><h1>{warning}</h1>"
         f"<p>{escape(card.reference)}: {card.amount} CZK</p>{buttons}"
     )
@@ -113,14 +128,20 @@ def test_page(ref: str, session: Tx, identity: Identity = Depends(parent)) -> HT
 @router.post("/test-card/{ref}/{action}")
 def test_answer(
     ref: str,
-    action: Literal["pay", "fail", "cancel"],
+    action: Literal["pay", "fail", "cancel", "pay-refund-fails"],
     request: Request,
     session: Tx,
     identity: Identity = Depends(parent),
 ) -> RedirectResponse:
     card, payment = _fake(session, ref, identity)
     if card.state == "started":
-        card.state = {"pay": "succeeded", "fail": "failed", "cancel": "cancelled"}[action]
+        card.state = {"fail": "failed", "cancel": "cancelled"}.get(action, "succeeded")
+        if card.state == "succeeded":
+            card.paid_at = clock.now()
+            card.refund_fails = action == "pay-refund-fails"
     session.flush()
-    _refresh(request, session, payment, identity.account_id)
+    if isinstance(payment, CardPayment):
+        _refresh(request, session, payment, identity.account_id)
+    else:
+        summer.refresh(session, request.app.state.cards, payment, identity.account_id)
     return RedirectResponse(card.return_url, status_code=303)

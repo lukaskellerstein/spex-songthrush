@@ -22,6 +22,8 @@ from app.db.models import (
     Lesson,
     Participant,
     Student,
+    SummerBooking,
+    SummerCourse,
     Term,
 )
 from app.jobs import erasure
@@ -67,7 +69,25 @@ def own_data(session: Session, family_id: uuid.UUID) -> dict[str, Any]:
         .where(ConcertItem.student_id.in_(ids))
         .order_by(Concert.day)
     )
+    summer = session.execute(
+        select(SummerBooking, SummerCourse, Student.name)
+        .join(SummerCourse, SummerCourse.id == SummerBooking.course_id)
+        .join(Student, Student.id == SummerBooking.student_id)
+        .where(SummerBooking.family_id == family_id)
+        .order_by(SummerCourse.first_day)
+    )
     return {
+        "summer": [
+            {
+                "student": name,
+                "course": c.name_cs,
+                "first_day": c.first_day,
+                "state": b.state,
+                "amount": b.amount,
+                "paid_at": b.paid_at,
+            }
+            for b, c, name in summer
+        ],
         "family": describe(session, family),
         "applications": [row(a) for a in applications],
         "concerts": [{"day": d, "student": name, "piece": piece} for d, name, piece in program],

@@ -21,14 +21,28 @@ from app.db.models import (
     Rental,
     StatementRow,
     StudentCopy,
+    SummerPayment,
+    SummerRefund,
 )
-from app.domain import accounts, rentals
+from app.domain import accounts, journal, rentals
 from common import clock
 from common.db import Database
 from common.events import Event
 
 INVOICE_YEARS = 10
 BANK_TEXT_KEPT = timedelta(days=365)
+# A card payment that never succeeded records no money.
+UNPAID_KEPT = timedelta(days=30)
+# Kept in a summer payment after its family is erased, like the names on an invoice.
+KEPT_IN_SNAPSHOT = (
+    "child",
+    "contact_name",
+    "name_cs",
+    "name_en",
+    "first_day",
+    "language",
+    "student_id",
+)
 
 
 def balance_replier(db: Database):
@@ -44,7 +58,19 @@ def balance_replier(db: Database):
                 rentals.deposit_to_repay(session, r)
                 for r in session.scalars(select(Rental).where(Rental.family_id == family_id))
             )
-            return {"owed": str(owed), "credit": accounts.balance(session, family_id) + deposits}
+            # So is a summer refund that has not gone through.
+            refunds = sum(
+                session.scalars(
+                    select(SummerPayment.amount)
+                    .join(SummerRefund, SummerRefund.payment_id == SummerPayment.id)
+                    .where(
+                        SummerPayment.family_id == family_id,
+                        SummerRefund.state.in_(("due", "failed")),
+                    )
+                )
+            )
+            credit = accounts.balance(session, family_id) + deposits + refunds
+            return {"owed": str(owed), "credit": credit}
 
     return family_balance
 
@@ -56,7 +82,23 @@ def export(session: Session, family_id: uuid.UUID) -> dict[str, Any]:
     ).all()
     ids = [i.id for i in invoices]
     payments = session.scalars(select(Payment).where(Payment.invoice_id.in_(ids))).all()
+    summer = session.execute(
+        select(SummerPayment, SummerRefund)
+        .outerjoin(SummerRefund, SummerRefund.payment_id == SummerPayment.id)
+        .where(SummerPayment.family_id == family_id)
+        .order_by(SummerPayment.created_at)
+    )
     return {
+        "summer_payments": [
+            {
+                "amount": p.amount,
+                "state": p.state,
+                "paid_at": p.paid_at and p.paid_at.isoformat(),
+                "paid_for": p.snapshot,
+                "refund": r and {"state": r.state, "reason": r.reason},
+            }
+            for p, r in summer
+        ],
         "contacts": family.contacts if family else [],
         "students": [
             {"name": s.name, "birth_date": s.birth_date.isoformat()}
@@ -106,6 +148,14 @@ def family_erased(session: Session, event: Event) -> None:
         session.execute(delete(model).where(model.family_id == family_id))
     session.execute(delete(FamilyCopy).where(FamilyCopy.id == family_id))
     session.execute(delete(FamilyBlockState).where(FamilyBlockState.family_id == family_id))
+    payments = select(SummerPayment).where(SummerPayment.family_id == family_id)
+    for payment in session.scalars(payments):
+        payment.snapshot = {k: v for k, v in payment.snapshot.items() if k in KEPT_IN_SNAPSHOT}
+        refund = session.scalar(select(SummerRefund).where(SummerRefund.payment_id == payment.id))
+        if refund:
+            refund.note = ""
+        if payment.state == "succeeded":
+            journal.summer(session, payment, refund)
     # A repayment note is free text.
     session.execute(
         update(CreditEntry)
@@ -149,6 +199,23 @@ def remove_old_invoices(session: Session) -> int:
     return len(ids)
 
 
+def remove_old_summer_payments(session: Session) -> None:
+    now, today = clock.now(), clock.today()
+    limit = date(today.year - INVOICE_YEARS, today.month, min(today.day, 28))
+    old = select(SummerPayment).where(
+        or_(
+            (SummerPayment.state != "succeeded") & (SummerPayment.created_at < now - UNPAID_KEPT),
+            func.date(SummerPayment.paid_at) < limit,
+        )
+    )
+    for payment in session.scalars(old).all():
+        session.execute(delete(SummerRefund).where(SummerRefund.payment_id == payment.id))
+        session.execute(delete(FakeCard).where(FakeCard.ref == payment.provider_ref))
+        journal.forget_summer(payment.id)
+        session.delete(payment)
+
+
 def purge(session: Session) -> None:
+    remove_old_summer_payments(session)
     forget_old_bank_text(session)
     remove_old_invoices(session)

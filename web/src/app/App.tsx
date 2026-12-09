@@ -42,6 +42,7 @@ export function App() {
         <nav>
           {allowed.map((p) => <NavLink key={p.path} to={p.path} end>{t(p.label)}</NavLink>)}
           {!me && <NavLink to="/apply">{t("nav.apply")}</NavLink>}
+          {(!me || me.role === "parent") && <NavLink to="/summer">{t("nav.summer")}</NavLink>}
         </nav>
         <span className="spacer" />
         {(!me || me.role === "parent") && <LanguageSwitch me={me} />}

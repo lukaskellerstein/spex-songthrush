@@ -1,3 +1,4 @@
+import uuid
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -68,6 +69,25 @@ def start_session(session: Tx, request: Request, response: Response, account: Ac
     )
 
 
+def _parent_of(session: Tx, found: dict[str, Any]) -> Account:
+    """The parent's account for a proven address; the school's family event may come later."""
+    account = session.scalar(
+        select(Account).where(Account.kind == "parent", Account.email == found["email"])
+    )
+    if account is None:
+        account = Account(
+            kind="parent",
+            role="parent",
+            email=found["email"],
+            name=found["name"],
+            language=found["language"],
+            family_id=uuid.UUID(found["family_id"]),
+        )
+        session.add(account)
+        session.flush()
+    return account
+
+
 @router.post("/sign-in/link", status_code=202)
 def request_link(body: LinkRequest, request: Request, session: Tx) -> dict[str, bool]:
     """The answer is the same whether or not the address has an account."""
@@ -97,11 +117,21 @@ def use_link(body: LinkUse, request: Request, response: Response, session: Tx) -
     if link.application_id and hook:
         hook(session, link.application_id)
         return {"application_confirmed": True}
-    account = session.get(Account, link.account_id) if link.account_id else None
+    account: Account | None
+    extra: dict[str, Any] = {}
+    if link.signup_id:
+        # No answer undoes the whole request, so the link still works later.
+        found = request.app.state.bus.request(
+            "school", "confirm_signup", {"signup_id": str(link.signup_id)}
+        )
+        account = _parent_of(session, found)
+        extra = {"summer_course_id": found["course_id"]}
+    else:
+        account = session.get(Account, link.account_id) if link.account_id else None
     if account is None or account.disabled:
         raise ApiError(401, "link_not_valid")
     start_session(session, request, response, account)
-    return public(account)
+    return public(account) | extra
 
 
 @router.post("/sign-in/password")

@@ -55,6 +55,7 @@ class SignInLink(Base):
         ForeignKey("account.id", ondelete="CASCADE")
     )
     application_id: Mapped[uuid.UUID | None]
+    signup_id: Mapped[uuid.UUID | None]
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

@@ -66,6 +66,8 @@ def _holidays() -> list[tuple[date, str, str, str]]:
         ((2027, 3, 29), "Velikonoční pondělí", "Easter Monday"),
         ((2027, 5, 1), "Svátek práce", "Labour Day"),
         ((2027, 5, 8), "Den vítězství", "Victory Day"),
+        ((2027, 7, 5), "Cyril a Metoděj", "Saints Cyril and Methodius"),
+        ((2027, 7, 6), "Mistr Jan Hus", "Jan Hus Day"),
     ]
     days = {date(*d): ("holiday", cs, en) for d, cs, en in public}
     breaks = [

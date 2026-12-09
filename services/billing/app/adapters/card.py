@@ -2,6 +2,7 @@
 it moves no money, asks for no card data and uses no network."""
 
 import secrets
+from datetime import datetime
 from typing import Protocol
 
 from sqlalchemy.orm import Session
@@ -22,6 +23,13 @@ class CardProvider(Protocol):
 
     def status(self, session: Session, provider_ref: str) -> str:
         """started, succeeded, failed or cancelled."""
+
+    def paid_at(self, session: Session, provider_ref: str) -> datetime | None:
+        """When the payment succeeded."""
+
+    def refund(self, session: Session, key: str, provider_ref: str, amount_czk: int) -> str:
+        """succeeded or failed. Money goes back to the card of that payment. The same key
+        never pays out twice. An error raised means "unknown": ask again with the same key."""
 
 
 class FakeCardProvider:
@@ -50,3 +58,20 @@ class FakeCardProvider:
     def status(self, session: Session, provider_ref: str) -> str:
         found = session.get(FakeCard, provider_ref)
         return found.state if found else "failed"
+
+    def paid_at(self, session: Session, provider_ref: str) -> datetime | None:
+        found = session.get(FakeCard, provider_ref)
+        return found.paid_at if found else None
+
+    def refund(self, session: Session, key: str, provider_ref: str, amount_czk: int) -> str:
+        card = session.get(FakeCard, provider_ref, with_for_update=True)
+        if card is None or card.state != "succeeded" or amount_czk != card.amount:
+            return "failed"
+        if card.refunded_key is not None:
+            return "succeeded" if card.refunded_key == key else "failed"
+        if card.refund_fails:
+            card.refund_fails = False
+            return "failed"
+        card.refunded_key = key
+        session.flush()
+        return "succeeded"

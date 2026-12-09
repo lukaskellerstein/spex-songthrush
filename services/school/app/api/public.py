@@ -8,7 +8,9 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from app.db.models import Application, Course, shared
+from app.api.summer import on_sale
+from app.db import summer
+from app.db.models import Application, Course, SummerCourse, shared
 from common import clock, events
 from common.api import Email, Language, Name, Text, Tx
 from common.web import ApiError
@@ -57,4 +59,27 @@ def apply(body: ApplicationIn, session: Tx) -> dict[str, bool]:
         "application_submitted",
         {"application_id": application.id, "email": body.email, "language": body.language},
     )
+    return {"accepted": True}
+
+
+class SummerSignupIn(BaseModel):
+    course_id: uuid.UUID
+    contact_name: Name
+    email: Email
+    phone: str = Field("", max_length=40)
+    language: Language = "cs"
+
+
+@router.get("/summer")
+def summer_courses(session: Tx) -> list[dict[str, Any]]:
+    return on_sale(session)
+
+
+@router.post("/summer/sign-up", status_code=202)
+def summer_sign_up(body: SummerSignupIn, session: Tx) -> dict[str, bool]:
+    """The answer says nothing about whether the address is already known."""
+    course = session.get(SummerCourse, body.course_id)
+    if course is None or course.state == "draft":
+        raise ApiError(400, "invalid_input", fields=["course_id"])
+    summer.sign_up(session, body.model_dump())
     return {"accepted": True}

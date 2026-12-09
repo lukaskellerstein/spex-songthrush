@@ -5,7 +5,7 @@ from typing import Any
 
 from sqlalchemy import select, text
 
-from app.db.models import Lesson, MonthLock, Participant, Teacher
+from app.db.models import Lesson, MonthLock, Participant, SummerSession, Teacher
 from app.domain import journal
 from app.domain.locks import COUNTED
 from common import clock
@@ -53,6 +53,20 @@ def freezer(db: Database):
             if unmarked:
                 return {"unmarked": list(unmarked.values())}
             lessons = list(counted.values())
+            # Summer mornings have no marks: those still in the timetable were taught.
+            mornings = select(SummerSession).where(
+                SummerSession.day >= first, SummerSession.day < following
+            )
+            lessons += [
+                {
+                    "lesson_id": str(x.id),
+                    "teacher_id": str(x.teacher_id),
+                    "kind": "group",
+                    "minutes": x.minutes,
+                    "day": x.day.isoformat(),
+                }
+                for x in session.scalars(mornings.order_by(SummerSession.day, SummerSession.id))
+            ]
             lock = MonthLock(month=month, locked_at=clock.now(), lessons=lessons)
             session.add(lock)
             journal.month(session, lock)

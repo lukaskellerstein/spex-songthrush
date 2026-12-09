@@ -13,11 +13,14 @@ from sqlalchemy.orm import Session
 from app.db.models import (
     CreditEntry,
     CreditNote,
+    FakeCard,
     Invoice,
     InvoiceLine,
     MonthClose,
     NumberCounter,
     PayLine,
+    SummerPayment,
+    SummerRefund,
     shared,
 )
 from app.domain import accounts
@@ -73,6 +76,69 @@ def month(session: Session, month: str) -> None:
     _write("month", month, record)
 
 
+def summer(session: Session, payment: SummerPayment, refund: SummerRefund | None) -> None:
+    """A summer payment taken, and what has happened to its refund (specs/003, research S7)."""
+    session.flush()
+    record = {
+        "payment": journal.row(payment),
+        "refund": journal.row(refund) if refund else None,
+    }
+    _write("summer", payment.id, record)
+
+
+def forget_summer(payment_id: object) -> None:
+    if DIRECTORY:
+        (Path(DIRECTORY) / "summer" / f"{payment_id}.json").unlink(missing_ok=True)
+
+
+def _apply_summer(session: Session, record: dict[str, Any]) -> bool:
+    """Puts one payment back and tells the school again. Returns whether anything changed."""
+    stored = journal.values(SummerPayment, record["payment"])
+    payment = session.get(SummerPayment, stored["id"])
+    added = payment is None or payment.state != "succeeded"
+    if payment is None:
+        payment = SummerPayment(**(stored | {"confirmed_at": None}))
+        session.add(payment)
+    elif added:
+        payment.state, payment.paid_at = stored["state"], stored["paid_at"]
+    session.flush()
+    # The pretend provider's memory is in this database; a real one keeps its own.
+    card = session.get(FakeCard, payment.provider_ref)
+    if card is None:
+        card = FakeCard(
+            ref=payment.provider_ref,
+            reference="",
+            amount=payment.amount,
+            language="cs",
+            return_url="/summer",
+        )
+        session.add(card)
+    card.state, card.paid_at = "succeeded", payment.paid_at
+    refund = None
+    if record["refund"]:
+        wanted = journal.values(SummerRefund, record["refund"])
+        refund = session.get(SummerRefund, wanted["id"])
+        if refund is None:
+            refund = SummerRefund(**wanted)
+            session.add(refund)
+            added = True
+        elif refund.state != wanted["state"]:
+            # The journal is newer than the backup: money that went back stays gone back.
+            for key, value in wanted.items():
+                setattr(refund, key, value)
+            added = True
+    session.flush()
+    if added:
+        from app.domain import summer as payments  # it writes this journal
+
+        if refund:
+            data = payments.refunded_data(payment, refund)
+            events.publish(session, shared, "summer_refunded", data)
+        else:
+            events.publish(session, shared, "summer_paid", payments.paid_data(payment))
+    return added
+
+
 def _add_missing(session: Session, model: type, stored: dict[str, Any], *key: str) -> bool:
     found = journal.values(model, stored)
     identity = tuple(found[k] for k in key)
@@ -96,7 +162,7 @@ def _restore_counters(session: Session, counters: list[dict[str, Any]]) -> None:
 
 def apply(session: Session) -> dict[str, int]:
     """Puts back what is missing. Running it again changes nothing."""
-    added = {"invoice": 0, "credit_note": 0, "month": 0}
+    added = {"invoice": 0, "credit_note": 0, "month": 0, "summer": 0}
     directory = DIRECTORY
     if not directory or not Path(directory).is_dir():
         return added
@@ -131,6 +197,8 @@ def apply(session: Session) -> dict[str, int]:
             added["month"] += 1
             for line in record["lines"]:
                 _add_missing(session, PayLine, line, "month", "teacher_id")
+    for record in journal.read(directory, "summer"):
+        added["summer"] += _apply_summer(session, record)
     for family_id in families:
         accounts.refresh_block(session, family_id)
     return added

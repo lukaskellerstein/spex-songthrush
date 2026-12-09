@@ -5,7 +5,7 @@ from app.adapters.sms import FileSmsSender
 from app.api import announcements, messages, preferences, system
 from app.db.models import shared
 from app.domain.send import deliver_pending, writers
-from app.events import billing, families, lessons, offers, privacy, signin
+from app.events import billing, families, lessons, offers, privacy, signin, summer
 from common.app import Job, create_app
 from common.config import Settings, load_settings
 from common.db import Database
@@ -19,6 +19,10 @@ def build(settings: Settings, db: Database, *, start_bus: bool = True, public_ke
     invoice_issued, reminder_due = billing.handlers(settings.public_url)
     bus.on("billing.invoice_issued")(invoice_issued)
     bus.on("billing.payment_reminder_due")(reminder_due)
+    booked, refused, cancelled = summer.handlers(settings.public_url)
+    bus.on("school.summer_booked")(booked)
+    bus.on("school.summer_booking_refused")(refused)
+    bus.on("school.summer_course_cancelled")(cancelled)
     bus.on("school.lessons_cancelled")(lessons.cancelled)
     bus.on("school.makeup_booked")(lessons.makeup_booked)
     bus.on("identity.signin_link_requested")(signin.handler(email))

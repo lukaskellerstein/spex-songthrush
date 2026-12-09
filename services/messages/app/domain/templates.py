@@ -69,6 +69,48 @@ TEMPLATES: dict[str, dict[str, tuple[str, str]]] = {
             "Variable symbol: {symbol}.\n{link}\n",
         ),
     },
+    "summer_booked": {
+        "cs": (
+            "{course}: místo pro dítě {child} je rezervováno",
+            "Dobrý den,\n\n{child} má místo v kurzu {course}, {first} až {last}, každý den "
+            "{start}–{end}, místnost {room}.\nZaplaceno kartou: {amount} Kč. Fakturu nevystavujeme."
+            "\n\nPokud bude {decide} v {start} přihlášeno příliš málo dětí, kurz zrušíme a peníze "
+            "vrátíme na kartu. Do té doby můžete místo zrušit a dostanete celou částku zpět, "
+            "potom už ne:\n{link}\n",
+        ),
+        "en": (
+            "{course}: the place for {child} is booked",
+            "Hello,\n\n{child} has a place in {course}, {first} to {last}, each day "
+            "{start}–{end}, room {room}.\nPaid by card: {amount} CZK. There is no invoice."
+            "\n\nIf too few children have booked by {decide} at {start}, we cancel the course and "
+            "the money goes back to your card. Until then you may give up the place and get all "
+            "of it back, after that nothing:\n{link}\n",
+        ),
+    },
+    "summer_refused": {
+        "cs": (
+            "{course}: místo pro dítě {child} nevzniklo",
+            "Dobrý den,\n\nvaši platbu {amount} Kč za kurz {course} jsme přijali, ale místo pro "
+            "dítě {child} už jsme dát nemohli. Peníze vracíme na kartu.\n{link}\n",
+        ),
+        "en": (
+            "{course}: no place for {child}",
+            "Hello,\n\nyour payment of {amount} CZK for {course} arrived, but we could no longer "
+            "give {child} a place. The money goes back to your card.\n{link}\n",
+        ),
+    },
+    "summer_cancelled": {
+        "cs": (
+            "Kurz {course} je zrušen",
+            "Dobrý den,\n\nkurz {course} ({first} až {last}) se nekoná. Na kartu, kterou jste "
+            "platili, vracíme:\n\n{children}\n",
+        ),
+        "en": (
+            "{course} is cancelled",
+            "Hello,\n\n{course} ({first} to {last}) will not take place. We are returning to the "
+            "card you paid with:\n\n{children}\n",
+        ),
+    },
 }
 
 WEEKDAYS = {

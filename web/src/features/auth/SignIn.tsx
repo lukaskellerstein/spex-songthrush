@@ -43,8 +43,8 @@ export function LinkLanding() {
   const { t } = useTranslation();
   const [confirmed, setConfirmed] = useState(false);
   const use = useSend(
-    () => api<{ application_confirmed?: boolean }>("identity", "/sign-in/link/use", { body: { token: new URLSearchParams(window.location.hash.slice(1)).get("token") ?? "" } }),
-    (result) => (result.application_confirmed ? setConfirmed(true) : window.location.assign("/")),
+    () => api<{ application_confirmed?: boolean; summer_course_id?: string }>("identity", "/sign-in/link/use", { body: { token: new URLSearchParams(window.location.hash.slice(1)).get("token") ?? "" } }),
+    (result) => (result.application_confirmed ? setConfirmed(true) : window.location.assign(result.summer_course_id ? "/summer" : "/")),
   );
   return (
     <Section title={t("signIn.signIn")}>

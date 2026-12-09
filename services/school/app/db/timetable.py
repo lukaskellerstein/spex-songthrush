@@ -23,6 +23,7 @@ from app.db.models import (
     Participant,
     Room,
     Student,
+    SummerSession,
     Teacher,
     Term,
     shared,
@@ -70,7 +71,7 @@ def weekly_dates(
 def bookings(
     session: Session, days: Collection[date], ignore: Collection[uuid.UUID] = ()
 ) -> list[rules.Booking]:
-    """The lessons already planned on those days."""
+    """The lessons, free make-up times and summer mornings already planned on those days."""
     query = (
         select(Lesson, Room, Teacher.name)
         .join(Room, Room.id == Lesson.room_id)
@@ -96,7 +97,13 @@ def bookings(
             MakeupOffer.id.not_in(ignore),
         )
     ).all()
-    occupied: list[Any] = [*found, *offers]
+    mornings = session.execute(
+        select(SummerSession, Room, Teacher.name)
+        .join(Room, Room.id == SummerSession.room_id)
+        .join(Teacher, Teacher.id == SummerSession.teacher_id)
+        .where(SummerSession.day.in_(days), SummerSession.id.not_in(ignore))
+    ).all()
+    occupied: list[Any] = [*found, *offers, *mornings]
     return [
         rules.Booking(
             day=lesson.day,

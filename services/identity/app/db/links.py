@@ -15,6 +15,7 @@ def send_link(
     *,
     account_id: uuid.UUID | None = None,
     application_id: uuid.UUID | None = None,
+    signup_id: uuid.UUID | None = None,
 ) -> None:
     token = security.new_token()
     expires = clock.now() + security.LINK_LIFETIME
@@ -23,6 +24,7 @@ def send_link(
             token_hash=security.token_hash(token),
             account_id=account_id,
             application_id=application_id,
+            signup_id=signup_id,
             expires_at=expires,
         )
     )
