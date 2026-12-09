@@ -33,8 +33,8 @@ export function PriceList() {
             <ul>
               <li>
                 {t(
-                  'Druhé a každé další dítě z rodiny má 10 % slevu na kurzy.',
-                  'The second and every next child of a family gets 10 % off their courses.',
+                  'Druhé a každé další dítě z rodiny má slevu: 15 % na kurzy i na půjčovné za nástroj od pololetí začínajícího 1. 2. 2027, dříve 10 % jen na kurzy.',
+                  'The second and every next child of a family gets a discount: 15 % off courses and instrument rent for terms starting from 1 February 2027, before that 10 % off courses only.',
                 )}
               </li>
               <li>

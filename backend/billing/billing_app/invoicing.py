@@ -132,26 +132,28 @@ def preview(db: Session, term: Term, today: date) -> list[dict]:
 
 
 def _discounts(db: Session, family_id: str, term: Term, new: list[dict]) -> list[dict]:
-    """The second-child discount over the whole term, minus what earlier invoices gave."""
-    if not any(x["kind"] == "course" for x in new):
+    """The family discount over the whole term, minus what earlier invoices gave. What it
+    covers and how much it is depends on the term (see money.sibling_rule)."""
+    percent, kinds = money.sibling_rule(term.start_date)
+    if not any(x["kind"] in kinds for x in new):
         return []
     totals: dict[str, int] = defaultdict(int)
     granted: dict[str, int] = defaultdict(int)
     names: dict[str, str] = {}
     for line in _live_lines(db, Invoice.family_id == family_id, Invoice.term_id == term.id,
-                            InvoiceLine.kind.in_(["course", "discount"])):
+                            InvoiceLine.kind.in_([*kinds, "discount"])):
         names[line.child_id] = line.details["child"]
-        if line.kind == "course":
+        if line.kind != "discount":
             totals[line.child_id] += line.amount
         else:
             granted[line.child_id] -= line.amount
     for line in new:
-        if line["kind"] == "course":
+        if line["kind"] in kinds:
             names[line["child_id"]] = line["details"]["child"]
             totals[line["child_id"]] += line["amount"]
-    target = money.sibling_discounts(dict(totals))
+    target = money.sibling_discounts(dict(totals), percent)
     return [{"kind": "discount", "child_id": child, "amount": granted.get(child, 0) - target.get(child, 0),
-             "details": {"child": names[child]}}
+             "details": {"child": names[child], "percent": percent}}
             for child in sorted(set(target) | set(granted), key=lambda c: names[c])
             if target.get(child, 0) != granted.get(child, 0)]
 

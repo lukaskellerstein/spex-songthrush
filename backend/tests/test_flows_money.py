@@ -37,6 +37,39 @@ def test_invoices_discount_and_late_start(tmp_path, monkeypatch):
     assert s.issue()["numbers"] == ["2026-0004"]
 
 
+def test_family_discount_15_with_rent_from_the_second_term(tmp_path, monkeypatch):
+    s = School(tmp_path, monkeypatch)
+    w = s.w
+    parent, anna = s.enrol(MON, "14:00", duration=30)                        # 5400
+    s.enrol(TUE, "14:00", first="Ben", duration=60)                          # 10200
+    w.call(OFFICE, "POST", "billing", "/office/instruments", json={"number": "V1", "kind": "violin", "size": "1/2"})
+    violin = w.call(OFFICE, "GET", "billing", "/office/instruments")["instruments"][0]["id"]
+    w.call(OFFICE, "POST", "billing", "/office/rentals",
+           json={"instrument_id": violin, "child_id": anna, "term_id": s.term1})
+    s.issue()
+    first = s.invoices(parent)[0]
+    # The first term keeps the old rule: 10 % on courses, none on rent. Nothing about it changes later.
+    assert [(x["kind"], x["amount"]) for x in first["lines"]] == [
+        ("course", 5400), ("course", 10200), ("rent", 900), ("deposit", 2000), ("discount", -540)]
+    assert first["lines"][-1]["details"]["percent"] == 10
+
+    w.at(date(2027, 1, 18))
+    s.post(f"/office/terms/{s.term2}/continuations", {"deadline": "2027-01-25"})
+    for c in s.portal(parent)["continuations"]:
+        s.post(f"/family/continuations/{c['id']}/confirm", user=parent)
+    w.at(date(2027, 1, 20))
+    s.issue(s.term2)
+    second = next(x for x in s.invoices(parent) if x["id"] != first["id"])
+    # Anna: course 5400 + rent 900 = 6300, 15 % off rounds up to 945. Ben pays in full.
+    assert [(x["kind"], x["amount"]) for x in second["lines"]] == [
+        ("course", 5400), ("course", 10200), ("rent", 900), ("discount", -945)]
+    assert second["lines"][-1]["details"] == {"child": "Anna Test", "percent": 15}
+    assert second["total"] == 5400 + 10200 + 900 - 945
+    # The invoice sent for the first term is as it was.
+    again = next(x for x in s.invoices(parent) if x["id"] == first["id"])
+    assert (again["lines"], again["total"], again["number"]) == (first["lines"], first["total"], first["number"])
+
+
 def test_bank_file_card_and_reminders(tmp_path, monkeypatch):
     s = School(tmp_path, monkeypatch)
     w = s.w

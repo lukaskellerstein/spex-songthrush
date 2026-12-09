@@ -147,6 +147,12 @@ Where the idea left room, the system does this:
 - The number of lessons in a term differs by weekday (for example 18 on Fridays, 20 on
   Tuesdays in the first term of 2026/27), so the value of one lesson differs too.
 - With the discount, the amount to pay rounds down (the discount rounds up).
+- **Family discount.** A term is billed by the rule of its start date
+  (`money.FAMILY_DISCOUNT_15_FROM`, 1 February 2027, the second term of 2026/27): from
+  then 15 % off for every child but the first, on courses **and instrument rent**; before
+  that 10 % on courses only. The "first" child is the one with the highest total for the
+  term (courses plus rent), as before. The deposit gets no discount, as it is paid back.
+  Invoices already sent are never recalculated; their discount lines say 10 % as before.
 - Instrument rent is charged for every term while the instrument is out, in full, until
   its return is recorded.
 - A student who stops in the middle of a term gets no money back automatically.

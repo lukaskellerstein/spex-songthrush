@@ -215,6 +215,7 @@ export interface InvoiceLine {
     number?: string
     instrument?: string
     date?: string
+    percent?: number // discount lines; missing on invoices from before 15 %
   }
 }
 

@@ -14,7 +14,7 @@ export function useLineText() {
         }`
       }
       case 'discount':
-        return `${d.child}: ${t('sourozenecká sleva 10 %', '10 % discount for a second child')}`
+        return `${d.child}: ${t('sourozenecká sleva', 'discount for a second child')} ${d.percent ?? 10} %`
       case 'rent':
         return `${d.child}: ${t('půjčovné za nástroj', 'instrument rent')} (${d.instrument ? subjectName(d.instrument, lang) + ' ' : ''}${d.number})`
       case 'deposit':

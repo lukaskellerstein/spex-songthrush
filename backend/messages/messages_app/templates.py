@@ -38,7 +38,8 @@ def _line(line: dict, lang: str) -> str:
         if d["lessons"] < d["lessons_total"]:
             text += f" ({d['lessons']}/{d['lessons_total']} {'lekcí' if cs else 'lessons'})"
     elif kind == "discount":
-        text = f"{d['child']}: {'sourozenecká sleva 10 %' if cs else '10 % discount for a second child'}"
+        percent = d.get("percent", 10)  # invoices sent before the 15 % rule have no percent
+        text = f"{d['child']}: {'sourozenecká sleva' if cs else 'discount for a second child'} {percent} %"
     elif kind == "rent":
         text = f"{d['child']}: {'půjčovné za nástroj' if cs else 'instrument rent'} {d['number']}"
     elif kind == "deposit":

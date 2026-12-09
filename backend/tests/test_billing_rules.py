@@ -21,6 +21,14 @@ def test_second_child_discount_goes_to_all_but_the_highest():
     assert len(money.sibling_discounts({"a": 5400, "b": 5400})) == 1
 
 
+def test_family_discount_rule_follows_the_term_start():
+    from datetime import date
+    assert money.sibling_rule(date(2026, 9, 1)) == (10, ("course",))
+    assert money.sibling_rule(date(2027, 1, 31)) == (10, ("course",))
+    assert money.sibling_rule(date(2027, 2, 1)) == (15, ("course", "rent"))
+    assert money.sibling_discounts({"a": 5400, "b": 10200, "c": 2900}, 15) == {"a": 810, "c": 435}
+
+
 def test_pay_rounds_down():
     assert money.teacher_pay(45, 0, 430, 500) == 322
     assert money.teacher_pay(90, 60, 400, 500) == 1100
