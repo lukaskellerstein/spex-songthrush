@@ -133,6 +133,9 @@ lesson that gives the right to it.
 
 ### User Story 6 - Invoice families and collect payment (Priority: P2)
 
+*Scenarios 1, 7 and 8 use the 10 % of term 1; from term 2 see
+[004](../004-family-discount-15-percent/spec.md).*
+
 The office sends each family one invoice per term. Families pay by bank transfer or by card. The
 office loads the bank statement weekly and sorts out what does not match.
 
@@ -432,7 +435,9 @@ everything else works.
   has passed.
 - **FR-026**: Invoice numbers MUST be year of issue and a sequence with no gaps (2026-0001). Sent
   invoices are never edited or deleted; corrections are new, traceable records.
-- **FR-027**: In a family, the child with the highest course total for the term pays full price and
+- **FR-027**: *(From term 2 of 2026/27 the percentage and the rent rule are those of
+  [004](../004-family-discount-15-percent/spec.md); the text below is the rule of term 1.)* In a
+  family, the child with the highest course total for the term pays full price and
   every other child gets 10 % off their courses. Rent and deposit are never discounted. When a later
   change alters who has the highest total, the discount MUST be recalculated for the whole family.
   Sent invoices stay unchanged; the difference appears as a credit or charge on the new invoice.
@@ -440,7 +445,8 @@ everything else works.
 - **FR-028**: One lesson is worth the term price divided by the number of lessons of that student's
   course slot in the term. A later start is charged for the lessons left. Each invoice line is
   rounded down to whole CZK after all calculation. No VAT is charged or shown.
-- **FR-029**: Money back is the value of each such lesson. For a child with the 10 % discount it is
+- **FR-029**: Money back is the value of each such lesson. For a child with the family discount of
+  the term (10 % in term 1, see [004](../004-family-discount-15-percent/spec.md) for later terms) it is
   calculated from the discounted price the family paid, as it stands after any
   recalculation under FR-027.
 - **FR-030**: Invoices MUST include courses, instrument rent and deposit, and credits from the last

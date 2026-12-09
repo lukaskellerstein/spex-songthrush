@@ -27,7 +27,8 @@ for planning. `spec.md` states what the system does; this file also records how 
   password. Teachers, the office and the director sign in with an email and a password. The first
   director account is made with one command at setup. The director makes the office accounts, and
   the office makes the teacher accounts.
-- **Second-child discount**: in a family, the child with the highest total for the term pays the
+- **Second-child discount** (the rule of term 1; from term 2 see
+  `specs/004-family-discount-15-percent/spec.md`): in a family, the child with the highest total for the term pays the
   full price. Every other child gets 10 % off their courses. Instrument rent gets no discount.
 - **Part terms and money back**: one lesson is worth the term price divided by the number of lessons
   of that course in the term. A student who starts later pays for the lessons that are left. Money

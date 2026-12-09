@@ -1,0 +1,61 @@
+"""billing_discount
+
+Revision ID: billing_discount
+Revises: billing_summer
+"""
+
+import sqlalchemy as sa
+from alembic import op
+
+revision = "billing_discount"
+down_revision = "billing_summer"
+branch_labels = None
+depends_on = None
+
+
+def upgrade() -> None:
+    op.create_table(
+        "family_discount",
+        sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("school_year_id", sa.Uuid(), nullable=False),
+        sa.Column("term_number", sa.Integer(), nullable=False),
+        sa.Column("percent", sa.Integer(), nullable=False),
+        sa.Column("covers_rent", sa.Boolean(), server_default=sa.text("false"), nullable=False),
+        sa.CheckConstraint("term_number IN (1, 2)", name=op.f("ck_family_discount_term_number")),
+        sa.CheckConstraint(
+            "percent >= 0 AND percent <= 100", name=op.f("ck_family_discount_percent")
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_family_discount")),
+        sa.UniqueConstraint(
+            "school_year_id", "term_number", name=op.f("uq_family_discount_school_year_id")
+        ),
+    )
+    op.drop_constraint(op.f("ck_invoice_line_kind"), "invoice_line", type_="check")
+    op.create_check_constraint(
+        op.f("ck_invoice_line_kind"),
+        "invoice_line",
+        "kind IN ('course', 'adjustment', 'rent', 'rent_adjustment', 'deposit', 'credit_used')",
+    )
+    # The rules that the owners decided for school year 2026/27, for terms billing already knows.
+    # Term 1 keeps the old rule; term 2 is the new one. A term that arrives later has no rule until
+    # the director sets it, and no invoice is made for it before that.
+    op.execute(
+        """
+        INSERT INTO family_discount (id, school_year_id, term_number, percent, covers_rent)
+        SELECT gen_random_uuid(), school_year_id, number,
+               CASE number WHEN 1 THEN 10 ELSE 15 END, number = 2
+        FROM term_copy
+        WHERE year_label = '2026/27' AND number IN (1, 2)
+        """
+    )
+
+
+def downgrade() -> None:
+    op.execute("DELETE FROM invoice_line WHERE kind = 'rent_adjustment'")
+    op.drop_constraint(op.f("ck_invoice_line_kind"), "invoice_line", type_="check")
+    op.create_check_constraint(
+        op.f("ck_invoice_line_kind"),
+        "invoice_line",
+        "kind IN ('course', 'adjustment', 'rent', 'deposit', 'credit_used')",
+    )
+    op.drop_table("family_discount")

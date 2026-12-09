@@ -27,7 +27,7 @@ from app.db.models import (
     TermCopy,
     shared,
 )
-from app.domain import accounts, charges, credit, journal, rentals
+from app.domain import accounts, charges, credit, discounts, journal, rentals
 from common import clock, events
 from common.db import Database
 from common.web import conflict
@@ -116,6 +116,8 @@ def draft(session: Session, term: TermCopy, family_id: uuid.UUID) -> Draft:
         )
         .order_by(EnrolmentCopy.student_id, EnrolmentCopy.id)
     ).all()
+    rule = discounts.rule_for(session, term)
+    renting = rentals.renting(session, term, family_id)
     prices = dict(
         session.execute(
             select(Price.course_id, Price.amount).where(Price.school_year_id == term.school_year_id)
@@ -151,7 +153,8 @@ def draft(session: Session, term: TermCopy, family_id: uuid.UUID) -> Draft:
             invoiced=invoiced,
         )
     lines, priced = [], []
-    for line in charges.lines(list(items.values())):
+    further = charges.discounted(list(items.values()), renting) if rule.percent else set()
+    for line in charges.lines(list(items.values()), rule, renting):
         copy, price, n, k = terms[line.enrolment]  # type: ignore[index]
         course = session.get(CourseCopy, copy.course_id)
         if course is None:
@@ -167,10 +170,11 @@ def draft(session: Session, term: TermCopy, family_id: uuid.UUID) -> Draft:
                 "lessons": k,
                 "of": n,
                 "discounted": line.discounted,
+                "percent": line.percent,
             }
         )
         priced.append((copy, price, n, k, line.discounted))
-    lines += rentals.lines(session, term, family_id)
+    lines += rentals.lines(session, term, family_id, rule, further)
     return Draft(family_id, lines, priced)
 
 

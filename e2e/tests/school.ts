@@ -87,3 +87,14 @@ export async function asParent(page: Page, email: string, used = ""): Promise<st
   await expect(page.getByRole("button", { name: /Odhlásit|Sign out/ })).toBeVisible();
   return link;
 }
+
+/**
+ * A term cannot be invoiced without a family discount (spec 004). Gives the term the old rule,
+ * 10 % on courses, unless it has one already. Billing must know the term first.
+ */
+export async function discountRule(page: Page, term: { id: string; school_year_id: string; number: number }) {
+  await expect.poll(async () => (await call<{ terms: { id: string }[] }>(page, "billing/catalog")).terms.map((t) => t.id)).toContain(term.id);
+  const rules = await call<{ school_year_id: string; term_number: number }[]>(page, "billing/family-discounts");
+  if (rules.some((r) => r.school_year_id === term.school_year_id && r.term_number === term.number)) return;
+  await call(page, "billing/family-discounts", { school_year_id: term.school_year_id, term_number: term.number, percent: 10, covers_rent: false }, "PUT");
+}

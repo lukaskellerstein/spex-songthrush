@@ -1,7 +1,7 @@
 // US9: every endpoint refuses the wrong role, the wrong family and the wrong teacher.
 import { expect, test, type Page } from "@playwright/test";
 import { DIRECTOR, PASSWORD, signIn, signOut } from "./helpers";
-import { asOffice, asParent, call, family, isoDay, smallSchool } from "./school";
+import { asOffice, asParent, call, discountRule, family, isoDay, smallSchool } from "./school";
 
 type Who = "nobody" | "parent" | "teacher" | "office";
 const X = "00000000-0000-0000-0000-000000000001";
@@ -56,6 +56,8 @@ const ENDPOINTS: [string, string, Who[]][] = [
   ["GET", "billing/catalog", ["office"]],
   ["GET", "billing/prices", ["office"]],
   ["PUT", "billing/prices", []],
+  ["GET", "billing/family-discounts", ["office"]],
+  ["PUT", "billing/family-discounts", []],
   ["GET", "billing/pay-rates", ["office"]],
   ["POST", "billing/pay-rates", []],
   ["GET", "billing/school-details", ["office"]],
@@ -133,7 +135,7 @@ test("no cross-role, cross-family or cross-teacher request succeeds", async ({ p
   const school = await smallSchool(page);
   const mine = await family(page);
   const theirs = await family(page);
-  const term = (await call<{ id: string }[]>(page, "school/terms"))[0];
+  const term = (await call<{ id: string; school_year_id: string; number: number }[]>(page, "school/terms"))[0];
   await call(page, "school/enrolments", {
     student_id: theirs.student.id, course_id: school.course.id, term_id: term.id,
     teacher_id: school.teacher.id, room_id: school.rooms[0].id, weekday: 1, start: "08:00",
@@ -154,6 +156,7 @@ test("no cross-role, cross-family or cross-teacher request succeeds", async ({ p
   for (const course of await call<{ id: string }[]>(page, "school/courses")) {
     await call(page, "billing/prices", { school_year_id: year, course_id: course.id, amount: 7800 }, "PUT");
   }
+  await discountRule(page, term);
   await expect.poll(async () => {
     const preview = await call<{ invoices: { family_id: string }[] }>(page, "billing/invoice-runs/preview", { term_id: term.id });
     return preview.invoices.map((i) => i.family_id);

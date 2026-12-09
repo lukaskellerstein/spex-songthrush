@@ -175,6 +175,17 @@
   "companyId": "IČO",
   "bankAccount": "Číslo účtu"
  },
+ "discounts": {
+  "title": "Sourozenecká sleva",
+  "term": "Pololetí",
+  "percent": "Sleva v procentech",
+  "coversRent": "I na nájem nástroje",
+  "locked": "Vyfakturováno, nelze měnit",
+  "open": "Lze měnit",
+  "intro": "Každé dítě po prvním dostane tuto slevu. První je dítě s nejvyšším součtem kurzovného.",
+  "yes": "ano",
+  "no": "ne"
+ },
  "apply": {
   "confirmed": "Děkujeme, přihláška je potvrzená.",
   "intro": "Přihlaste dítě do hudební školy. Ozveme se vám.",
@@ -250,6 +261,8 @@
   "confirmation_still_open": "Potvrzování ještě neskončilo.",
   "too_early_to_invoice": "Faktury se vystavují nejdříve 14 dní před začátkem pololetí.",
   "school_details_missing": "Nejdřív vyplňte údaje školy (stránka Ceny).",
+  "discount_term_invoiced": "Faktury tohoto pololetí už jsou odeslané; sleva se už nemůže měnit.",
+  "discount_rule_missing": "Pololetí zatím nemá sourozeneckou slevu: nejdřív ji nastavte na stránce Ceny.",
   "price_missing": "Chybí cena kurzu",
   "unknown_term": "Neznámé pololetí.",
   "data_still_arriving": "Údaje se ještě přenášejí, zkuste to za chvíli.",

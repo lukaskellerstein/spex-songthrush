@@ -1,7 +1,7 @@
 // US8: confirmation for the next term; one confirms, one lapses; one leaves.
 import { expect, test } from "@playwright/test";
 import { DIRECTOR, section, signIn, signOut } from "./helpers";
-import { asOffice, asParent, call, family, isoDay, setClock, smallSchool } from "./school";
+import { asOffice, asParent, call, discountRule, family, isoDay, setClock, smallSchool } from "./school";
 
 test.afterEach(() => setClock("reset"));
 
@@ -82,6 +82,7 @@ test("an invoice 30 days overdue stops the confirmation until it is paid", async
   for (const course of await call<{ id: string }[]>(page, "school/courses")) {
     await call(page, "billing/prices", { school_year_id: first.school_year_id, course_id: course.id, amount: 7800 }, "PUT");
   }
+  await discountRule(page, first);
   await expect.poll(async () => {
     const preview = await call<{ invoices: { family_id: string }[] }>(page, "billing/invoice-runs/preview", { term_id: first.id });
     return preview.invoices.map((i) => i.family_id).filter((id) => [owes.familyId, paid.familyId].includes(id)).length;

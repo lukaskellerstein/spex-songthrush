@@ -8,16 +8,18 @@ import type { Me } from "../../../app/App";
 type Catalog = {
   teachers: { id: string; name: string }[];
   courses: { id: string; name_cs: string; minutes: number }[];
-  terms: { school_year_id: string; year_label: string }[];
+  terms: { school_year_id: string; year_label: string; number: number }[];
 };
 type Price = { id: string; school_year_id: string; course_id: string; amount: number };
 type Rate = { id: string; teacher_id: string; kind: string; per_hour: number; valid_from: string };
+type Discount = { id: string; school_year_id: string; term_number: number; percent: number; covers_rent: boolean; locked: boolean };
 type Details = { name: string; address: string; company_id: string; bank_account: string } | null;
 
 export function Prices({ me }: { me: Me }) {
   const { t } = useTranslation();
   const catalog = useGet<Catalog>("billing", "/catalog");
   const prices = useGet<Price[]>("billing", "/prices");
+  const discounts = useGet<Discount[]>("billing", "/family-discounts");
   const rates = useGet<Rate[]>("billing", "/pay-rates");
   const details = useGet<Details>("billing", "/school-details");
   const [round, setRound] = useState(0);
@@ -26,6 +28,7 @@ export function Prices({ me }: { me: Me }) {
   const course = (id: string) => catalog.data?.courses.find((c) => c.id === id)?.name_cs ?? "";
   const teacher = (id: string) => catalog.data?.teachers.find((c) => c.id === id)?.name ?? "";
   const price = useSend((v: Values) => api("billing", "/prices", { method: "PUT", body: { ...v, amount: Number(v.amount) } }), done);
+  const discount = useSend((v: Values) => api("billing", "/family-discounts", { method: "PUT", body: { school_year_id: v.school_year_id, term_number: Number(v.term_number), percent: Number(v.percent), covers_rent: Boolean(v.covers_rent) } }), done);
   const rate = useSend((v: Values) => api("billing", "/pay-rates", { body: { ...v, per_hour: Number(v.per_hour) } }), done);
   const save = useSend((v: Values) => api("billing", "/school-details", { method: "PUT", body: v }));
   const director = me.role === "director";
@@ -43,6 +46,22 @@ export function Prices({ me }: { me: Me }) {
           [t("prices.amount"), (p) => `${p.amount} Kč`],
         ]} />
         {director && <Form key={round} fields={priceFields} submit={t("common.save")} onSubmit={(v) => price.mutate(v)} error={price.error} />}
+      </Section>
+      <Section title={t("discounts.title")}>
+        <p className="muted">{t("discounts.intro")}</p>
+        <Table rows={discounts.data} columns={[
+          [t("setup.year"), (d) => years.get(d.school_year_id)],
+          [t("discounts.term"), (d) => d.term_number],
+          [t("discounts.percent"), (d) => `${d.percent} %`],
+          [t("discounts.coversRent"), (d) => t(d.covers_rent ? "discounts.yes" : "discounts.no")],
+          ["", (d) => t(d.locked ? "discounts.locked" : "discounts.open")],
+        ]} />
+        {director && <Form key={round} fields={[
+          { name: "school_year_id", label: t("setup.year"), type: "select", options: [...years] },
+          { name: "term_number", label: t("discounts.term"), type: "select", options: [["1", "1"], ["2", "2"]] },
+          { name: "percent", label: t("discounts.percent"), type: "number" },
+          { name: "covers_rent", label: t("discounts.coversRent"), type: "checkbox" },
+        ]} submit={t("common.save")} onSubmit={(v) => discount.mutate(v)} error={discount.error} />}
       </Section>
       <Section title={t("prices.rates")}>
         <Table rows={rates.data} columns={[

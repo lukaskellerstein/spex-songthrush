@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models import EnrolmentCopy, Price, TermCopy
-from app.domain import accounts, charges
+from app.domain import accounts, charges, discounts
 from common.events import Event
 
 
@@ -29,9 +29,14 @@ def makeup_expired(session: Session, event: Event) -> None:
         n = copy.n
     if price is None or n is None:
         raise LookupError("price not known")
-    amount = charges.money_back(
-        price, n=n, lessons=len(d["lesson_ids"]), discounted=copy.discounted
-    )
+    percent = 0
+    if copy.discounted:
+        # The rule of the enrolment's own term: a lesson of term 1 stays at 10 % (FR-006, FR-009).
+        term = session.get(TermCopy, copy.term_id)
+        if term is None:
+            raise LookupError("term not known yet")
+        percent = discounts.rule_for(session, term).percent
+    amount = charges.money_back(price, n=n, lessons=len(d["lesson_ids"]), percent=percent)
     accounts.credit(
         session,
         copy.family_id,

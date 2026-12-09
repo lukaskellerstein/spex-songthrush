@@ -1,7 +1,17 @@
 from fastapi import FastAPI
 
 from app.adapters.card import FakeCardProvider
-from app.api import cards, instruments, invoices, months, prices, reports, statements, summer
+from app.api import (
+    cards,
+    discounts,
+    instruments,
+    invoices,
+    months,
+    prices,
+    reports,
+    statements,
+    summer,
+)
 from app.db.models import shared
 from app.domain import journal
 from app.events import catalog, copies, money_back, privacy
@@ -45,6 +55,7 @@ def build(settings: Settings, db: Database, *, start_bus: bool = True, public_ke
         bus,
         [
             prices.router,
+            discounts.router,
             invoices.router,
             statements.router,
             cards.router,

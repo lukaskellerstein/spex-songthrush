@@ -165,7 +165,8 @@ children. The teacher sees who is coming.
 - **FR-006**: There MUST never be more than 12 bookings. While a parent is paying, the place is
   held for them for up to 15 minutes. No parent is charged for a place that is not there; a payment
   that arrives late for a full course is refunded at once and the parent is told.
-- **FR-007**: Every child pays the same price. The 10 % discount for further children of a family
+- **FR-007**: Every child pays the same price. The family discount for further children of a family
+  (10 % in term 1; 15 % from term 2, see [004](../004-family-discount-15-percent/spec.md))
   does not apply to the summer course, and a summer booking does not change the discount on term
   invoices.
 - **FR-008**: Before the decision time a parent MUST be able to give up a booked place and get the
@@ -244,7 +245,7 @@ children. The teacher sees who is coming.
 |:--|:--|:--|
 | Who can book | Anyone (FR-003) | Only families already in the school |
 | A parent gives up a place | Full refund before the decision time, then nothing (FR-008) | Never refunded; the office decides |
-| 10 % for a second child | No (FR-007) | Yes, between siblings on the course |
+| Family discount for a second child | No (FR-007) | Yes, between siblings on the course |
 
 ### Defaults chosen here (the owners should check them)
 

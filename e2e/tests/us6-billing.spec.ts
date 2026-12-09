@@ -1,7 +1,7 @@
 // US6: invoice two siblings, pay one family by statement file and one by card.
 import { expect, test } from "@playwright/test";
 import { DIRECTOR, section, signIn, signOut, written } from "./helpers";
-import { asOffice, asParent, call, family, smallSchool } from "./school";
+import { asOffice, asParent, call, discountRule, family, smallSchool } from "./school";
 
 test("invoice, statement file, card payment", async ({ page }) => {
   page.on("dialog", (dialog) => dialog.accept());
@@ -10,7 +10,7 @@ test("invoice, statement file, card payment", async ({ page }) => {
   const bank = await family(page);
   const card = await family(page);
   const sibling = await call(page, "school/students", { family_id: bank.familyId, name: `Sourozenec ${bank.id}`, birth_date: "2019-01-01" });
-  const term = (await call<{ id: string; school_year_id: string }[]>(page, "school/terms"))[0];
+  const term = (await call<{ id: string; school_year_id: string; number: number }[]>(page, "school/terms"))[0];
   const short = await call(page, "school/courses", { kind: "individual", instrument: "piano", minutes: 30, name_cs: `Krátký ${school.id}`, name_en: `Short ${school.id}` });
   const enrol = (student: string, course: string, start: string) =>
     call(page, "school/enrolments", { student_id: student, course_id: course, term_id: term.id, teacher_id: school.teacher.id, room_id: school.rooms[0].id, weekday: 5, start });
@@ -28,6 +28,7 @@ test("invoice, statement file, card payment", async ({ page }) => {
   for (const course of all.length > catalog.courses.length ? all : catalog.courses) {
     await call(page, "billing/prices", { school_year_id: term.school_year_id, course_id: course.id, amount: course.id === short.id ? 5400 : 7800 }, "PUT");
   }
+  await discountRule(page, term);
   await page.goto("/");
   await page.getByRole("link", { name: "Platby" }).click();
   const run = section(page, "Vystavení faktur");

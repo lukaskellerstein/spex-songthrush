@@ -17,10 +17,11 @@ TEXTS = {
         "amount": "Částka",
         "total": "Celkem k úhradě",
         "lessons": "lekcí",
-        "discount": "sourozenecká sleva 10 %",
+        "discount": "sourozenecká sleva {percent} %",
         "course": "Kurzovné",
         "adjustment": "Úprava kurzovného",
         "rent": "Nájem nástroje",
+        "rent_adjustment": "Úprava nájmu nástroje",
         "deposit": "Kauce",
         "credit_used": "Přeplatek",
         "term": "Pololetí",
@@ -37,10 +38,11 @@ TEXTS = {
         "amount": "Amount",
         "total": "Total to pay",
         "lessons": "lessons",
-        "discount": "10 % sibling discount",
+        "discount": "{percent} % sibling discount",
         "course": "Course fee",
         "adjustment": "Course fee adjustment",
         "rent": "Instrument rent",
+        "rent_adjustment": "Instrument rent adjustment",
         "deposit": "Deposit",
         "credit_used": "Credit",
         "term": "Term",
@@ -60,9 +62,13 @@ def render(
         if line.get("student"):
             label += f": {line['student']}, {line[f'course_{language}']}"
             label += f" ({line['lessons']}/{line['of']} {t['lessons']}"
-            label += f", {t['discount']})" if line["discounted"] else ")"
+            # An invoice sent before the percentage was stored says 10, which is what it was.
+            percent = line.get("percent", 10)
+            label += f", {t['discount'].format(percent=percent)})" if line["discounted"] else ")"
         if line.get("instrument"):
             label += f": {line['instrument']}"
+            if line.get("discounted") and line.get("percent"):
+                label += f" ({t['discount'].format(percent=line['percent'])})"
         rows.append(f"<tr><td>{escape(label)}</td><td>{line['amount']} CZK</td></tr>")
     facts = [
         (t["issued"], invoice.issued_on.strftime("%d.%m.%Y")),

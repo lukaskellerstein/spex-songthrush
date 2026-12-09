@@ -3,7 +3,7 @@
 import uuid
 from datetime import timedelta
 
-from app.db.models import shared
+from app.db.models import FamilyDiscount, shared
 from app.events import catalog, copies
 from common import clock, testing
 
@@ -11,7 +11,9 @@ DIRECTOR = testing.headers("director")
 
 
 class Shop:
-    def __init__(self, client, db, confirm_by=None) -> None:
+    def __init__(
+        self, client, db, confirm_by=None, number=1, percent=10, covers_rent=False, rule=True
+    ) -> None:
         self.client, self.db = client, db
         self.year, self.term = str(uuid.uuid4()), str(uuid.uuid4())
         self.first = clock.today() + timedelta(days=7)
@@ -21,11 +23,13 @@ class Shop:
             term_id=self.term,
             school_year_id=self.year,
             year_label="2026/27",
-            number=1,
+            number=number,
             first_day=str(self.first),
             last_day=str(self.first + timedelta(weeks=20)),
             confirm_by=str(confirm_by) if confirm_by else None,
         )
+        if rule:
+            self.rule(number, percent, covers_rent)
         details = {
             "name": "Škola",
             "address": "Ulice 1",
@@ -35,6 +39,36 @@ class Shop:
         assert client.put("/school-details", json=details, headers=DIRECTOR).status_code == 200
         self.piano = self.course("Klavír", 7800)
         self.violin = self.course("Housle", 5400)
+
+    def rule(self, number: int, percent: int, covers_rent: bool = False) -> None:
+        """The family discount of the term (the old rule unless a test says otherwise)."""
+        with self.db.transaction() as session:
+            session.add(
+                FamilyDiscount(
+                    school_year_id=uuid.UUID(self.year),
+                    term_number=number,
+                    percent=percent,
+                    covers_rent=covers_rent,
+                )
+            )
+
+    def add_term(self, number: int, percent: int, covers_rent: bool = False) -> str:
+        """Another term of the same school year, 150 days after the first, with its rule."""
+        term = str(uuid.uuid4())
+        first = self.first + timedelta(days=150)
+        self.deliver(
+            catalog.term_changed,
+            "term_changed",
+            term_id=term,
+            school_year_id=self.year,
+            year_label="2026/27",
+            number=number,
+            first_day=str(first),
+            last_day=str(first + timedelta(weeks=20)),
+            confirm_by=None,
+        )
+        self.rule(number, percent, covers_rent)
+        return term
 
     def deliver(self, handler, name: str, /, **data) -> None:
         testing.deliver(self.db, shared, handler, name, data)
@@ -89,9 +123,9 @@ class Shop:
         self.deliver(copies.enrolment_changed, "enrolment_changed", **data)
         return data["enrolment_id"]
 
-    def run(self, expect: int = 200) -> list[str]:
+    def run(self, expect: int = 200, term: str | None = None) -> list[str]:
         answer = self.client.post(
-            "/invoice-runs", json={"term_id": self.term}, headers=testing.headers("office")
+            "/invoice-runs", json={"term_id": term or self.term}, headers=testing.headers("office")
         )
         assert answer.status_code == expect, answer.text
         return answer.json().get("numbers", answer.json())

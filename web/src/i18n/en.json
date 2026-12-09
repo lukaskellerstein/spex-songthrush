@@ -175,6 +175,17 @@
   "companyId": "Company ID",
   "bankAccount": "Bank account"
  },
+ "discounts": {
+  "title": "Sibling discount",
+  "term": "Term",
+  "percent": "Percent off",
+  "coversRent": "Also on instrument rent",
+  "locked": "Invoiced, cannot change",
+  "open": "Can be changed",
+  "intro": "Every child after the first gets this percentage off. The first child is the one with the highest course total.",
+  "yes": "yes",
+  "no": "no"
+ },
  "apply": {
   "confirmed": "Thank you, your application is confirmed.",
   "intro": "Apply for a place for your child. We will get back to you.",
@@ -250,6 +261,8 @@
   "confirmation_still_open": "Confirmation has not closed yet.",
   "too_early_to_invoice": "Invoices go out at the earliest 14 days before the term.",
   "school_details_missing": "Fill in the school's details first (Prices page).",
+  "discount_term_invoiced": "Invoices of this term are already sent; its discount cannot change.",
+  "discount_rule_missing": "The term has no family discount yet: set it on the Prices page first.",
   "price_missing": "A course has no price",
   "unknown_term": "Unknown term.",
   "data_still_arriving": "Data is still arriving, try again shortly.",

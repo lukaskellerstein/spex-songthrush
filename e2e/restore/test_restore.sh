@@ -64,6 +64,8 @@ B=e2e/.run-restore/parent-b
 BOOKING_A=$(book "$A" "$FIRST")
 eventually "first summer place booked" school "select state from summer_booking where id = '$BOOKING_A'" booked
 
+DISCOUNTS=$(sql billing "select string_agg(term_number || ':' || percent || ':' || covers_rent, ',' order by term_number) from family_discount")
+[ "$DISCOUNTS" = "1:10:f,2:15:t" ] || fail "sample data has no family discount rules: $DISCOUNTS"
 ./songthrush backup
 BEFORE=$(./songthrush backups | awk '/complete/ && !/before/ {print $1}' | tail -n1)
 [ -n "$BEFORE" ] || fail "no backup listed"
@@ -105,6 +107,7 @@ MESSAGES=$(find "$SONGTHRUSH_OUTBOX" -type f | wc -l | tr -d ' ')
 printf '%s\n' "$BEFORE" | ./songthrush restore "$BEFORE"
 
 expect "invoices and numbers" "$(sql billing "select string_agg(number || ' ' || total, ',' order by number) from invoice")" "$INVOICES"
+expect "family discount rules" "$(sql billing "select string_agg(term_number || ':' || percent || ':' || covers_rent, ',' order by term_number) from family_discount")" "$DISCOUNTS"
 expect "month still closed" "$(sql billing "select count(*) from month_close where month = '2026-09'")" 1
 expect "same pay" "$(sql billing "select string_agg(teacher_id::text || individual_pay || '/' || group_pay, ',' order by teacher_id) from pay_line")" "$PAY"
 expect "school month locked" "$(sql school "select count(*) from month_lock where month = '2026-09'")" 1

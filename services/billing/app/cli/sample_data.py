@@ -1,11 +1,11 @@
-"""Sample prices, pay rates, school details and instruments (FR-049)."""
+"""Sample prices, family discounts, pay rates, school details and instruments (FR-049)."""
 
 from datetime import date
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import Instrument, PayRate, Price, SchoolDetails
+from app.db.models import FamilyDiscount, Instrument, PayRate, Price, SchoolDetails
 from common.config import load_settings
 from common.db import Database
 from common.sample import TEACHERS, YEAR, sample_id
@@ -34,6 +34,13 @@ def load(session: Session) -> None:
     for key, amount in prices.items():
         course = sample_id("course", key)
         session.add(Price(school_year_id=year, course_id=course, amount=amount))
+    # Term 1 keeps the old rule; from term 2 it is 15 % on courses and rent (spec 004).
+    for term, percent, covers_rent in ((1, 10, False), (2, 15, True)):
+        session.add(
+            FamilyDiscount(
+                school_year_id=year, term_number=term, percent=percent, covers_rent=covers_rent
+            )
+        )
     for number, _ in enumerate(TEACHERS):
         teacher = sample_id("teacher", number)
         for kind, per_hour in (("individual", 400), ("group", 500)):
@@ -66,7 +73,7 @@ def main() -> None:
             print("billing: prices exist already, nothing was changed.")
             return
         load(session)
-    print("billing: price table, pay rates, school details and 40 instruments")
+    print("billing: price table, family discounts, pay rates, school details and 40 instruments")
 
 
 if __name__ == "__main__":

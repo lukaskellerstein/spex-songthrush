@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { DIRECTOR, signIn, signOut, written } from "./helpers";
-import { asOffice, call, family, isoDay, smallSchool } from "./school";
+import { asOffice, call, discountRule, family, isoDay, smallSchool } from "./school";
 
 const compose = (...args: string[]) =>
   execFileSync("docker", ["compose", ...args], { cwd: join(import.meta.dirname, "..", ".."), stdio: "pipe" });
@@ -16,7 +16,7 @@ test("rent and repair, a concert over a lesson, an invoice while messages is dow
   await asOffice(page);
   const school = await smallSchool(page);
   const renting = await family(page);
-  const term = (await call<{ id: string; school_year_id: string }[]>(page, "school/terms"))[0];
+  const term = (await call<{ id: string; school_year_id: string; number: number }[]>(page, "school/terms"))[0];
   const hall = await call(page, "school/rooms", { building_id: school.building.id, name: `Sál ${school.id}`, capacity: 20, has_piano: true, is_hall: true });
   const day = new Date(`${isoDay(9)}T12:00:00`);
   await call(page, "school/enrolments", {
@@ -48,6 +48,7 @@ test("rent and repair, a concert over a lesson, an invoice while messages is dow
   for (const course of await call<{ id: string }[]>(page, "school/courses")) {
     await call(page, "billing/prices", { school_year_id: term.school_year_id, course_id: course.id, amount: 7800 }, "PUT");
   }
+  await discountRule(page, term);
   compose("stop", "messages");
   await expect.poll(async () => {
     const preview = await call<{ invoices: { family_id: string }[] }>(page, "billing/invoice-runs/preview", { term_id: term.id });

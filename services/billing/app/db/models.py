@@ -118,6 +118,25 @@ class StudentCopy(Base):
     birth_date: Mapped[date]
 
 
+class FamilyDiscount(Base):
+    """The family discount of one term: what share off, and whether instrument rent is covered.
+
+    The director sets it until the term has an invoice; after that it never changes."""
+
+    __tablename__ = "family_discount"
+    __table_args__ = (
+        UniqueConstraint("school_year_id", "term_number"),
+        CheckConstraint("term_number IN (1, 2)", name="term_number"),
+        CheckConstraint("percent >= 0 AND percent <= 100", name="percent"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    school_year_id: Mapped[uuid.UUID]
+    term_number: Mapped[int]
+    percent: Mapped[int]
+    covers_rent: Mapped[bool] = mapped_column(default=False)
+
+
 class EnrolmentCopy(Base):
     __tablename__ = "enrolment_copy"
 
@@ -170,7 +189,8 @@ class InvoiceLine(Base):
     __tablename__ = "invoice_line"
     __table_args__ = (
         CheckConstraint(
-            "kind IN ('course', 'adjustment', 'rent', 'deposit', 'credit_used')", name="kind"
+            "kind IN ('course', 'adjustment', 'rent', 'rent_adjustment', 'deposit', 'credit_used')",
+            name="kind",
         ),
     )
 
