@@ -55,6 +55,59 @@ def test_012_a2_highest_child_pays_full_two_and_three_children(school):
     assert [a for k, a in school.amounts(invoice) if k in ("rent", "deposit")] == [900, 2000]
 
 
+@pytest.mark.parametrize("amount,discount", [(7800, 1170), (5400, 810), (2901, 436), (900, 135)])
+def test_012_a2_fifteen_percent_rounds_down(amount, discount):
+    assert invoicing.discount_of(amount, 15) == discount
+
+
+def test_012_a2_term_two_gives_fifteen_percent_on_courses_and_rent_but_not_deposit(school):
+    school.siblings()
+    school.place("Ema", minutes=30, term=2, start_date="2027-02-01")
+    school.place("Filip", minutes=60, start="15:00", term=2, start_date="2027-02-01")
+    school.world.flush()
+    office = school.world.client("billing", "office")
+    instrument = office.post("/instruments", {"number": "V1", "kind": "violin"})["id"]
+    other = office.post("/instruments", {"number": "V2", "kind": "violin"})["id"]
+    for who, number in (("Ema", instrument), ("Filip", other)):
+        office.post("/rentals", {"instrument_id": number, "student_id": school.students[who],
+                                 "term_id": school.term(2)["id"]})
+    school.drafts(2)
+    [invoice] = school.invoices("Trio")
+    discounts = sorted(a for k, a in school.amounts(invoice) if k == "discount")
+    # Ema (30 min, 5400) is after the first child: 15 % of 5400 and of her rent 900.
+    assert discounts == [-810, -135]
+    assert invoice["total"] == 10200 + 5400 + 2 * 900 + 2 * 2000 - 810 - 135
+    assert [a for k, a in school.amounts(invoice) if k == "deposit"] == [2000, 2000]
+
+
+def test_012_a2_earlier_term_keeps_ten_percent_and_no_rent_discount(school):
+    school.siblings()
+    school.place("Ema", minutes=30)
+    school.place("Filip", minutes=60, start="15:00")
+    school.world.flush()
+    office = school.world.client("billing", "office")
+    office.post("/rentals", {
+        "instrument_id": office.post("/instruments", {"number": "V1", "kind": "violin"})["id"],
+        "student_id": school.students["Ema"], "term_id": school.term()["id"]})
+    school.drafts()
+    [invoice] = school.invoices("Trio")
+    assert [a for k, a in school.amounts(invoice) if k == "discount"] == [-540]
+
+
+def test_012_a2_a_sent_invoice_is_not_recalculated(school):
+    school.siblings()
+    school.place("Ema", minutes=30, term=2, start_date="2027-02-01")
+    school.place("Filip", minutes=60, start="15:00", term=2, start_date="2027-02-01")
+    school.drafts(2)
+    school.send(2)
+    [before] = school.invoices("Trio")
+    school.drafts(2)
+    [after] = school.invoices("Trio")
+    assert (after["id"], after["total"], after["lines"]) == (
+        before["id"], before["total"], before["lines"])
+    assert before["total"] == 10200 + 5400 - 810
+
+
 def test_012_a3_late_start_and_money_back_values(school):
     assert invoicing.course_amount(7800, 20, 20) == 7800
     assert invoicing.course_amount(5400, 7, 19) == 1989  # 1989.47 rounded down

@@ -2,7 +2,7 @@
 
 import base64
 import os
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any
 
 from sqlalchemy import select, update
@@ -30,6 +30,9 @@ from common.web import fail
 DUE_DAYS = 14
 DRAFT_DAYS_BEFORE_TERM = 14
 SIBLING_PERCENT = 10
+# From this term on: 15 %, and rent is discounted too (spec 012 D14).
+NEW_SIBLING_PERCENT = 15
+NEW_SIBLING_FROM = date(2027, 2, 1)
 OPEN = ("issued", "paid")
 
 # Filled in by payments: money already paid on a cancelled invoice goes back.
@@ -74,9 +77,13 @@ def lesson_value(price: int, total_lessons: int) -> int:
     return price // total_lessons if total_lessons else 0
 
 
-def discount_of(amount: int) -> int:
+def sibling_percent(term_start: date) -> int:
+    return NEW_SIBLING_PERCENT if term_start >= NEW_SIBLING_FROM else SIBLING_PERCENT
+
+
+def discount_of(amount: int, percent: int = SIBLING_PERCENT) -> int:
     """The discounted price rounds down, so the discount is what is left over."""
-    return amount - amount * (100 - SIBLING_PERCENT) // 100
+    return amount - amount * (100 - percent) // 100
 
 
 # --- what is not on an invoice yet ---------------------------------------------------------
@@ -133,6 +140,8 @@ def credit_texts(session: Session, credit: Credit) -> tuple[str, str]:
 
 def positive_lines(session: Session, family_id: str, term_id: str) -> list[dict[str, Any]]:
     done = billed(session, family_id)
+    term_start = session.scalar(select(Term.start).where(Term.id == term_id))
+    percent = sibling_percent(term_start) if term_start else SIBLING_PERCENT
     places = term_places(session, family_id, term_id)
     amounts = {
         p.id: course_amount(price_of(session, p), p.lessons, p.total_lessons) for p in places
@@ -142,6 +151,7 @@ def positive_lines(session: Session, family_id: str, term_id: str) -> list[dict[
         totals[place.student_id] = totals.get(place.student_id, 0) + amounts[place.id]
     # The child with the highest total pays in full; a tie goes to one of them, always the same.
     full_price = min(totals, key=lambda s: (-totals[s], s)) if totals else None
+    full_name = next((p.student_name for p in places if p.student_id == full_price), None)
     lines: list[dict[str, Any]] = []
     for place in places:
         if place.id in done:
@@ -155,9 +165,10 @@ def positive_lines(session: Session, family_id: str, term_id: str) -> list[dict[
         })
         if place.student_id != full_price:
             lines.append({
-                "kind": "discount", "source_id": None, "amount": -discount_of(amounts[place.id]),
-                "text_cs": f"Sourozenecká sleva 10 %, {place.student_name}",
-                "text_en": f"Sibling discount 10 %, {place.student_name}",
+                "kind": "discount", "source_id": None,
+                "amount": -discount_of(amounts[place.id], percent),
+                "text_cs": f"Sourozenecká sleva {percent} %, {place.student_name}",
+                "text_en": f"Sibling discount {percent} %, {place.student_name}",
             })
     charges = select(Charge).where(Charge.family_id == family_id, Charge.term_id == term_id)
     names = {"rent": ("Půjčovné", "Instrument rent"), "deposit": ("Kauce", "Deposit")}
@@ -169,6 +180,16 @@ def positive_lines(session: Session, family_id: str, term_id: str) -> list[dict[
                 "text_cs": f"{cs}, nástroj {charge.instrument_number}, {charge.student_name}",
                 "text_en": f"{en}, instrument {charge.instrument_number}, {charge.student_name}",
             })
+            # Rent follows the child: a child after the first gets the discount on it too.
+            if (charge.kind == "rent" and percent == NEW_SIBLING_PERCENT
+                    and full_name and charge.student_name != full_name):
+                lines.append({
+                    "kind": "discount", "source_id": None,
+                    "amount": -discount_of(charge.amount, percent),
+                    "text_cs": (
+                        f"Sourozenecká sleva {percent} % z půjčovného, {charge.student_name}"),
+                    "text_en": f"Sibling discount {percent} % on rent, {charge.student_name}",
+                })
     return lines
 
 
