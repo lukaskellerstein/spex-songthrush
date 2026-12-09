@@ -57,3 +57,26 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
 - Do not commit or push without clear authority from the active profile or the current user request.
 - If a required sync or push is blocked, stop and report the exact command and error.
 <!-- END BEADS INTEGRATION -->
+
+<!-- BEGIN SPEX -->
+## spex
+
+This repo uses spex on top of Beads.
+
+- A spec is a file `specs/NNN-name.md`. Each spec is one Beads epic. Every ticket of the
+  spec has `spec_id` set to the file path: `bd list --spec specs/NNN` lists them.
+- The spec file says what must be true, and why. The tickets say what is left to do.
+- To change what a spec says: change the spec file first (What, Acceptance, and a dated
+  line under Changes), then the tickets.
+- The person's own words stay word for word, under "Your words". Never edit them.
+- Build tickets only through `/spex:build`, which the person types. It commits once for
+  each ticket: typing it is the request to commit, also where the Beads block above says
+  "do not commit unless asked". It pushes only after the person's ok.
+- While a build is not finished, `specs/CHANGES.md` lists what it made differently from
+  the plan, one line each. Read it before you build or plan. When nothing is left to
+  build, `/spex:build` moves the lines into the specs and deletes the file.
+- Work found outside a spec's Acceptance gets the label `later` and is deferred. It waits
+  for the person: `bd list --status deferred -l later`.
+- Tests and runs never use real keys or real accounts of outside services.
+- The board: `b9s`, or `b9s web`.
+<!-- END SPEX -->
