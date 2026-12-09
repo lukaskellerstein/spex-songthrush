@@ -106,7 +106,10 @@ year.
 - The office sends one invoice to each family for each term, two weeks before
   the term starts. It is due in 14 days. Invoice numbers go up with no gaps in
   each year, for example 2026-0001, because our accountant needs that.
-- The second and every next child of a family gets 10 % off their courses.
+- The second and every next child of a family gets 10 % off their courses. From
+  the term that starts on 1 February 2027 it is 15 %, and it also covers the
+  instrument rent (not the refundable deposit). Invoices already sent do not
+  change, and a later invoice for an earlier term keeps the old rule.
 - A student who starts in the middle of a term pays only for the lessons that
   are left in that term.
 - The rent for an instrument, and the money back for lessons of the last term,

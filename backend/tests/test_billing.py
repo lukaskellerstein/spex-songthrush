@@ -84,6 +84,9 @@ def test_amounts_round_down():
     assert money.sibling_discount({"a": 7800, "b": 2915}) == 2915 - 2623  # b pays floor(2915 * 0.9)
     assert money.sibling_discount({"a": 5400}) == 0
     assert money.sibling_discount({"a": 5400, "b": 5400}) == 540
+    assert money.sibling_discount({"a": 7800, "b": 2915}, 15) == 2915 - 2477  # b pays floor(2915 * 0.85)
+    assert money.sibling_discount({"a": 5400, "b": 5400, "c": 5400}, 15) == 2 * (5400 - 4590)
+    assert money.sibling_discount({"a": 5400}, 15) == 0
 
 
 def test_one_invoice_per_family_with_discount_and_no_double_billing(w):
@@ -107,6 +110,33 @@ def test_a_sibling_joining_after_the_invoice_gets_a_second_one_with_a_correct_di
     assert invoicing.send(w.s, "t1") == 1
     second = w.invoices()[1]
     assert w.lines(second) == [("course", 10200), ("discount", -290)] and second.total == 9910
+
+
+def test_term_two_gives_15_percent_on_courses_and_rent_and_term_one_stays_at_10(w):
+    violin = instruments.add(w.s, "V-01", "violin", "1/2")
+    w.enrol("a1", student="anna")                      # 7800, pays in full
+    w.enrol("b1", student="bob", code="theory")        # 2900
+    instruments.rent(w.s, violin.id, "bob", "t1")      # bob: 2900 + 900 rent = 3800, deposit left out
+    invoicing.send(w.s, "t1")
+    assert ("discount", -290) in w.lines(w.invoices()[0])  # old rule: 10 % of the course only
+    w.enrol("a2", student="anna", term="t2")
+    w.enrol("b2", student="bob", code="theory", term="t2")
+    invoicing.send(w.s, "t2")
+    # bob 2900 + 900 = 3800 -> floor(3800 * 0.85) = 3230, so 570 off; deposit not charged again
+    assert w.lines(w.invoices()[1]) == [("course", 2900), ("course", 7800), ("discount", -570), ("rent", 900)]
+
+
+def test_a_late_sibling_in_the_old_term_still_gets_10_and_in_the_new_term_15(w):
+    w.enrol("a1", student="anna")
+    w.enrol("a2", student="anna", term="t2")
+    invoicing.send(w.s, "t1")
+    invoicing.send(w.s, "t2")
+    w.enrol("b1", student="bob", code="theory")
+    w.enrol("b2", student="bob", code="theory", term="t2")
+    invoicing.send(w.s, "t1")
+    invoicing.send(w.s, "t2")
+    assert [w.lines(i) for i in w.invoices()][2:] == [[("course", 2900), ("discount", -290)],
+                                                      [("course", 2900), ("discount", -435)]]
 
 
 def test_numbers_have_no_gaps_even_when_sending_fails(w):
@@ -222,7 +252,8 @@ def test_instrument_rent_and_deposit(w):
                               ("rent", 900)]
     w.enrol("n1", student="anna", term="t2")
     invoicing.send(w.s, "t2")
-    assert w.lines(w.invoices()[1]) == [("course", 7800), ("rent", 900)]  # deposit once
+    # deposit once; from term 2 rent counts too, and bob (900) is the later child: 15 % of 900
+    assert w.lines(w.invoices()[1]) == [("course", 7800), ("discount", -135), ("rent", 900)]
     assert code(instruments.pay_back_deposit, w.s, rental.id) == "deposit_not_due"
     instruments.give_back(w.s, rental.id, "good", good=True, repair=False)
     assert code(instruments.pay_back_deposit, w.s, rental.id) == "deposit_not_due"  # never paid

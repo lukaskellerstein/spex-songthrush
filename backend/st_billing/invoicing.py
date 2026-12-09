@@ -1,5 +1,5 @@
 """Term invoices, gapless numbers, reminders and the unpaid list."""
-from datetime import timedelta
+from datetime import date, timedelta
 
 from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert
@@ -12,6 +12,9 @@ from . import money
 from .models import (Counter, Enrolment, Family, Instrument, Invoice, Line, Payment, Price, Refund, Rental, Term)
 
 DUE_DAYS, REMIND_DAYS, BLOCK_DAYS = 14, 7, 30
+# Terms starting on or after this day: 15 % sibling discount that also covers instrument rent.
+# Earlier terms keep 10 % on courses only, even for an invoice written later.
+SIBLING_15_FROM = date(2027, 2, 1)
 PRICE_CODES = ("individual_30", "individual_45", "individual_60", "theory", "songbirds", "ensemble", "rent",
                "deposit")
 
@@ -76,12 +79,6 @@ def pending_lines(s, family_id: str, term: Term) -> list[Line]:
                         text_cs=f"{e.student_name}: {e.course_name_cs}{part}",
                         text_en=f"{e.student_name}: {e.course_name_en}{part}"))
         totals[e.student_id] = totals.get(e.student_id, 0) + amount
-    if new:
-        granted = -sum(x.amount for x in _lines_of(s, family_id, term.id, "discount"))
-        owed = money.sibling_discount(totals) - granted
-        if owed > 0:
-            new.append(Line(kind="discount", term_id=term.id, amount=-owed,
-                            text_cs="Sourozenecká sleva 10 %", text_en="Sibling discount 10 %"))
     s.flush()
     rentals = {r.id: r for r in s.scalars(select(Rental).where(Rental.family_id == family_id))}
     replaced = {r.replaces_id for r in rentals.values() if r.replaces_id}
@@ -107,7 +104,26 @@ def pending_lines(s, family_id: str, term: Term) -> list[Line]:
             new.append(Line(kind="deposit", ref=rental.id, term_id=term.id, amount=_price(table, "deposit"),
                             text_cs=f"Vratná záloha za nástroj {number}",
                             text_en=f"Refundable deposit for instrument {number}"))
+    _sibling_discount(s, family_id, term, new, totals, rentals)
     return new
+
+
+def _sibling_discount(s, family_id: str, term: Term, new: list[Line], totals: dict[str, int],
+                      rentals: dict[str, Rental]) -> None:
+    """Add what the family is still owed as sibling discount for this term, by the rule of the term."""
+    later = term.starts >= SIBLING_15_FROM
+    percent, kinds = (15, ("course", "rent")) if later else (10, ("course",))
+    if not any(x.kind in kinds for x in new):
+        return
+    if later:  # rent is part of the child's total, invoiced earlier or now
+        for line in _lines_of(s, family_id, term.id, "rent") + [x for x in new if x.kind == "rent"]:
+            student = rentals[line.ref].student_id
+            totals[student] = totals.get(student, 0) + line.amount
+    granted = -sum(x.amount for x in _lines_of(s, family_id, term.id, "discount"))
+    owed = money.sibling_discount(totals, percent) - granted
+    if owed > 0:
+        new.append(Line(kind="discount", term_id=term.id, amount=-owed,
+                        text_cs=f"Sourozenecká sleva {percent} %", text_en=f"Sibling discount {percent} %"))
 
 
 def pending_refunds(s, family_id: str | None = None) -> list[Refund]:
