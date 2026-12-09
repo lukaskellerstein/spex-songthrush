@@ -7,7 +7,7 @@ Invoices are written by hand today, and the accountant needs numbers with no gap
 
 ## What
 - One invoice per family per term, made two weeks before the term, due in 14 days, in CZK, with no VAT.
-- The child with the highest course total for the term pays full price; every other child gets 10 % off courses. Rent gets no discount.
+- The child with the highest course total for the term pays full price; every other child gets a discount on courses and on the rent of their instrument: 15 % for terms that start on 2027-02-01 or later, 10 % on courses only (no rent discount) for earlier terms. The deposit never gets a discount. Invoices already sent stay as they are.
 - A late starter pays for the lessons left: one lesson is the term price divided by the number of lessons of that course in the term. Amounts round down to whole CZK.
 - Rent, deposit and money back for the last term's lessons are on the same invoice.
 - Numbers go up with no gaps in each year (2026-0001).
@@ -19,10 +19,11 @@ Invoices are written by hand today, and the accountant needs numbers with no gap
 ## Not this
 - Paying, bank import, reminders, the to-pay-back screen: 013.
 - VAT: not charged.
+- Summer courses keep no sibling discount: 019 D3.
 
 ## Acceptance
 - A1 Billing makes one term invoice per family from places, prices, rentals and money back, dated two weeks before the term and due in 14 days, with no VAT.
-- A2 The child with the highest total pays full price, others get 10 % off courses, none off rent or deposit, rounded down to whole CZK.
+- A2 The child with the highest total pays full price. Others get 15 % off courses and rent, none off the deposit, in terms starting on 2027-02-01 or later; earlier terms keep 10 % off courses and none off rent. Rounded down to whole CZK. A sent invoice is never recalculated.
 - A3 A late starter pays the lesson value times the lessons left, and money back is the lesson value per lesson, both rounded down.
 - A4 Rent, deposit and money back appear as their own lines; money back beyond the total goes to the to-pay-back list.
 - A5 Issued numbers in a year have no gaps and no repeats, also when issuing fails or runs twice at once.
@@ -39,8 +40,13 @@ Invoices are written by hand today, and the accountant needs numbers with no gap
 > Part terms and money back: one lesson is worth the term price divided by the number of lessons of that course in the term. A student who starts later pays for the lessons that are left. Money back is that value for each lesson. Amounts round down to whole CZK.
 >
 > IDEA.md lines 69, 106-115, 181-182
+>
+> The owners write: "From the next term we change the family discount. Every child after the first gets 15 % off, and the discount now also covers instrument rent. Invoices that are already sent stay as they are."
 
 ## Decisions
+- D14 2026-12-09 "The next term" is the first term that starts after today: term 2 of 2026/27, from 2027-02-01. (my pick, ok)
+- D15 2026-12-09 "The first child" stays the child with the highest course total; the discount follows the child, so rent of the full-price child gets none. (my pick, ok)
+- D16 2026-12-09 The deposit gets no discount; rent discount rounds down to whole CZK like D5. Drafts not yet sent use the new rule when prepared again. (my pick, ok)
 - D1 2026-12-04 An extra invoice right away for a start or rental after the term invoice. (my pick, ok)
 - D2 2026-12-04 Money back that no invoice can take goes to a to-pay-back list. (my pick, ok)
 - D3 2026-12-04 No automatic money back for a student who stops; the owners should check this against their contract with parents. (my pick, ok)
@@ -56,3 +62,4 @@ Invoices are written by hand today, and the accountant needs numbers with no gap
 - D13 2026-12-04 (build, st-tyg) now: school details on invoices come from SCHOOL_NAME, SCHOOL_ID_NUMBER, SCHOOL_ADDRESS and SCHOOL_BANK_ACCOUNT of the billing service; PDFs use the DejaVu fonts kept in backend/billing/fonts · was: "made-up settings" · why: the owners replace them
 
 ## Changes
+- 2026-12-09 Sibling discount 15 % for every child after the first, also on instrument rent (not the deposit), from the term starting 2027-02-01; sent invoices stay · "From the next term we change the family discount. Every child after the first gets 15 % off, and the discount now also covers instrument rent. Invoices that are already sent stay as they are." · st-tyg.1 st-tyg.2
